@@ -64,7 +64,23 @@ if (Test-Path -LiteralPath $integrate) {
 
 try {
     if ($Bash) {
-        & $Bash "$UnixDir/Mix_Archive_Manager.sh" @args
+        # Windows Terminal (wt.exe) when installed: the .sh runs inside the
+        # modern terminal instead of the legacy conhost window. Fall back to
+        # a plain console host when wt.exe is absent (Windows 10 without the
+        # Terminal app). The bash invocation is identical either way.
+        $Wt = (Get-Command wt.exe -ErrorAction SilentlyContinue).Source
+        if ($Wt) {
+            # wt consumes the rest of its command line; give bash a login
+            # shell running the manager script in the app directory.
+            # The bash executable must be the FULL Git Bash path: a bare
+            # `bash` resolves inside wt to C:\Windows\System32\bash.exe (the
+            # WSL launcher), which fails with WSL_E_WSL_OPTIONAL_COMPONENT_
+            # REQUIRED when the WSL optional component is not installed
+            # (hit 2026-12-01). Git Bash needs no WSL.
+            & $Wt --title "MP Mix Archive Manager" "$Bash" --login -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+        } else {
+            & $Bash "$UnixDir/Mix_Archive_Manager.sh" @args
+        }
     } elseif (Get-Command wsl.exe -ErrorAction SilentlyContinue) {
         $WslDir = (wsl.exe wslpath -a $UnixDir).Trim()
         & wsl.exe bash -c "cd '$WslDir' && ./Mix_Archive_Manager.sh"
