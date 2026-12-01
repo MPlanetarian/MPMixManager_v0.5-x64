@@ -1449,6 +1449,17 @@ echo ""
 # 10. Desktop Integration
 echo -e "${BOLD}${BLUE}[10/10] Installing Desktop Integration...${NC}"
 if [ "$HOST_OS" = "windows" ] || [ "$HOST_OS" = "wsl" ]; then
+    # Windows Terminal (wt.exe) hosts the manager menu far better than the
+    # legacy conhost window: proper ANSI, real scrollback, GPU text. It ships
+    # with Windows 11 but NOT Windows 10, where the manager would fall back
+    # to conhost. Install it when missing (winget, silent, non-fatal: a
+    # failed install leaves the conhost fallback working).
+    if ! command -v wt.exe >/dev/null 2>&1 && command -v winget.exe >/dev/null 2>&1; then
+        echo -e "${CYAN}      Installing Windows Terminal (better than the legacy console)...${NC}"
+        winget install --silent --accept-package-agreements --accept-source-agreements --id Microsoft.WindowsTerminal --exact             && echo -e "${GREEN}      OK Windows Terminal installed: the manager opens in it.${NC}"             || echo -e "${YELLOW}      WARNING Windows Terminal was not installed: the manager uses the classic console.${NC}"
+    elif command -v wt.exe >/dev/null 2>&1; then
+        echo -e "${GREEN}      OK Windows Terminal: present.${NC}"
+    fi
     # python3 on a normal Windows install is the Microsoft Store alias, not an
     # interpreter. Shortcuts and the tray are written into the signed-in user's
     # profile (Desktop, Start Menu, and Startup) by PowerShell.
