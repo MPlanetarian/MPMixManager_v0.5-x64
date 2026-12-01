@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **MP Liquid Player stayed on a blank console while it indexed the whole mapped backup** (`MP_Audio_Player.py`, `tests/test_archive_folder_playlist.py`):
+  - **Symptom.** Launching MP Liquid Player from the tray left a blinking cursor over the visualizer. The playlist never appeared.
+  - **Why.** The configured extra folder `Z:/` is a mapped backup share (`\\192.168.1.13\2tb_bkp_002`). `Path.resolve()` turned that drive root into the share root, and the playlist walk indexed every audio file on the backup — games, ROMs, loose exports — before the first frame. A warm cache then called `os.path.isfile` on every one of those UNC paths, which stalled the same way. Windows also added guessed `MIX_ARCHIVE` folders on drive letters the user had not configured.
+  - **The fix.** A configured drive or UNC share root contributes the `MIX_ARCHIVE` folders found within two directory levels, not the whole volume. Named folders such as `Y:/MIX_ARCHIVE` are unchanged. Guessed Windows drive letters are no longer added. The scan cache is shown without stat'ing every row, so the window can draw.
+
 - **Pressing `Z` repeatedly now shows multiple MP Visualizer windows instead of one stacked window** (`MP_Audio_Player_Liquid_Glass.py`, `MP_Audio_Player_Liquid_Glass_OpenGL.py`, `scripts/liquid_visualizer_session.py`, `scripts/mp_liquid_visualizer_vulkan.py`, `scripts/liquid_player_visualizer.py`, `tests/test_visualizer_window_limit.py`, `tests/test_auto_start_visualizer_on_liquid_player.py`):
   - **Symptom.** Every `Z` press started another visualizer at the identical Windows `(160, 80)` rectangle, so only the newest window was visible and the feature looked single-instance.
   - **Cause two.** Windows venv `pythonw.exe` starts a redirector and a real interpreter with the same command line. The cap counted both processes, so one visible window consumed two of the sixteen slots.

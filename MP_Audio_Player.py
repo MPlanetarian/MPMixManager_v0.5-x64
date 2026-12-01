@@ -1629,8 +1629,79 @@ def _archive_dirs_signature(dirs: Sequence[Path]) -> str:
     return hashlib.sha1("\n".join(parts).encode("utf-8", "replace")).hexdigest()
 
 
+def _is_volume_or_share_root(path: Path) -> bool:
+    """True for a whole disk or a whole UNC share.
+
+    ``Z:/`` and ``\\\\server\\share`` are volume roots. A folder the user
+    named, including ``Z:/MIX_ARCHIVE`` or ``\\\\server\\share\\Documents``,
+    is not. The playlist must not treat a volume root as a library: resolving
+    a mapped drive letter turns ``Z:/`` into the share root, and walking that
+    root indexes every audio file on the backup.
+    """
+    try:
+        text = os.path.normpath(str(path))
+    except (TypeError, ValueError):
+        return False
+    if text in ("\\", "/"):
+        return True
+    if text.startswith("\\\\"):
+        parts = [part for part in text[2:].split("\\") if part]
+        return len(parts) <= 2
+    if len(text) >= 2 and text[1] == ":" and (len(text) == 2 or (len(text) == 3 and text[2] in "\\/")):
+        return True
+    return False
+
+
+def _archive_folders_on_volume(root: Path, max_depth: int = 2) -> List[Path]:
+    """``MIX_ARCHIVE`` folders within ``max_depth`` of a volume root.
+
+    A configured drive letter means the mix archive on that drive, which may
+    sit one or two folders down (``EVT_004_P1_1TB/MIX_ARCHIVE``). The probe
+    lists directory names only, and it stops at ``max_depth``, so a
+    multi-terabyte backup is not walked file by file.
+    """
+    found: List[Path] = []
+    seen = set()
+    skip = {"$recycle.bin", "system volume information", "windows"}
+
+    def consider(directory: str, depth: int) -> None:
+        try:
+            with os.scandir(directory) as entries:
+                children = list(entries)
+        except OSError:
+            return
+        for entry in children:
+            try:
+                if not entry.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                continue
+            name = entry.name
+            if name.startswith(".") or name.casefold() in skip:
+                continue
+            if name.upper() == "MIX_ARCHIVE":
+                key = os.path.normcase(os.path.normpath(entry.path))
+                if key not in seen:
+                    seen.add(key)
+                    found.append(Path(entry.path))
+                continue
+            if depth < max_depth:
+                consider(entry.path, depth + 1)
+
+    consider(str(root), 1)
+    return found
+
+
 def _read_archive_scan_cache(dirs: Sequence[Path]) -> Optional[List[Dict[str, Any]]]:
-    """The cached walk for these archive roots, or None when it is stale."""
+    """The cached walk for these archive roots, or None when it is stale.
+
+    The rows are returned as stored. Checking ``os.path.isfile`` on every
+    cached path blocked the first frame: a mapped archive is a UNC path, and
+    stat'ing thousands of those paths left the Liquid Player as a blank
+    console with a blinking cursor while the visualizer ran behind it. A
+    missing file fails when it is played, which is one stat, not one per row
+    before the window exists.
+    """
     try:
         payload = json.loads(ARCHIVE_SCAN_CACHE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -1642,10 +1713,7 @@ def _read_archive_scan_cache(dirs: Sequence[Path]) -> Optional[List[Dict[str, An
     rows = payload.get("mixes")
     if not isinstance(rows, list) or not rows:
         return None
-    # A cached path can disappear between runs (unmounted drive, deleted mix).
-    # Drop those rather than handing the UI a broken row.
-    alive = [row for row in rows
-             if isinstance(row, dict) and row.get("path") and os.path.isfile(row["path"])]
+    alive = [row for row in rows if isinstance(row, dict) and row.get("path")]
     return alive or None
 
 
@@ -1735,8 +1803,18 @@ class MixArchiveScanner:
             if not p_str: return
             try:
                 p = Path(os.path.expanduser(str(p_str).strip().strip('"\''))).resolve()
-                if p.is_dir() and str(p) not in seen: seen.add(str(p)); dirs.append(p)
-            except Exception: pass
+            except Exception:
+                return
+            # A configured drive root (Z:/) resolves to the whole mapped share.
+            # Walk the MIX_ARCHIVE on that volume, not every audio file on it.
+            targets = _archive_folders_on_volume(p) if _is_volume_or_share_root(p) else [p]
+            for target in targets:
+                try:
+                    if target.is_dir() and str(target) not in seen:
+                        seen.add(str(target))
+                        dirs.append(target)
+                except OSError:
+                    continue
         def parse(ex):
             if ex:
                 for pt in re.split(r'[;\n,]|(?<!^[a-zA-Z]):(?![\\/])', ex): add(pt)
@@ -1749,15 +1827,12 @@ class MixArchiveScanner:
             add(cfg.get("MIX_ARCHIVE_DIR"))
             parse(cfg.get("EXTRA_MIX_ARCHIVE_DIRS") or cfg.get("MIX_ARCHIVE_DIRS"))
         for n in ("MIX_ARCHIVE", "MP_SAMPLES", "FLAC_CONVERTED_OUTPUTS", "MP3_CONVERTED_OUTPUTS", "WAV_CONVERTED_OUTPUTS"): add(self.base_dir / n)
-        if sys.platform == "win32":
-            for d in ("B:/MIX_ARCHIVE", "B:/MIX_ARCHIVE/FLAC_CONVERTED_OUTPUTS", "X:/MIX_ARCHIVE"): add(d)
-            for l in "BDEFGNVXZ": add(f"{l}:/MIX_ARCHIVE")
-        # Linux/macOS used to fall back to a hardcoded list of archive paths
-        # here (an external drive, a second archive, a Google Drive mirror).
-        # That silently added every mix on those drives to the playlist even
-        # when the user had configured no Mix Archive folder at all. The
-        # configured MIX_ARCHIVE_DIR / EXTRA_MIX_ARCHIVE_DIRS values above are
-        # now the only archive roots; nothing is guessed from the filesystem.
+        # Guessed drive letters (B:/MIX_ARCHIVE, X:/MIX_ARCHIVE, every letter in
+        # BDEFGNVXZ) used to be added here on Windows. A letter the user had
+        # mapped to a backup share then became a second library, and the
+        # playlist walk ran before the first frame. The configured
+        # MIX_ARCHIVE_DIR / EXTRA_MIX_ARCHIVE_DIRS values above are the only
+        # archive roots; nothing is guessed from the filesystem.
         if not dirs:
             for fb in (self.base_dir / "MIX_ARCHIVE", self.base_dir / "FLAC_CONVERTED_OUTPUTS", self.base_dir, Path.home() / "Music"):
                 if fb not in (Path.home(), Path("/")): add(fb)
