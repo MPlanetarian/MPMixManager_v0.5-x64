@@ -1149,17 +1149,24 @@ class LiquidGlassRenderer:
         # paint the visualizer inside the player: that replaced the glass with
         # the raw scene and made the window look fully transparent. Platforms
         # without a companion window still take the in-window path.
-        if not sys.platform.startswith("linux"):
+        if not sys.platform.startswith(("linux", "win")):
             visualizer = self._visualizer_state()
             if visualizer is not None:
-                # The visualizer fills the window; the glass shader is skipped,
-                # the same way the OpenGL host returns after its frame.
+                # The visualizer fills the window; the glass shader is skipped.
+                # Windows does not take this path. Replacing the pane there
+                # left the player fully clear, and the slider could not change
+                # a pane that was no longer drawn.
                 self.sync_player_visualizer_opacity(True)
                 return self._render(capture, visualizer=visualizer)
         self.sync_player_visualizer_opacity(False)
         colors, effective_opacity, factor = get_dynamic_theme_state(theme_name, opacity)
-        self.apply_clear_opacity(factor)
-        self._write_ubo(colors, effective_opacity)
+        if is_windows():
+            from liquid_glass_slider import fragment_glass_opacity
+            theme_alpha = fragment_glass_opacity(float(getattr(self, "clear_opacity", 0.70) or 0.0), factor)
+        else:
+            self.apply_clear_opacity(factor)
+            theme_alpha = effective_opacity
+        self._write_ubo(colors, theme_alpha)
         return self._render(capture)
 
     def _visualizer_state(self):
@@ -1208,7 +1215,13 @@ class LiquidGlassRenderer:
         return layer
 
     def sync_player_visualizer_opacity(self, active: bool) -> None:
-        """Make the glass window nearly solid while the visualizer is showing."""
+        """Make the glass window nearly solid while the visualizer is showing.
+
+        Windows keeps the slider as the fragment alpha instead. A layered
+        window alpha here replaced the framebuffer and the pane stayed clear.
+        """
+        if is_windows():
+            return
         win = self.x11_window() if hasattr(self, "x11_window") else 0
         if not active:
             if getattr(self, "_vis_vk_opacity", None) is None:
@@ -1548,7 +1561,9 @@ class LiquidGlassRenderer:
             value = max(0.0, min(1.0, float(opacity)))
         except (TypeError, ValueError):
             return False
-        if is_windows() or is_macos():
+        if is_windows():
+            return False
+        if is_macos():
             glfw = getattr(self, "_glfw", None)
             if self._window and glfw is not None and hasattr(glfw, "glfwSetWindowOpacity"):
                 try:
@@ -1571,6 +1586,9 @@ class LiquidGlassRenderer:
         ``factor != 1.0``, so a static theme (every one without the rainbow
         oscillation) never republished the property and the transparency slider
         only moved its thumb while the window kept the startup opacity.
+
+        Windows writes the same value into the fragment instead. A layered
+        window alpha would replace the framebuffer DWM is compositing.
         """
         try:
             from liquid_glass_slider import published_window_opacity
@@ -1587,6 +1605,8 @@ class LiquidGlassRenderer:
         if win:
             self._set_opacity(win, opacity)
             return True
+        if is_windows():
+            return False
         if (
             self._window
             and hasattr(getattr(self, "_glfw", None), "glfwSetWindowOpacity")

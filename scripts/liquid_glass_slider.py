@@ -91,6 +91,17 @@ def slider_thumb_x(opacity: float, width: float) -> float:
     return left + t * (right - left)
 
 
+def fragment_glass_opacity(slider: float, factor: float = 1.0) -> float:
+    """Fragment alpha for a transparent framebuffer.
+
+    On Windows the GLFW window is composited from the framebuffer alpha.
+    ``glfwSetWindowOpacity`` turns that into one layered-window alpha, which
+    leaves the pane fully clear and ignores the slider. The fragment alpha is
+    the slider instead. The right end stays fully opaque.
+    """
+    return published_window_opacity(slider, factor)
+
+
 def published_window_opacity(base: float, factor: float = 1.0) -> float:
     """Window opacity for a slider value and a theme's oscillation factor.
 

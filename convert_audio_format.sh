@@ -182,6 +182,41 @@ CUSTOM_GENRE="${SOF_GENRE:-}"
 CUSTOM_COMMENT="${SOF_COMMENT:-}"
 CUSTOM_COVER_IMAGE="${SOF_COVER_IMAGE:-}"
 
+# Drag-and-drop and typed paths. `eval echo` expanded ~ and quotes by
+# re-parsing the path unquoted, so every backslash was an escape:
+# B:\MIX_ARCHIVE\Cover2.jpg became B:MIX_ARCHIVECover2.jpg and the file was
+# reported missing. Windows drive and UNC paths keep their separators.
+# macOS Terminal prefixes spaces and punctuation with a backslash; those
+# are escapes and come back out. Neither shape is fed to eval.
+_sob_normalize_dropped_path() {
+    local p="$1" alt=""
+    p="${p%$'\r'}"
+    p="${p#"${p%%[![:space:]]*}"}"
+    p="${p%"${p##*[![:space:]]}"}"
+    if [ "${#p}" -ge 2 ]; then
+        case "$p" in
+            \"*\") p="${p:1:${#p}-2}" ;;
+            \'*\') p="${p:1:${#p}-2}" ;;
+        esac
+    fi
+    case "$p" in
+        "~") p="$HOME" ;;
+        "~/"*) p="${HOME}/${p:2}" ;;
+    esac
+    if [[ "$p" =~ ^[A-Za-z]: ]] || [[ "$p" == \\\\* ]]; then
+        p="${p//\\//}"
+    else
+        p="${p//\\/}"
+    fi
+    if [ -f "$p" ]; then printf '%s\n' "$p"; return 0; fi
+    if command -v cygpath >/dev/null 2>&1; then
+        alt="$(cygpath -u -- "$p" 2>/dev/null || true)"
+        if [ -n "$alt" ] && [ -f "$alt" ]; then printf '%s\n' "$alt"; return 0; fi
+    fi
+    printf '%s\n' "$p"
+    return 1
+}
+
 configure_conversion_metadata_and_cover() {
     if [ ! -t 0 ]; then
         return 0
@@ -289,11 +324,7 @@ configure_conversion_metadata_and_cover() {
         [cC]|[cC][uU][sS][tT][oO][mM])
             local custom_path=""
             read -r -p "Enter full path to cover image (or drag & drop): " custom_path || custom_path=""
-            custom_path="${custom_path#\"}"
-            custom_path="${custom_path%\"}"
-            custom_path="${custom_path#\'}"
-            custom_path="${custom_path%\'}"
-            custom_path="$(eval echo "$custom_path")"
+            custom_path="$(_sob_normalize_dropped_path "$custom_path" || true)"
             if [ -n "$custom_path" ] && [ -f "$custom_path" ]; then
                 CUSTOM_COVER_IMAGE="$custom_path"
                 echo " -> Custom cover art verified: $CUSTOM_COVER_IMAGE"

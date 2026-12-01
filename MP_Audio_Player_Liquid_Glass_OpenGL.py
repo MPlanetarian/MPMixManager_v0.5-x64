@@ -103,7 +103,6 @@ except ImportError:
 from liquid_glass_opengl import (
     LiquidGlassRendererOpenGL,
     read_player_theme,
-    get_dynamic_theme_state,
     glass_foreground_rgb,
     _rgb01,
     THEME_ALIASES,
@@ -580,22 +579,19 @@ class CustomGlassRenderer(LiquidGlassRendererOpenGL):
         GL.glClearColor(0.0, 0.0, 0.0, 0.0)
         GL.glClear(GL.GL_COLOR_BUFFER_BIT | GL.GL_DEPTH_BUFFER_BIT)
         showing_visualizer = self.draw_player_visualizer_background(fw, fh)
-        self.sync_player_visualizer_opacity(bool(showing_visualizer))
+        # The scene used to replace the pane. The bar then moved only its
+        # thumb: there was no glass above it, so the window stayed fully
+        # transparent. The pane is drawn over the scene, and on Windows its
+        # fragment alpha is the slider.
+        GL.glDisable(GL.GL_DEPTH_TEST)
         if showing_visualizer:
-            if ww > 0 and wh > 0:
-                colors, _, _ = get_dynamic_theme_state(theme_name, opacity)
-                self._draw_transparency_slider(fw, fh, ww, wh, colors)
-            pixels = None
-            if capture:
-                raw = GL.glReadPixels(0, 0, fw, fh, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE)
-                pixels = self._format_capture(fw, fh, raw)
-            self._glfw.glfwSwapBuffers(self._window)
-            return pixels
-        GL.glDisable(GL.GL_BLEND)
+            GL.glEnable(GL.GL_BLEND)
+            GL.glBlendFunc(GL.GL_ONE, GL.GL_ONE_MINUS_SRC_ALPHA)
+        else:
+            GL.glDisable(GL.GL_BLEND)
         GL.glUseProgram(self._prog)
 
-        colors, effective_opacity, factor = get_dynamic_theme_state(theme_name, opacity)
-        self.apply_clear_opacity(factor)
+        colors, slider, theme_c, premul = self.glass_draw_opacity(theme_name, opacity)
 
         a = _rgb01(colors[0])
         b = _rgb01(colors[1])
@@ -603,12 +599,11 @@ class CustomGlassRenderer(LiquidGlassRendererOpenGL):
         aspect = float(fw) / max(1.0, float(fh))
         u = self._u_locs
 
-        slider = max(0.0, min(1.0, float(getattr(self, "clear_opacity", DEFAULT_WINDOW_OPACITY) or 0.0)))
         GL.glUniform4f(u["u_res"], float(fw), float(fh), slider, aspect)
         GL.glUniform4f(u["u_themeA"], a[0], a[1], a[2], float(self.cursor[0]) / max(1.0, float(fw)))
         GL.glUniform4f(u["u_themeB"], b[0], b[1], b[2], float(self.cursor[1]) / max(1.0, float(fw)))
-        GL.glUniform4f(u["u_themeC"], c[0], c[1], c[2], float(effective_opacity))
-        GL.glUniform4f(u["u_bezel"], float(self.bezel_px) * scale_x, float(self.radius_px) * scale_y, 0.0, 1.0)
+        GL.glUniform4f(u["u_themeC"], c[0], c[1], c[2], float(theme_c))
+        GL.glUniform4f(u["u_bezel"], float(self.bezel_px) * scale_x, float(self.radius_px) * scale_y, 1.0 if premul else 0.0, 1.0)
 
         p0 = self.panels[0]
         p1 = self.panels[1]

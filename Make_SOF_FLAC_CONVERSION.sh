@@ -359,6 +359,52 @@ fi ;;
 *) return 0 ;;
 esac
 }
+# Drag-and-drop and typed paths. `eval echo` expanded ~ and quotes by
+# re-parsing the path unquoted, so every backslash was an escape:
+# B:\MIX_ARCHIVE\Cover2.jpg became B:MIX_ARCHIVECover2.jpg and the file was
+# reported missing. That is Windows-only. macOS Terminal prefixes spaces and
+# punctuation with a backslash, and a real Mac path uses slashes, so those
+# backslashes are escapes and have to come back out. The same helper is what
+# both platforms use, so neither path shape is fed to eval.
+_sob_normalize_dropped_path() {
+local p="$1" alt=""
+p="${p%$'\r'}"
+p="${p#"${p%%[![:space:]]*}"}"
+p="${p%"${p##*[![:space:]]}"}"
+if [ "${#p}" -ge 2 ]; then
+case "$p" in
+\"*\") p="${p:1:${#p}-2}" ;;
+\'*\') p="${p:1:${#p}-2}" ;;
+esac
+fi
+case "$p" in
+"~") p="$HOME" ;;
+"~/"*) p="${HOME}/${p:2}" ;;
+esac
+if [[ "$p" =~ ^[A-Za-z]: ]] || [[ "$p" == \\\\* ]]; then
+p="${p//\\//}"
+else
+p="${p//\\/}"
+fi
+if [ -f "$p" ]; then printf '%s\n' "$p"; return 0; fi
+if command -v cygpath >/dev/null 2>&1; then
+alt="$(cygpath -u -- "$p" 2>/dev/null || true)"
+if [ -n "$alt" ] && [ -f "$alt" ]; then printf '%s\n' "$alt"; return 0; fi
+fi
+printf '%s\n' "$p"
+return 1
+}
+# A finished encode used to leave conversion_status at its initial 1, so a
+# FLAC that reached 100% was still "did not complete" and was never published
+# out of the stage directory. That is the same failure on macOS and Windows.
+# Status stays 0 unless an encode fails. A format already in the archive is
+# not a failure.
+sob_batch_failed() {
+local status="${1:-1}" produced="${2:-0}" skipped="${3:-0}"
+[ "$status" -ne 0 ] && return 0
+[ "$produced" -eq 0 ] && [ "$skipped" -eq 0 ] && return 0
+return 1
+}
 configure_conversion_metadata_and_cover() {
 if ! has_interactive_tty; then return 0; fi
 local tag_opts=(
@@ -415,7 +461,7 @@ case "$sel" in
 ""|1) printf -v "$var_name" '%s' "" ;;
 [cC])
 read -r -p "Enter full path to image (or drag & drop): " cp </dev/tty || cp=""
-cp="${cp#[\"\']}"; cp="${cp%[\"\']}"; cp="$(eval echo "$cp" 2>/dev/null)"
+cp="$(_sob_normalize_dropped_path "$cp" || true)"
 if [ -n "$cp" ] && [ -f "$cp" ]; then printf -v "$var_name" '%s' "$cp"; echo " -> Verified: $cp" >/dev/tty
 else echo " -> Warning: '$cp' not found; skipping." >/dev/tty; printf -v "$var_name" '%s' ""; fi ;;
 [nN]) printf -v "$var_name" '%s' "" ;;
@@ -1023,7 +1069,8 @@ eff_artist="${CUSTOM_ARTIST:-MPlanetarian}"; eff_artist="${eff_artist%$'\r'}"; e
 read -r audio_duration conv_duration conv_sr conv_ch < <(ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate,channels -show_entries format=duration -of default=noprint_wrappers=1 "$session_audio" 2>/dev/null | awk -F= '/^sample_rate=/{sr=$2}/^channels=/{ch=$2}/^duration=/{d=$2}END{gsub(/\r/,"",sr);gsub(/\r/,"",ch);gsub(/\r/,"",d);if(sr+0<=0)sr=44100;if(ch+0<=0)ch=2;cd=(d+0>0)?int(d+0.5):0;print(d!=""?d:"0"),cd,sr,ch}' || echo "0 0 44100 2")
 conv_source_bytes=$(file_size_bytes "$session_audio"); conv_pred_bytes=$(predict_output_bytes "$OUTPUT_FORMAT" "$conv_duration" "$conv_sr" "$conv_ch" "$conv_source_bytes")
 show_conversion_forecast "${#current_wavs[@]}" "$conv_source_bytes" "$conv_duration" "$conv_sr" "$conv_ch" "$conv_pred_bytes"
-conversion_status=1
+conversion_status=0
+skipped_existing=0
 # One pass per requested format. Each target stages into its own folder so a
 # multi-format batch publishes one published folder per format.
 declare -a group_produced=()
@@ -1041,6 +1088,7 @@ esac
 SOB_PROMOTE_ROOTS["${SOB_FMT_FOLDER[$SOB_KEY]}"]="${final_dir%/*}"
 if [ -s "$final_dir/$output_filename" ]; then
 echo " -> ${OUTPUT_LABEL} already exists in the archive ($final_dir/$output_filename). Skipping this format."
+skipped_existing=$((skipped_existing + 1))
 continue
 fi
 if [ "$SOB_KEY" = "mp4" ]; then
@@ -1071,7 +1119,13 @@ conversion_status=1; all_groups_successful=false
 fi
 done
 if [ -n "$concat_list" ]; then rm -f "$concat_list" "$session_audio"; fi
-if [ $conversion_status -ne 0 ] || [ ${#group_produced[@]} -eq 0 ]; then echo "ERROR: Conversion batch for '$base' did not complete."; rm -f "$OPTIMIZED_COVER"; all_groups_successful=false; exit 1; fi
+if sob_batch_failed "$conversion_status" "${#group_produced[@]}" "$skipped_existing"; then echo "ERROR: Conversion batch for '$base' did not complete."; rm -f "$OPTIMIZED_COVER"; all_groups_successful=false; exit 1; fi
+# Already-archived formats are not a failure, and they produced no new file
+# to spectrogram or split. Leave the source WAV where it is.
+if [ ${#group_produced[@]} -eq 0 ]; then
+echo " -> Every requested format for '$base' is already in the archive. Nothing new to publish."
+rm -f "$OPTIMIZED_COVER"; counter=$((counter + 1)); echo "$D50"; continue
+fi
 for _out in "${group_produced[@]}"; do
 final_out_sz=$(file_size_bytes "$_out"); log_conversion_event "$_out" "$(basename "$(dirname "$_out")" | cut -d_ -f1)" "$conv_duration" "$final_out_sz" "$conv_source_bytes"; newly_exported_flacs+=("$_out")
 done

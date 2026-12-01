@@ -191,12 +191,12 @@ class SolidRightEndTest(unittest.TestCase):
 
 
 class WindowsOpacityTest(unittest.TestCase):
-    """Windows has no X11 window id, so the property write was a silent no-op.
+    """Windows composites the transparent framebuffer, not a layered alpha.
 
-    ``_set_opacity`` wrote ``_NET_WM_WINDOW_OPACITY`` on everything that was
-    not macOS, and ``sync_player_visualizer_opacity`` only had X11 and macOS
-    branches. On Windows both fell through: the pane never applied the slider
-    and never lifted to its readable 0.94 over the visualizer.
+    ``glfwSetWindowOpacity`` calls ``SetLayeredWindowAttributes``. On a GLFW
+    transparent window that replaces the per-pixel alpha, so the pane stays
+    fully clear and the slider cannot change it. The slider is written into
+    the fragment instead, and the visualizer must not replace the pane.
     """
 
     def _windows_renderer(self):
@@ -211,33 +211,55 @@ class WindowsOpacityTest(unittest.TestCase):
         r._x_atom = MagicMock(return_value=1)
         return r
 
-    def test_set_opacity_uses_glfw_on_windows(self):
+    def test_set_opacity_does_not_replace_the_framebuffer_on_windows(self):
         import liquid_glass_opengl as glass
 
         r = self._windows_renderer()
         with patch.object(glass, "is_windows", return_value=True), \
              patch.object(glass, "is_macos", return_value=False):
-            self.assertTrue(r._set_opacity(0, 0.55))
-        r._glfw.glfwSetWindowOpacity.assert_called_once()
-        value = r._glfw.glfwSetWindowOpacity.call_args[0][1]
-        self.assertAlmostEqual(getattr(value, "value", value), 0.55, places=3)
+            self.assertFalse(r._set_opacity(0, 0.55))
+        r._glfw.glfwSetWindowOpacity.assert_not_called()
         r._change_cardinal.assert_not_called()
 
-    def test_visualizer_lifts_the_windows_pane_to_near_solid(self):
+    def test_the_slider_is_the_windows_fragment_alpha(self):
+        """Dragging the bar has to change the pane, not only the thumb."""
+        import liquid_glass_opengl as glass
+
+        r = self._windows_renderer()
+        r.clear_opacity = 0.40
+        r.cursor = (0.0, 0.0)
+        r.apply_clear_opacity = MagicMock()
+        with patch.object(glass, "is_windows", return_value=True):
+            _colors, slider, theme_c, premul = r.glass_draw_opacity("dreamworlds_ultra", 1.0)
+        self.assertAlmostEqual(slider, 0.40)
+        self.assertAlmostEqual(theme_c, 0.40)
+        self.assertTrue(premul)
+        r.apply_clear_opacity.assert_not_called()
+
+        r.clear_opacity = 1.0
+        with patch.object(glass, "is_windows", return_value=True):
+            _colors, _slider, theme_c, premul = r.glass_draw_opacity("dreamworlds_ultra", 1.0)
+        self.assertEqual(theme_c, 1.0)
+        self.assertFalse(premul, "the right end of the bar is a solid pane")
+
+    def test_the_visualizer_does_not_pin_or_remove_the_windows_pane(self):
         import liquid_glass_opengl as glass
 
         r = self._windows_renderer()
         with patch.object(glass, "is_windows", return_value=True), \
              patch.object(glass, "is_macos", return_value=False):
             r.sync_player_visualizer_opacity(True)
-            self.assertGreaterEqual(r._vis_gl_opacity, 0.94)
-            r._glfw.glfwSetWindowOpacity.assert_called()
-            # Leaving restores the slider value.
-            r._glfw.glfwSetWindowOpacity.reset_mock()
             r.sync_player_visualizer_opacity(False)
-            self.assertIsNone(r._vis_gl_opacity)
-            value = r._glfw.glfwSetWindowOpacity.call_args[0][1]
-            self.assertAlmostEqual(getattr(value, "value", value), 0.70, places=3)
+        r._glfw.glfwSetWindowOpacity.assert_not_called()
+        self.assertIsNone(r._vis_gl_opacity)
+
+        text = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
+        draw = text.split("def draw(self, theme_name", 1)[1].split("\n    def ", 1)[0]
+        glass_at = draw.find("glUseProgram(self._prog)")
+        slider_at = draw.find("_draw_transparency_slider")
+        self.assertGreater(glass_at, 0)
+        self.assertLess(glass_at, slider_at, "the pane is drawn before the bar")
+        self.assertNotIn("return pixels\n", draw.split("showing_visualizer", 1)[0])
 
     def test_the_windows_host_polls_the_pointer_for_the_hover_bar(self):
         """The console is a separate window over the glass on Windows.

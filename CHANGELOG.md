@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **The MP Liquid Player transparency bar did not change the window** (`MP_Audio_Player_Liquid_Glass_OpenGL.py`, `scripts/liquid_glass_opengl.py`, `scripts/liquid_glass_vulkan.py`, `scripts/liquid_glass_slider.py`, `tests/test_liquid_glass_transparency_slider.py`):
+  - **Symptom.** Launched from the MP Tray, the player stayed fully transparent. Dragging the bar at the bottom moved the thumb and left the pane above it unchanged.
+  - **Why.** While the visualizer was showing, the host skipped the glass pane and drew only the scene. The slider writes the pane's alpha, so with no pane there was nothing for it to change. On Windows it also called `glfwSetWindowOpacity`, which replaces the framebuffer alpha DWM is compositing with one layered-window value and left the window clear.
+  - **The fix.** The themed pane is drawn over the visualizer. On Windows the slider is that pane's fragment alpha, from nearly clear at the left to solid at the right, and the layered-window opacity call is no longer made.
+
+- **A finished Stream of Frequency encode was reported as failed on macOS and Windows, and a Windows cover path lost its separators** (`Make_SOF_FLAC_CONVERSION.sh`, `scripts/Make_SOF_FLAC_CONVERSION.sh`, `convert_audio_format.sh`, `scripts/convert_audio_format.sh`, `tests/test_sof_batch_publish.py`):
+  - **Symptom.** FLAC encoding printed 100% and the file size, then `ERROR: Conversion batch ... did not complete.` The finished file stayed in the stage directory and was never published. The same message appeared on macOS and Windows. On Windows, a custom cover typed as `B:\MIX_ARCHIVE\Cover2.jpg` was rejected as `B:MIX_ARCHIVECover2.jpg`.
+  - **Why.** `conversion_status` started at 1 and was only set again when an encode failed, so a successful ffmpeg run was still treated as a failure and the script exited before `sob_promote_staged_output`. The cover field was passed through `eval echo`, which re-parsed the path unquoted and treated every backslash as an escape.
+  - **The fix.** A batch stays successful when the encode returns 0 and a file was produced. A format already in the archive is skipped and is not a failure. Dropped cover paths are normalized without `eval`: Windows drive and UNC separators become slashes, and macOS drag-and-drop backslashes are removed.
+
 - **MP Liquid Player stayed on a blank console while it indexed the whole mapped backup** (`MP_Audio_Player.py`, `tests/test_archive_folder_playlist.py`):
   - **Symptom.** Launching MP Liquid Player from the tray left a blinking cursor over the visualizer. The playlist never appeared.
   - **Why.** The configured extra folder `Z:/` is a mapped backup share (`\\192.168.1.13\2tb_bkp_002`). `Path.resolve()` turned that drive root into the share root, and the playlist walk indexed every audio file on the backup — games, ROMs, loose exports — before the first frame. A warm cache then called `os.path.isfile` on every one of those UNC paths, which stalled the same way. Windows also added guessed `MIX_ARCHIVE` folders on drive letters the user had not configured.

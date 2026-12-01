@@ -1013,15 +1013,32 @@ class LiquidGlassRendererOpenGL:
         # the text guard on to hold the scene back behind that text.
         return bool(layer.draw(self, int(fw), int(fh)))
 
+    def glass_draw_opacity(self, theme_name, opacity=1.0):
+        """Colors, slider position, fragment alpha, and the premultiplied flag.
+
+        Other platforms publish the slider as window opacity and leave the
+        fragment at the theme's own alpha. Windows writes the slider into the
+        fragment, because that is the alpha DWM composites.
+        """
+        from liquid_glass_slider import bezel_premultiplied, fragment_glass_opacity
+        colors, effective_opacity, factor = get_dynamic_theme_state(theme_name, opacity)
+        slider = max(0.0, min(1.0, float(getattr(self, "clear_opacity", 0.70) or 0.0)))
+        if is_windows():
+            theme_c = fragment_glass_opacity(slider, factor)
+            return colors, slider, theme_c, bezel_premultiplied(True, theme_c)
+        self.apply_clear_opacity(factor)
+        return colors, slider, float(effective_opacity), False
+
     def sync_player_visualizer_opacity(self, active: bool) -> None:
         """Make the glass window nearly solid while the visualizer is showing.
 
-        Windows has no X11 window id and is not macOS, so both branches below
-        used to fall through to a bare ``return``: the window kept the plain
-        slider opacity (0.70) with a full-brightness visualizer behind it, and
-        the terminal became unreadable. It now goes through
-        ``glfwSetWindowOpacity`` like macOS does.
+        Windows does not take this path. Its pane alpha is the slider, written
+        into the framebuffer. Pinning a layered-window alpha here used to
+        replace that framebuffer and leave the window fully clear, so dragging
+        the bar changed nothing above it.
         """
+        if is_windows():
+            return
         win = self.x11_window() if hasattr(self, "x11_window") else 0
         glfw = getattr(self, "_glfw", None)
         can_glfw = bool(
@@ -1092,8 +1109,7 @@ class LiquidGlassRendererOpenGL:
         GL.glClear(GL.GL_COLOR_BUFFER_BIT)
         GL.glUseProgram(self._prog)
 
-        colors, effective_opacity, factor = get_dynamic_theme_state(theme_name, opacity)
-        self.apply_clear_opacity(factor)
+        colors, slider, theme_c, premul = self.glass_draw_opacity(theme_name, opacity)
 
         a = _rgb01(colors[0])
         b = _rgb01(colors[1])
@@ -1101,12 +1117,11 @@ class LiquidGlassRendererOpenGL:
         aspect = float(fw) / max(1.0, float(fh))
 
         u = self._u_locs
-        slider = max(0.0, min(1.0, float(getattr(self, "clear_opacity", 0.70) or 0.0)))
         GL.glUniform4f(u["u_res"], float(fw), float(fh), slider, aspect)
         GL.glUniform4f(u["u_themeA"], a[0], a[1], a[2], float(self.cursor[0]) / max(1.0, float(fw)))
         GL.glUniform4f(u["u_themeB"], b[0], b[1], b[2], float(self.cursor[1]) / max(1.0, float(fh)))
-        GL.glUniform4f(u["u_themeC"], c[0], c[1], c[2], float(effective_opacity))
-        GL.glUniform4f(u["u_bezel"], float(self.bezel_px), float(self.radius_px), 0.0, 1.0)
+        GL.glUniform4f(u["u_themeC"], c[0], c[1], c[2], float(theme_c))
+        GL.glUniform4f(u["u_bezel"], float(self.bezel_px), float(self.radius_px), 1.0 if premul else 0.0, 1.0)
 
         p0 = self.panels[0]
         p1 = self.panels[1]
@@ -1453,7 +1468,13 @@ class LiquidGlassRendererOpenGL:
             value = max(0.0, min(1.0, float(opacity)))
         except (TypeError, ValueError):
             return False
-        if is_macos() or is_windows():
+        if is_windows():
+            # DWM composites the transparent framebuffer. A layered-window
+            # alpha replaces that per-pixel alpha, so the pane stays fully
+            # clear and the slider cannot change it. The fragment alpha is
+            # the slider; see glass_draw_opacity().
+            return False
+        if is_macos():
             glfw = getattr(self, "_glfw", None)
             if self._window and glfw is not None and hasattr(glfw, "glfwSetWindowOpacity"):
                 try:
@@ -1481,6 +1502,9 @@ class LiquidGlassRendererOpenGL:
         The guard is gone; the comparison is now against the value actually
         published, so any change to ``clear_opacity`` reaches the window on the
         next frame and an unchanged value costs nothing.
+
+        Windows has no X11 window. The slider is the fragment alpha, so the
+        GLFW layered-window fallback must not run there.
         """
         try:
             from liquid_glass_slider import published_window_opacity
@@ -1497,6 +1521,8 @@ class LiquidGlassRendererOpenGL:
         if win:
             self._set_opacity(win, opacity)
             return True
+        if is_windows():
+            return False
         if (
             self._window
             and hasattr(getattr(self, "_glfw", None), "glfwSetWindowOpacity")
