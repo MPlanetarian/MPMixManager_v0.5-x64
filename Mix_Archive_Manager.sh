@@ -10032,6 +10032,10 @@ if ! is_mix_archive_configured; then
 else
     clear_archive_dir_cache
     invalidate_archive_stats_cache
+    # Play DJ Mixes reads archive_scan_cache.json. A rescan has to drop that
+    # list too, or the player keeps the playlist from before this scan.
+    rm -f "$HOME/.config/mix-manager/archive_scan_cache.json" \
+          "$HOME/.config/mix-manager/archive_scan_cache.tmp" 2>/dev/null || true
     local -a rescan_dirs=()
     while IFS= read -r rescan_dir; do
         [ -n "$rescan_dir" ] && rescan_dirs+=("$rescan_dir")

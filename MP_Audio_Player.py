@@ -1613,19 +1613,45 @@ def _search_clean(text: str) -> str:
 ARCHIVE_SCAN_CACHE = CONFIG_DIR / "archive_scan_cache.json"
 
 
-def _archive_dirs_signature(dirs: Sequence[Path]) -> str:
-    """Stable key for a set of archive roots, including their mtimes.
+def _archive_dir_mtime_token(directory: str) -> str:
+    try:
+        return str(int(os.stat(directory).st_mtime))
+    except OSError:
+        return "-1"
 
-    A new file, a rename or a delete bumps the containing directory's mtime, so
-    the root mtimes are enough to know the walk is still valid. Recursive
-    mtimes would defeat the purpose, because that is the walk itself.
+
+def _archive_dirs_signature(dirs: Sequence[Path]) -> str:
+    """Stable key for every configured archive, primary and additional.
+
+    A new mix is written into a folder under the archive
+    (``FLAC_CONVERTED_OUTPUTS``, ``CONVERTED_WAV_FILES``, and the same folders
+    on an extra archive from option 13), not into the archive root. That
+    changes the subfolder's mtime and leaves the root's mtime alone. A
+    signature of the roots only kept serving the previous playlist, so Play
+    DJ Mixes never showed the new file. The signature includes each configured
+    root and the mtime of every directory directly inside it: one listing per
+    archive, not a walk of the audio files.
     """
     parts = []
     for directory in sorted({str(d) for d in dirs}):
+        parts.append(f"{directory}\0{_archive_dir_mtime_token(directory)}")
         try:
-            parts.append(f"{directory}\0{int(os.stat(directory).st_mtime)}")
+            with os.scandir(directory) as entries:
+                children = []
+                for entry in entries:
+                    name = entry.name
+                    if name.startswith("."):
+                        continue
+                    try:
+                        if not entry.is_dir(follow_symlinks=False):
+                            continue
+                    except OSError:
+                        continue
+                    children.append((name, entry.path))
         except OSError:
-            parts.append(f"{directory}\0-1")
+            children = []
+        for name, path in sorted(children):
+            parts.append(f"{directory}\0{name}\0{_archive_dir_mtime_token(path)}")
     return hashlib.sha1("\n".join(parts).encode("utf-8", "replace")).hexdigest()
 
 

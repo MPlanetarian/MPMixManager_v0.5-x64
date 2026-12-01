@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **A new mix copied into `FLAC_CONVERTED_OUTPUTS` stayed out of Play DJ Mixes** (`MP_Audio_Player.py`, `Mix_Archive_Manager.sh`, `tests/test_archive_folder_playlist.py`):
+  - **Symptom.** `MPlanetarian_-_Stream_of_Frequency_096_WMI_Forty_Cats_2026-08-04_18h00m49.flac` was in `/Volumes/DATAMAC3/MIX_ARCHIVE/FLAC_CONVERTED_OUTPUTS`. Option 1's playlist search did not list it, and Storage Management's rescan did not bring it in. Other mixes from that same folder were already in the list.
+  - **Why.** The playlist cache was keyed only by the archive root's modification time. Copying a file into `FLAC_CONVERTED_OUTPUTS` updates that folder, not `MIX_ARCHIVE` itself, so the next Play DJ Mixes reused the list from before the copy. Option 13's rescan refreshed the header counts and left `archive_scan_cache.json` in place. Additional archives saved under option 13 were already part of the scan.
+  - **The fix.** The cache key includes the modification time of each folder directly inside every configured archive, primary and extra. A rescan deletes the playlist cache so the next Play DJ Mixes rebuilds it.
+
 - **The MP Liquid Player transparency bar did not change the window** (`MP_Audio_Player_Liquid_Glass_OpenGL.py`, `scripts/liquid_glass_opengl.py`, `scripts/liquid_glass_vulkan.py`, `scripts/liquid_glass_slider.py`, `tests/test_liquid_glass_transparency_slider.py`):
   - **Symptom.** Launched from the MP Tray, the player stayed fully transparent. Dragging the bar at the bottom moved the thumb and left the pane above it unchanged.
   - **Why.** While the visualizer was showing, the host skipped the glass pane and drew only the scene. The slider writes the pane's alpha, so with no pane there was nothing for it to change. On Windows it also called `glfwSetWindowOpacity`, which replaces the framebuffer alpha DWM is compositing with one layered-window value and left the window clear.

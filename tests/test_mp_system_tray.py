@@ -851,6 +851,7 @@ class TestTrayRescans(unittest.TestCase):
         fn = text.split("_mp_rescan_archive_run() {", 1)[1].split("\n}", 1)[0]
         self.assertIn("clear_archive_dir_cache", fn)
         self.assertIn("invalidate_archive_stats_cache", fn)
+        self.assertIn("archive_scan_cache.json", fn)
         self.assertIn("show_stats --force", fn)
         self.assertIn("get_all_mix_archive_dirs --refresh", fn)
         self.assertIn("RESCAN_STATUS=", fn)

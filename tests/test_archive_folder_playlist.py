@@ -95,6 +95,46 @@ class ArchiveCacheTests(unittest.TestCase):
             payload = json.loads(cache.read_text(encoding="utf-8"))
             self.assertIn("signature", payload)
 
+    def test_a_file_added_inside_a_subfolder_invalidates_the_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "archive_scan_cache.json"
+            root = Path(tmp) / "MIX_ARCHIVE"
+            flac_dir = root / "FLAC_CONVERTED_OUTPUTS"
+            flac_dir.mkdir(parents=True)
+            old = flac_dir / "old.flac"
+            old.write_bytes(b"old")
+            with mock.patch.object(player, "ARCHIVE_SCAN_CACHE", cache):
+                player._write_archive_scan_cache([root], [{
+                    "name": "old.flac",
+                    "path": str(old),
+                }])
+                # Adding the file updates FLAC_CONVERTED_OUTPUTS, not the
+                # archive root. Pin that, so a root-only signature would still
+                # call this cache fresh.
+                root_stamp = root.stat().st_mtime
+                later = root_stamp + 120
+                os.utime(flac_dir, (later, later))
+                os.utime(root, (root_stamp, root_stamp))
+                loaded = player._read_archive_scan_cache([root])
+            self.assertIsNone(loaded)
+
+    def test_an_extra_archive_folder_is_part_of_the_playlist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            primary = Path(tmp) / "primary" / "MIX_ARCHIVE"
+            extra = Path(tmp) / "extra" / "MIX_ARCHIVE"
+            (primary / "FLAC_CONVERTED_OUTPUTS").mkdir(parents=True)
+            (extra / "FLAC_CONVERTED_OUTPUTS").mkdir(parents=True)
+            (primary / "FLAC_CONVERTED_OUTPUTS" / "primary.flac").write_bytes(b"p")
+            (extra / "FLAC_CONVERTED_OUTPUTS" / "Forty_Cats.flac").write_bytes(b"e")
+            scanner = player.MixArchiveScanner.__new__(player.MixArchiveScanner)
+            scanner.base_dir = Path(tmp) / "app"
+            with mock.patch.object(player, "ARCHIVE_SCAN_CACHE", Path(tmp) / "cache.json"), \
+                 mock.patch.object(scanner, "_get_archive_dirs", return_value=[primary, extra]):
+                scanner._load_and_scan()
+            names = {row["name"] for row in scanner.mixes}
+            self.assertIn("primary.flac", names)
+            self.assertIn("Forty_Cats.flac", names)
+
 
 if __name__ == "__main__":
     unittest.main()
