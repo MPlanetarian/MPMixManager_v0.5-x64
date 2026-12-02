@@ -51,6 +51,14 @@ ROOT="${ROOT%/}"
 # shellcheck source=scripts/display_loader_video.sh
 . "$ROOT/scripts/display_loader_video.sh"
 
+# The version this tree was installed as. The installer reads the same file, so
+# an uninstall always names the release it is removing instead of guessing.
+if [ -z "${VERSION:-}" ] && [ -f "$ROOT/VERSION" ]; then
+    VERSION="$(head -n 1 "$ROOT/VERSION" | tr -d '\r\n')"
+fi
+[ -n "${VERSION:-}" ] || VERSION="0.5.5 Stable (Sensorium)"
+export VERSION
+
 if [ -z "${HOME:-}" ] && [ -n "${USERPROFILE:-}" ]; then
     HOME="$USERPROFILE"
     export HOME
@@ -213,6 +221,7 @@ echo ""
 echo -e "${BOLD}${MAGENTA}======================================================================${NC}"
 echo -e "${BOLD}${MAGENTA}          MP Mix Manager - Reset or Uninstall                        ${NC}"
 echo -e "${BOLD}${MAGENTA}======================================================================${NC}"
+echo -e "  Version:             ${BOLD}${GREEN}${VERSION}${NC}"
 echo -e "  Install directory:   ${BOLD}${CYAN}${ROOT}${NC}"
 echo -e "  Config directory:    ${BOLD}${CYAN}${CONFIG_DIR}${NC}"
 echo ""
