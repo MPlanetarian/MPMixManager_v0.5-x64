@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **The macOS Liquid Player shortcut showed only the visualiser, and the player glass ignored the theme** (`MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py`, `scripts/liquid_player_visualizer.py`):
+  - **Symptom.** Opening MP Liquid Player showed the visualisation and not the playlist. The player window, when it was up, did not take the theme colour, and C did not change it. The bar at the bottom could not open the glass onto the visualiser behind it.
+  - **Why.** The macOS host painted the visualiser into its own framebuffer and skipped the themed glass. Window-server calls from that process were redirected onto the OpenGL framework, so the player never rose above the companion or onto the active Space. An OpenGL companion also took focus and covered the glass.
+  - **The fix.** The player draws the themed glass. The companion stays behind it, on the active Space, and the bottom bar sets how much of that window shows through. C still writes the shared theme file, and the glass reads it.
+
 - **A new mix copied into `FLAC_CONVERTED_OUTPUTS` stayed out of Play DJ Mixes** (`MP_Audio_Player.py`, `Mix_Archive_Manager.sh`, `tests/test_archive_folder_playlist.py`):
   - **Symptom.** `MPlanetarian_-_Stream_of_Frequency_096_WMI_Forty_Cats_2026-08-04_18h00m49.flac` was in `/Volumes/DATAMAC3/MIX_ARCHIVE/FLAC_CONVERTED_OUTPUTS`. Option 1's playlist search did not list it, and Storage Management's rescan did not bring it in. Other mixes from that same folder were already in the list.
   - **Why.** The playlist cache was keyed only by the archive root's modification time. Copying a file into `FLAC_CONVERTED_OUTPUTS` updates that folder, not `MIX_ARCHIVE` itself, so the next Play DJ Mixes reused the list from before the copy. Option 13's rescan refreshed the header counts and left `archive_scan_cache.json` in place. Additional archives saved under option 13 were already part of the scan.

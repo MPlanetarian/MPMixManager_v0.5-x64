@@ -286,8 +286,16 @@ def _mock_cdll(name, *args, **kwargs):
     if isinstance(name, _orig_cdll):
         return name
     sname = str(name) if name else ""
-    if "glfw" in sname.lower() and _GLFW_DYLIB:
+    lower = sname.lower()
+    if "glfw" in lower and _GLFW_DYLIB:
         return SafeMacOSCDLL(_GLFW_DYLIB, *args, **kwargs)
+    # PyOpenGL probes are redirected onto the GL framework below. An absolute
+    # path that is not GL (AppKit, CoreGraphics, SkyLight, libobjc) has to
+    # load as itself. Redirecting those too made every raise and every
+    # window-server query a no-op, so the companion stayed in front and the
+    # player never appeared on the active Space.
+    if sname.startswith("/") and "opengl" not in lower and "glfw" not in lower:
+        return _orig_cdll(name, *args, **kwargs)
     return SafeMacOSCDLL(
         _OPENGL_FRAMEWORK if os.path.exists(_OPENGL_FRAMEWORK) else _FALLBACK_DYLIB,
         *args,
@@ -1205,18 +1213,10 @@ class CustomGlassRenderer(LiquidGlassRendererOpenGL):
         GL.glViewport(0, 0, fw, fh)
         GL.glClearColor(0.0, 0.0, 0.0, 0.0)
         GL.glClear(GL.GL_COLOR_BUFFER_BIT | GL.GL_DEPTH_BUFFER_BIT)
-        showing_visualizer = self.draw_player_visualizer_background(fw, fh)
-        self.sync_player_visualizer_opacity(bool(showing_visualizer))
-        if showing_visualizer:
-            self.overlay.set_ink(theme_name, on_light_glass=False)
-            self.overlay.render(fw, fh, ww, wh)
-            self._draw_transparency_slider(fw, fh, ww, wh)
-            pixels = None
-            if capture:
-                raw = GL.glReadPixels(0, 0, fw, fh, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE)
-                pixels = self._format_capture(fw, fh, raw)
-            self._glfw.glfwSwapBuffers(self._window)
-            return pixels
+        # The visualizer is its own window behind this one. Painting that
+        # scene into this framebuffer skipped the themed glass, so the theme
+        # never coloured the player and the bar at the bottom had no pane to
+        # open onto the window behind.
         GL.glDisable(GL.GL_BLEND)
         GL.glUseProgram(self._prog)
 
@@ -1521,7 +1521,7 @@ class OpenGLGlassHost:
             nswindow = glfw.glfwGetCocoaWindow(handle)
             if not nswindow:
                 return 0
-            objc = ctypes.CDLL("/usr/lib/libobjc.A.dylib")
+            objc = _orig_cdll("/usr/lib/libobjc.A.dylib")
             objc.sel_registerName.restype = ctypes.c_void_p
             objc.sel_registerName.argtypes = [ctypes.c_char_p]
             objc.objc_msgSend.restype = ctypes.c_long
@@ -1533,6 +1533,60 @@ class OpenGLGlassHost:
         except Exception:
             return 0
 
+    def _present_macos_glass(self) -> None:
+        """Put this window on the active Space, in front of the companion.
+
+        The window server's on-screen list misses a glass window that opened
+        on another Space, and that was the list the raise used. Talking to
+        the NSWindow GLFW created moves it here even before that list sees it.
+        """
+        try:
+            renderer = self.renderer
+            glfw = getattr(renderer, "_glfw", None)
+            window = getattr(renderer, "_window", None)
+            if not glfw or not window or not hasattr(glfw, "glfwGetCocoaWindow"):
+                return
+            glfw.glfwGetCocoaWindow.argtypes = [ctypes.c_void_p]
+            glfw.glfwGetCocoaWindow.restype = ctypes.c_void_p
+            handle = window if isinstance(window, ctypes.c_void_p) else ctypes.c_void_p(window)
+            nswindow = glfw.glfwGetCocoaWindow(handle)
+            if not nswindow:
+                return
+            _orig_cdll("/System/Library/Frameworks/AppKit.framework/AppKit")
+            objc = _orig_cdll("/usr/lib/libobjc.A.dylib")
+            objc.objc_getClass.restype = ctypes.c_void_p
+            objc.objc_getClass.argtypes = [ctypes.c_char_p]
+            objc.sel_registerName.restype = ctypes.c_void_p
+            objc.sel_registerName.argtypes = [ctypes.c_char_p]
+            send = objc.objc_msgSend
+
+            def sel(name):
+                return ctypes.c_void_p(objc.sel_registerName(name))
+
+            send.restype = ctypes.c_void_p
+            send.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            nsapp = send(
+                ctypes.c_void_p(objc.objc_getClass(b"NSApplication")),
+                sel(b"sharedApplication"))
+            if nsapp:
+                send.restype = ctypes.c_bool
+                send.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long]
+                send(nsapp, sel(b"setActivationPolicy:"), ctypes.c_long(0))
+            ns_handle = (nswindow if isinstance(nswindow, ctypes.c_void_p)
+                         else ctypes.c_void_p(nswindow))
+            send.restype = None
+            # NSWindowCollectionBehaviorMoveToActiveSpace
+            send.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulonglong]
+            send(ns_handle, sel(b"setCollectionBehavior:"), ctypes.c_ulonglong(2))
+            send.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long]
+            send(ns_handle, sel(b"setLevel:"), ctypes.c_long(1))
+            # GLFWWindow inherits orderFront: and does not implement
+            # orderFrontRegardless:. The colon form aborts the process.
+            send.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+            send(ns_handle, sel(b"orderFront:"), ctypes.c_void_p(0))
+        except Exception:
+            pass
+
     def _order_visualizer_behind(self, level: int = 0) -> None:
         """Raise the glass host above normal windows.
 
@@ -1541,6 +1595,7 @@ class OpenGLGlassHost:
         above Finder/Terminal is what keeps the visualizer directly behind the
         glass instead of behind unrelated apps.
         """
+        self._present_macos_glass()
         try:
             from liquid_player_visualizer import macos_window_for_pid
             from liquid_visualizer_session import visualizer_pids
@@ -1553,7 +1608,7 @@ class OpenGLGlassHost:
             # real window from the number the window server reports, then
             # raise just that one above normal applications.
             try:
-                objc = ctypes.CDLL("/usr/lib/libobjc.A.dylib")
+                objc = _orig_cdll("/usr/lib/libobjc.A.dylib")
                 objc.objc_getClass.restype = ctypes.c_void_p
                 objc.objc_getClass.argtypes = [ctypes.c_char_p]
                 objc.sel_registerName.restype = ctypes.c_void_p
@@ -1568,16 +1623,28 @@ class OpenGLGlassHost:
                 nsapp = send(
                     ctypes.c_void_p(objc.objc_getClass(b"NSApplication")),
                     sel(b"sharedApplication"))
+                if nsapp:
+                    # A shortcut launch is not a foreground app until this is
+                    # regular, so the glass stayed off the visible Space.
+                    send.restype = ctypes.c_bool
+                    send.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long]
+                    send(nsapp, sel(b"setActivationPolicy:"), ctypes.c_long(0))
+                send.restype = ctypes.c_void_p
                 send.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long]
                 window = send(nsapp, sel(b"windowWithWindowNumber:"),
                               ctypes.c_long(own_wid)) if nsapp else 0
                 if window:
                     send.restype = None
+                    # NSWindowCollectionBehaviorMoveToActiveSpace
+                    send.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulonglong]
+                    send(window, sel(b"setCollectionBehavior:"), ctypes.c_ulonglong(2))
                     send.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long]
                     send(window, sel(b"setLevel:"), ctypes.c_long(1))
+                    send.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+                    send(window, sel(b"orderFront:"), ctypes.c_void_p(0))
             except Exception:
                 pass
-            cg = ctypes.CDLL(
+            cg = _orig_cdll(
                 "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight")
             cg.CGSMainConnectionID.restype = ctypes.c_int
             cg.CGSOrderWindow.argtypes = [
@@ -1660,7 +1727,9 @@ class OpenGLGlassHost:
         self.renderer = CustomGlassRenderer(
             overlay=self.overlay, host_ref=self, width=init_w, height=init_h, title=title
         )
-        self.renderer.allow_player_visualizer = self.mode not in ("MANAGER", "TRACKLIST") and not getattr(self, "manager", False)
+        # The companion is the visualizer, and it sits behind this window.
+        # Drawing it into the framebuffer hid the theme and the bottom bar.
+        self.renderer.allow_player_visualizer = False
         self.renderer.open()
         self._sync_panels()
 

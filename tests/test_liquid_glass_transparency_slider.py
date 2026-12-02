@@ -429,6 +429,49 @@ class SliderHoverFadeTest(unittest.TestCase):
             slider_gl.assert_not_called()
 
 
+class MacOSPlayerGlassTest(unittest.TestCase):
+    """The macOS player is themed glass in front of the companion.
+
+    The visualiser is its own window behind the player. The glass uses the
+    theme, C changes that theme, and the bar at the bottom is what opens the
+    pane onto the window behind. Painting the scene into the player
+    framebuffer skipped all three.
+    """
+
+    def _host(self) -> str:
+        return (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(
+            encoding="utf-8")
+
+    def test_the_player_draws_themed_glass_and_not_the_scene(self):
+        text = self._host()
+        draw = text.split("def draw(self, theme_name", 1)[1].split("\n    def ", 1)[0]
+        self.assertIn("glUseProgram(self._prog)", draw)
+        self.assertIn("u_themeA", draw)
+        self.assertIn("_draw_transparency_slider", draw)
+        self.assertLess(draw.find("glUseProgram(self._prog)"),
+                        draw.find("_draw_transparency_slider"))
+        self.assertNotIn("draw_player_visualizer_background", draw)
+        self.assertIn("allow_player_visualizer = False", text)
+
+    def test_window_server_libraries_are_not_redirected_to_opengl(self):
+        text = self._host()
+        mock = text.split("def _mock_cdll", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn('sname.startswith("/")', mock)
+        self.assertIn("return _orig_cdll(name, *args, **kwargs)", mock)
+        self.assertIn("def _present_macos_glass", text)
+        self.assertIn('sel(b"orderFront:")', text)
+        self.assertNotIn('sel(b"orderFrontRegardless:")', text)
+        self.assertIn('sel(b"setCollectionBehavior:")', text)
+        self.assertIn('sel(b"setLevel:")', text)
+
+    def test_an_opengl_companion_does_not_take_focus_on_macos(self):
+        text = (ROOT / "scripts" / "liquid_player_visualizer.py").read_text(
+            encoding="utf-8")
+        self.assertIn("GLFW_FOCUS_ON_SHOW", text)
+        self.assertIn('os.environ.get("MP_VISUALIZER_COMPANION") == "1"', text)
+        self.assertIn("focus = 0 if companion else 1", text)
+
+
 class SourceGuardTest(unittest.TestCase):
     """Static guard so a fifth copy of the old guard cannot be reintroduced."""
 

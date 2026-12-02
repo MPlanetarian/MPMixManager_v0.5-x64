@@ -56,6 +56,7 @@ GLFW_VISIBLE = 0x00020004
 GLFW_DECORATED = 0x00020005
 GLFW_TRANSPARENT_FRAMEBUFFER = 0x0002000A
 GLFW_FOCUSED = 0x00020001
+GLFW_FOCUS_ON_SHOW = 0x0002000C
 GLFW_ICONIFIED = 0x00020002
 GLFW_PLATFORM = 0x00050003
 GLFW_PLATFORM_X11 = 0x00060004
@@ -2143,13 +2144,23 @@ class LiquidVisualizerOpenGLRenderer(MonitorSpanMixin, RandomPresetMixin, Player
         # it again. A free window, a GUI companion and a screensaver window
         # always open visible.
         start_visible = 0 if self._bond_should_start_hidden() else 1
+        # A companion is the layer behind the player. Taking focus put that
+        # window in front of the glass on macOS, so the shortcut showed only
+        # the visualisation. A free window still comes forward.
+        companion = (
+            os.environ.get("MP_VISUALIZER_COMPANION") == "1"
+            and os.environ.get("MP_VISUALIZER_DETACHED") != "1"
+            and sys.platform == "darwin"
+        )
+        focus = 0 if companion else 1
         for major, minor, profile in mp_raspberry_pi.gl_create_attempts():
             glfw.glfwDefaultWindowHints()
             hints = [
                 (GLFW_CLIENT_API, GLFW_OPENGL_API),
                 (GLFW_DECORATED, 0),
                 (GLFW_VISIBLE, start_visible),
-                (GLFW_FOCUSED, 1),
+                (GLFW_FOCUSED, focus),
+                (GLFW_FOCUS_ON_SHOW, focus),
                 (GLFW_RESIZABLE, 0),
                 # KWin's Wayland session does not clip an XWayland window from
                 # its XShape mask, so the corners must be real transparent
