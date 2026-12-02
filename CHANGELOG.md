@@ -36,6 +36,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   through the manager cycle, the players, the mixer, the Web Companion and the
   tracklist viewer.
 - **MP Harmony runs on Windows 10** (Ollama, model load and agent launch).
+- **The installer, the uninstaller and the Web Companion all report 0.5.5**
+  (`install.sh`, `uninstall.sh`, `scripts/mix_web_companion.py`,
+  `scripts/windows_launcher.rc`, `scripts/wix/Product.wxs`,
+  `manager.exe`, `MP_Mix_Manager.exe`). The Windows MSIs carry
+  `ProductVersion 0.5.5.0` with the same `UpgradeCode`, so installing 0.5.5
+  replaces 0.5.4 rather than stacking beside it, and the uninstaller now names
+  the release it is removing. `manager.exe` and `MP_Mix_Manager.exe` are
+  rebuilt so their embedded version resource says 0.5.5; the shipped pair
+  still said 0.5.3.
 
 ### Fixed
 - **The macOS Liquid Player shortcut showed only the visualiser, and the player glass ignored the theme** (`MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py`, `scripts/liquid_player_visualizer.py`):
