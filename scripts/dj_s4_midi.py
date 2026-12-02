@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Kontrol S4 Hardware MIDI Controller Service for MP Mix Archive Manager & MP Audio Player
-Version 0.5.4 Stable (Sensorium)
+Version 0.5.5 Stable (Sensorium)
 
 Communicates with Native Instruments Kontrol S4 over Hardware ALSA MIDI Port (amidi / hw:0,0).
 Translates MIDI Mode signals (Pitch Faders, Buttons, Encoders, Volume Sliders) to MP Audio Player IPC commands.

@@ -22,7 +22,7 @@ import urllib.request
 from pathlib import Path
 
 REPO = "MPlanetarian/MPMixManager_v0.5-x64"
-TAG = "v0.5.4"
+TAG = "v0.5.5"
 API = "https://api.github.com"
 
 ASSETS = {

@@ -13,12 +13,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "Dreamworlds Productions"
             VALUE "FileDescription",  "MP Mix Archive Manager 64-bit Windows Launcher"
-            VALUE "FileVersion",      "0.5.4"
+            VALUE "FileVersion",      "0.5.5"
             VALUE "InternalName",     "MP_Mix_Manager"
             VALUE "LegalCopyright",   "Copyright (C) Dreamworlds Productions. All rights reserved."
             VALUE "OriginalFilename", "MP_Mix_Manager.exe"
             VALUE "ProductName",      "MP Mix Archive Manager"
-            VALUE "ProductVersion",   "0.5.4"
+            VALUE "ProductVersion",   "0.5.5"
         END
     END
     BLOCK "VarFileInfo"

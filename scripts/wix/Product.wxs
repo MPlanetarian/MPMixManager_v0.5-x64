@@ -22,7 +22,7 @@
   <Package
       Name="MP Mix Manager"
       Manufacturer="MPlanetarian"
-      Version="0.5.4.0"
+      Version="0.5.5.0"
       UpgradeCode="A9F4241B-E7E6-4E37-BB44-A37E67599C8E"
       Scope="perMachine"
       Compressed="yes"

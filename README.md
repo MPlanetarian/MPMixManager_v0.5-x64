@@ -5,72 +5,80 @@
 MP Mix Manager 0.5.4 by Dreamworlds Productions (MPlanetarian) - [Sesnsorium Release] - Page Last Updated: 02nd of December 2026 / 04:56 AM GMT
 
 > [!IMPORTANT]
-> ## 🎉 MP Mix Manager 0.5.4 (Sensorium) - [Dreamworlds Productions / MPlanetarian] - Stable Release: Mac, Windows 10/11, Linux 7.x (Ubuntu, Fedora, Bazzite, SuSE, Arch), FreeBSD, Raspberry Pi
+> ## 🎉 MP Mix Manager 0.5.5 (Sensorium) — HOT FIX — [Dreamworlds Productions / MPlanetarian] — Stable Release: Mac, Windows 10/11, Linux 7.x (Ubuntu, Fedora, Bazzite, SuSE, Arch), FreeBSD, Raspberry Pi
 >
-> **MP Mix Manager 0.5.4 was released on the 19th of November 2026 by MPlanetarian / Dreamworlds Productions.**
+> **MP Mix Manager 0.5.5 was released on the 2nd of December 2026 by MPlanetarian / Dreamworlds Productions.**
 >
-> **📥 Download the MP Mix Manager Installer Packages — 0.5.4 (Sensorium), released 19 November 2026 — rebuilt 27 November 2026:**
-> [![Download MP Mix Manager 0.5.4](https://img.shields.io/badge/Download-v0.5.4%20(Sensorium)-brightgreen.svg)](https://github.com/MPlanetarian/MPMixManager_v0.5-x64/releases/tag/v0.5.4)
+> ## 📥 DOWNLOAD MP MIX MANAGER 0.5.5 (SENSORIUM) HERE
 >
-> ### 📦 New packages are available to download — generated 27 November 2026
+> **[➡️ https://github.com/MPlanetarian/MPMixManager_v0.5-x64/releases/tag/v0.5.5](https://github.com/MPlanetarian/MPMixManager_v0.5-x64/releases/tag/v0.5.5)**
 >
-> **Every platform was rebuilt and re-uploaded on 27 November 2026** — Windows, macOS, and the whole Linux set (Flatpak, `.deb`, `.rpm`, Arch, Alpine, Snap, AppImage, portable) plus the Raspberry Pi 4/5 bundle. All of them now carry the 27 November work, including the new MS Windows 95 GUI theme. Grab them from the release page or the [download table](#-download-mp-mix-manager-054-sensorium); the files keep their 0.5.4 names and are replaced in place, so the links below always serve the current build.
+> [![Download MP Mix Manager 0.5.5](https://img.shields.io/badge/Download-v0.5.5%20(Sensorium)%20HOT%20FIX-brightgreen.svg)](https://github.com/MPlanetarian/MPMixManager_v0.5-x64/releases/tag/v0.5.5)
 >
-> The **Windows** packages now actually install on Windows 10 (see the installer fix below). The **AppImage** is back in the release after a missing `appimagetool`, and the Flatpak's per-build signing key was refreshed and its stale key removed, so an offline install keeps working.
+> | Platform | File |
+> |---|---|
+> | **Windows 10 / 11 (x64)** | `MP_Mix_Manager_Windows_x64.msi` |
+> | **Windows 10 / 11 (x86)** | `MP_Mix_Manager_Windows_x86.msi` |
+> | **macOS 11+ (Apple Silicon)** | `MP_Mix_Manager_macOS_arm64.pkg` |
+> | **macOS 11+ (Intel)** | `MP_Mix_Manager_macOS_x86_64.pkg` |
+> | **Debian / Ubuntu / Mint** | `mp-mix-manager_0.5.5_amd64.deb` |
+> | **Fedora / RHEL / openSUSE** | `MP_Mix_Manager_0.5.5-1.x86_64.rpm` |
+> | **Arch / Manjaro / Bazzite** (rpm-ostree) | `MP_Mix_Manager_0.5.5-1-x86_64.pkg.tar.zst` |
+> | **Alpine** | `MP_Mix_Manager_0.5.5-r1-noarch.apk` |
+> | **Any Linux (no install)** | `MP_Mix_Manager_0.5.5_amd64_portable.tar.gz` |
+> | **Any Linux (AppImage)** | `MP_Mix_Manager-0.5.5-x86_64.AppImage` |
+> | **Any Linux (Flatpak)** | `MP_Mix_Manager_Linux_x86_64.flatpak` |
+> | **Ubuntu / Snap** | `MP_Mix_Manager_0.5.5_amd64.snap` |
+> | **Raspberry Pi 4 / 5 (arm64)** | `MP_Mix_Manager_0.5.5_RaspberryPi/` |
 >
-> ### 🪟 What is new for Microsoft Windows 10 & 11 in this 27 November 2026 rebuild
+> The download table above is repeated at the **[bottom of this page](#-download-mp-mix-manager-055-sensorium)** so the links are easy to find.
 >
-> This is the biggest Windows update since 0.5.4 first shipped, and almost all of it is Windows-only work:
+> ---
 >
-> - 🧱 **The MSI installers install again.** The 0.5.4 launch condition was `VersionNT >= 1000`, but Windows Installer reports `VersionNT` as **603** on Windows 10 — so `msiexec` returned **1603** before copying a single file. The condition now also checks the real build number (`WINDOWS_BUILD >= 10240`, client editions only). Verified on Windows 10 22H2: quiet install exits **0**, 831 files land, the Start Menu shortcut is written, `manager.bat --version` reports **0.5.4**, and uninstall removes the product cleanly.
-> - 🎛️ **MP Liquid Mixer runs natively on Windows.** The full Linux design grid in a native Tkinter host, four real deck engines, WASAPI loopback recording, a transparency slider, and the MP Liquid Visualizer bonded behind it. Launch it from the tray, `launch_liquid_mixer.bat`, or `X` in any MP window.
-> - ⌨️ **Menu navigation works.** Three bugs in the arrow-echo guard made every arrow key print `value too great for base` and then fire the highlighted row as if Enter had been pressed. The guard now compares real timestamps, stamps `EPOCHREALTIME`, and consumes queued presses, so held arrows move once per press.
-> - 🎨 **Themes paint the console again.** The Win32 palette helper called the Microsoft Store `python3` alias and asked for a pipe instead of a console handle, so every theme looked identical. It now resolves a real interpreter and opens `CONOUT$`, and a theme change repaints the header immediately.
-> - 🖼️ **MP Gui is no longer clipped after leaving full screen.** The embedded console's *screen buffer* stayed at the full-screen height, so the menu drew 68 rows into a 45-row window. A well change now refits the buffer with a 1.6 s settle window that repeats until the console's rectangle and buffer agree.
-> - 🫥 **The Liquid Player is properly opaque, with a working transparency bar.** Opacity was written to an X11-only property on Windows, so it was a silent no-op; it now uses `glfwSetWindowOpacity`, and the hover-only bar reads the real OS pointer even when the separate console window is on top. The bar was also being drawn at the *top* of the window by an inverted NDC mapping — it now sits in the strip at the bottom.
-> - 🖱️ **The tray can update the suite in place.** **Update MP Mix Manager** runs the same `scripts/update_manager.sh --force` the console uses, loops `Exit_MP_Video.mp4` for the whole run, and always ends — success, failure or a 5-minute timeout — by closing the tray so the new version starts on the next launch.
-> - 🔧 **And these Windows faults are fixed:** the visualizer launch that died on a NUL-corrupted `liquid_glass_opengl.py` (now guarded by a new source-integrity test), MP Harmony refusing to start because of the Store `python3` alias and a missing Ollama install in `PATH`, MP Harmony being treated as mandatory when it is not installed, the tray's `_which()` that could not find Git Bash, and the mixer ribbon clipping its own labels.
+> ### 🔥 This is a hot-fix release: MP Liquid Player now displays properly on macOS and Windows
+>
+> MP Liquid Player did **not** display correctly on **macOS** or **Windows 10/11**, while it worked on Linux. **0.5.5 fixes that on both platforms.** If you run the player on a Mac or a Windows machine, this release is for you.
+>
+> - 🍎 **macOS:** the player window is drawn in front of its visualiser, on the active Space, with the themed glass painted instead of the bare scene — the shortcut no longer opens only the visualisation.
+> - 🪟 **Windows 10/11:** the window receives its opacity at last (the write used an X11-only property, which is a silent no-op on Windows), so the pane is no longer see-through and stays readable over the visualiser.
+> - 🎚️ **The transparency bar is at the bottom of the window**, where it belongs, on every platform. It was being drawn at the *top* by an inverted NDC mapping.
+> - 📋 **The playlist sits inside the glass panel**, and the bar at the bottom opens the glass onto the visualiser behind it.
+>
+> ### 🪟 Also in 0.5.5 for Windows 10 & 11
+>
+> - 🎛️ **MP Liquid Mixer runs natively on Windows.** The full Linux design grid in a native Tkinter host, four real deck engines, WASAPI loopback recording, a transparency slider, and the MP Liquid Visualizer bonded behind it.
+> - ⌨️ **Menu navigation works.** Three bugs in the arrow-echo guard made every arrow key print `value too great for base` and then fire the highlighted row as if Enter had been pressed.
+> - 🎨 **Themes paint the console again.** The Win32 palette helper called the Microsoft Store `python3` alias and asked for a pipe instead of a console handle, so every theme looked identical.
+> - 🖼️ **MP Gui is no longer clipped after leaving full screen.** The embedded console's screen buffer now refits its window.
+> - 🖱️ **The tray can update the suite in place.** **Update MP Mix Manager** runs `scripts/update_manager.sh --force`, loops `Exit_MP_Video.mp4` for the whole run, and always ends — success, failure or a 5-minute timeout — by closing the tray so the new version starts on the next launch.
+> - 🧱 **The MSI installers install on Windows 10.** The old `VersionNT >= 1000` launch condition returned 1603 on Windows 10 (which reports 603); it now checks the real build number.
+> - 🤖 **MP Harmony runs on Windows 10** — Ollama discovery, model load and agent launch all work.
 >
 > ### 🎨 New feature theme: MS Windows 95 GUI (Nostalgia Theme)
 >
-> A brand-new theme joins the picker — **row 23** in **Settings → 1. Themes & Color Palette Switcher**, or press **`C`** to cycle to it. It is the **MS Windows 95 GUI (Nostalgia Theme)**, built from the **Desktop Window Manager's real Windows 95 colours** rather than a tasteful reinterpretation: the silver **Window / ButtonFace** pane (`#c0c0c0`) with black **WindowText** ink, the **Active Title Bar** navy (`#000080`) for the selected row and the menu numbers, desktop teal (`#008080`) as the secondary hue, and **Button Shadow** grey (`#808080`) for the bevels and outlines.
+> **Row 23** in **Settings → 1. Themes & Color Palette Switcher**, or press **`C`** to cycle to it. Built from the Desktop Window Manager's real Windows 95 colours: the silver **Window / ButtonFace** pane (`#c0c0c0`) with black **WindowText** ink, the **Active Title Bar** navy (`#000080`), desktop teal (`#008080`) and **Button Shadow** grey (`#808080`). It covers MP Gui, MP Liquid Player, the manager, the Liquid Glass renderers, the mixer, the tracklist viewer, the Web Companion, the DJ Live Monitor and a matching btop palette. Black on `#c0c0c0` clears the WCAG AA floor at **11.5:1**. Aliases: `ms_windows_95_gui`, `windows_95`, `win95`, `nostalgia`.
 >
-> It covers **MP Gui**, **MP Liquid Player** and **MP Mix Manager** — plus the Liquid Glass renderers, the Liquid Mixer, the tracklist viewer, the Web Companion, the DJ Live Monitor and a matching btop palette — so one choice repaints the whole suite. Black on `#c0c0c0` clears the WCAG AA floor at **11.5:1**. Aliases: `ms_windows_95_gui`, `windows_95`, `win95`, `nostalgia`, and the full display title. See [New Feature Theme](#-new-feature-theme-ms-windows-95-gui-nostalgia-theme--november-27-2026).
+> ### 🧾 Everything else since 0.5.4
 >
+> This release also carries the whole set of fixes and features landed after 0.5.4: the archive playlist now notices mixes copied into `FLAC_CONVERTED_OUTPUTS`, a finished Stream of Frequency encode is no longer reported as failed, the Web Companion keeps playing when iOS backgrounds Safari, the visualiser keeps moving with the music, Bigscreen VR mode works on Linux, the glass is rounded on Wayland, and the tray rescans and mute entries work without opening the console. See the [CHANGELOG](CHANGELOG.md) for every entry with its cause and its test.
 >
-> Welcome to **Sensorium**, the Next Generation of Audio Mixing and Mix Archive Management & Audio Workflow, with many new features — including a brand new **MP Liquid Mixer** and **3D Visualizations** for **OpenGL, Vulkan & Metal**. See the full list of new features added and fixes below.
+> Welcome to **Sensorium**, the Next Generation of Audio Mixing and Mix Archive Management & Audio Workflow, with a brand new **MP Liquid Mixer** and **3D Visualizations** for **OpenGL, Vulkan & Metal**.
 >
-> This is the follow-up to 0.5.3, and it is a release built from things you told me about — plus one big new window. Nothing here is a rewrite: every fix below is a real bug that was reproduced on a real machine, fixed at the cause, and then pinned by a test so it cannot come back. The console menu, controllers, the clickable deck and the intro movie all shipped in 0.5.3 and are described there, not here.
->
-> 0.5.4 also brings a brand-new window. **MP Liquid Mixer** is four real MP Liquid Player engines in two playlist windows around a four-channel mixer with trim, three-band EQ, per-channel filters, effects and meters, master and monitor outputs, an equal-power crossfader, tempo faders and BPM-aware Sync, with a locked MP Liquid Visualizer behind it. The left window flips between decks A and C, the right between B and D, and the mixer always opens in **Into Darkness (Void Out)**. It plays the Kontrol S4 natively through evdev **and** maps a DJ in MIDI mode through two MIDI DJ Mixer Profiles — and only a DJ: a generic controller is never touched. Its master output records to **4 GiB WAV or FLAC parts**, past the old 2 GiB wall, and the new **EXPORT MIXES** button files them into your primary `MIX_ARCHIVE`. Press **`X`** in any MP window to open it; pressing `X` again raises the mixer that is already running instead of starting a second one.
->
-> The suite also gained a second kind of window. **`W`** opens an **MP Black Glass** pane at exactly the size of the window that opened it — up to eight, with **Rainbow Mode** and a transparency slider that fades in only under the pointer. The tray can now **rescan the archive**, **rescan the music folders** and **mute the player** without opening the console, and the Windows tray's Close path finally matches Linux. A full uninstall also removes the OS integration it used to leave behind.
->
-> The two other headlines are ones you will notice immediately. **The manager now opens instantly** — the startup logo plays once per login instead of on every launch, and the screen-span retry was cut from roughly six seconds to about one, so a cold start reaches the menu in about 2.3 s instead of 13.5 s. And **the Web Companion starts the mix by itself**: opening `http://<host>:8888/` on your phone is now the engage, with no button to press first, while Safari and iOS still get a single tap invitation only when the browser genuinely refuses.
->
-> The MP Liquid Player gained a **working on-screen volume slider** — click or drag it under the DJ PITCH track — and a **now-playing title** that is pure black or pure white depending on the pane behind it. Closing a window now destroys it **before** the exit movie plays, so the player no longer sits frozen underneath the clip.
->
-> The theming finally settled: **Sensorium's pane is light coral** with deep maroon ink so it is readable at last, **Retro Linux Memories** moved to a dark gray pane, and seven themes whose accent fell below the WCAG floor now clear **4.5:1**. The console's oversized-window lock screen is gone for good, and the `Extreme` bass setting was removed because it was squashing the top end rather than adding bass.
->
-> There are also deep reliability fixes: **a theme switch no longer leaves the old palette in the header banner**, **Music Folders skips an offline share** and **the mixer mounts it before it plays** instead of failing in a traceback or a silent deck, **the tree imports on Ubuntu 20.04's Python 3.8**, **the MP Harmony Agent no longer restart-loops** when its Ollama tag is missing, and **MP Reporter stops emailing empty briefings**. A Bluetooth **headset play button now pauses the mix** instead of opening a video, announcements **no longer talk over each other**, and an **iPhone keeps the dashboard open** instead of reloading it until iOS kills the page. On top of that, there is a new **boot-death ledger** that finally tells a power cut apart from a kernel panic, and `oops=panic` no longer turns a survivable driver fault into a reboot.
->
-> Finally, **Dreamworlds Ultra** is the fresh-install default with light purple text, and three Liquid Glass skins were retired so the picker is easier to scan.
->
-> **Rebuilt 27th November 2026:** every platform — Windows 10/11 MSI, macOS `.pkg`, and the full Linux set plus the Raspberry Pi bundle. Both **Windows 10/11 MSI** installers now install on Windows 10 (the `VersionNT` trap is fixed), **MP Liquid Mixer runs natively on Windows**, and the **MS Windows 95 GUI (Nostalgia Theme)** joins the theme picker.
+> Nothing here is a rewrite: every fix above is a real bug that was reproduced on a real machine, fixed at the cause, and then pinned by a test so it cannot come back.
 >
 > Please see the rest of this page to discover even more — there are simply too many fixes to list for a short introduction.
 >
 > **- MPlanetarian (Dreamworlds Productions)**
-> **November 19th, 2026** • page last edited **27 November 2026 at 05:45 AM GMT+0**
+> **December 2nd, 2026**
 
-# MP Mix Manager 0.5.4 Stable (Sensorium) by Dreamworlds Productions (MPlanetarian)
+# MP Mix Manager 0.5.5 Stable (Sensorium) by Dreamworlds Productions (MPlanetarian)
 
-> 📅 **Last Updated:** November 27, 2026 • **Latest Release:** `v0.5.4 Stable (Sensorium)` — released **November 19, 2026**, packages rebuilt **November 27, 2026**
+> 📅 **Last Updated:** December 2, 2026 • **Latest Release:** `v0.5.5 Stable (Sensorium)` — released **December 2, 2026** (hot-fix release)
 >
-> ✍️ **Last edited by MPlanetarian on 27th of November 2026 at 05:45 AM GMT+0**
+> ✍️ **Last edited by MPlanetarian on 2nd of December 2026**
 
-[![Last Updated](https://img.shields.io/badge/Last%20Updated-November%2027%2C%202026-brightgreen.svg)]()
-[![Version](https://img.shields.io/badge/Version-0.5.4%20Stable%20(Sensorium)-f72585.svg)](VERSION)
+[![Last Updated](https://img.shields.io/badge/Last%20Updated-December%202%2C%202026-brightgreen.svg)]()
+[![Version](https://img.shields.io/badge/Version-0.5.5%20Stable%20(Sensorium)-f72585.svg)](VERSION)
 [![Liquid Glass Player](https://img.shields.io/badge/Liquid%20Glass%20Player-OpenGL%20%7C%20Vulkan%20%7C%20Metal-00f0ff.svg)](MP_Audio_Player_Liquid_Glass_OpenGL.py)
 [![MP Liquid Visualizer](https://img.shields.io/badge/MP%20Liquid%20Visualizer-Vulkan%20%7C%20OpenGL%203D%20Audio--Reactive-ff007f.svg)](MP_Liquid_Visualizer.py)
 [![MP Liquid Mixer](https://img.shields.io/badge/MP%20Liquid%20Mixer-4%20Decks%20%7C%204%20Channels%20%7C%20Linux%20%2B%20Windows-ffb703.svg)](MP_Liquid_Mixer/README.md)
@@ -90,31 +98,31 @@ MP Mix Manager 0.5.4 by Dreamworlds Productions (MPlanetarian) - [Sesnsorium Rel
 [![Congen](https://img.shields.io/badge/Congen%20v1.1-KDE%20Connect%2018--Theme%20Workstation%20Bridge-1D99F3.svg)](https://github.com/MPlanetarian/MPMixManager_v0.4-x64)
 [![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 
-## 📥 Download MP Mix Manager 0.5.4 (Sensorium)
+## 📥 Download MP Mix Manager 0.5.5 (Sensorium)
 
 **Release page (all downloads):**
-https://github.com/MPlanetarian/MPMixManager_v0.5-x64/releases/tag/v0.5.4
+https://github.com/MPlanetarian/MPMixManager_v0.5-x64/releases/tag/v0.5.5
 
-**Direct links** — the pattern is `https://github.com/MPlanetarian/MPMixManager_v0.5-x64/releases/download/v0.5.4/<file>`:
+**Direct links** — the pattern is `https://github.com/MPlanetarian/MPMixManager_v0.5-x64/releases/download/v0.5.5/<file>`:
 
 | Platform | File | Direct URL |
 | :--- | :--- | :--- |
-| Windows 10/11 x64 | `MP_Mix_Manager_Windows_x64.msi` | `.../download/v0.5.4/MP_Mix_Manager_Windows_x64.msi` |
-| Windows 10/11 x86 | `MP_Mix_Manager_Windows_x86.msi` | `.../download/v0.5.4/MP_Mix_Manager_Windows_x86.msi` |
-| macOS Apple Silicon (M1–M4) | `MP_Mix_Manager_macOS_arm64.pkg` | `.../download/v0.5.4/MP_Mix_Manager_macOS_arm64.pkg` |
-| macOS Intel (x86_64) | `MP_Mix_Manager_macOS_x86_64.pkg` | `.../download/v0.5.4/MP_Mix_Manager_macOS_x86_64.pkg` |
-| Debian/Ubuntu/Mint | `mp-mix-manager_0.5.4_amd64.deb` | `.../download/v0.5.4/mp-mix-manager_0.5.4_amd64.deb` |
-| Fedora/RHEL/SuSE | `MP_Mix_Manager_0.5.4-1.x86_64.rpm` | `.../download/v0.5.4/MP_Mix_Manager_0.5.4-1.x86_64.rpm` |
-| Arch/Manjaro | `MP_Mix_Manager_0.5.4-1-x86_64.pkg.tar.zst` | `.../download/v0.5.4/MP_Mix_Manager_0.5.4-1-x86_64.pkg.tar.zst` |
-| Alpine | `MP_Mix_Manager_0.5.4-r1-noarch.apk` | `.../download/v0.5.4/MP_Mix_Manager_0.5.4-r1-noarch.apk` |
-| Snap | `MP_Mix_Manager_0.5.4_amd64.snap` | `.../download/v0.5.4/MP_Mix_Manager_0.5.4_amd64.snap` |
-| Flatpak | `MP_Mix_Manager_Linux_x86_64.flatpak` | `.../download/v0.5.4/MP_Mix_Manager_Linux_x86_64.flatpak` |
-| AppImage | `MP_Mix_Manager-0.5.4-x86_64.AppImage` | `.../download/v0.5.4/MP_Mix_Manager-0.5.4-x86_64.AppImage` |
-| Portable tarball | `MP_Mix_Manager_0.5.4_amd64_portable.tar.gz` | `.../download/v0.5.4/MP_Mix_Manager_0.5.4_amd64_portable.tar.gz` |
-| Raspberry Pi 4/5 (arm64) deb | `mp-mix-manager_0.5.4_arm64_raspberrypi.deb` | `.../download/v0.5.4/mp-mix-manager_0.5.4_arm64_raspberrypi.deb` |
-| Raspberry Pi bundle | `MP_Mix_Manager_0.5.4_raspberrypi_arm64.tar.gz` | `.../download/v0.5.4/MP_Mix_Manager_0.5.4_raspberrypi_arm64.tar.gz` |
+| Windows 10/11 x64 | `MP_Mix_Manager_Windows_x64.msi` | `.../download/v0.5.5/MP_Mix_Manager_Windows_x64.msi` |
+| Windows 10/11 x86 | `MP_Mix_Manager_Windows_x86.msi` | `.../download/v0.5.5/MP_Mix_Manager_Windows_x86.msi` |
+| macOS Apple Silicon (M1–M4) | `MP_Mix_Manager_macOS_arm64.pkg` | `.../download/v0.5.5/MP_Mix_Manager_macOS_arm64.pkg` |
+| macOS Intel (x86_64) | `MP_Mix_Manager_macOS_x86_64.pkg` | `.../download/v0.5.5/MP_Mix_Manager_macOS_x86_64.pkg` |
+| Debian/Ubuntu/Mint | `mp-mix-manager_0.5.5_amd64.deb` | `.../download/v0.5.5/mp-mix-manager_0.5.5_amd64.deb` |
+| Fedora/RHEL/SuSE | `MP_Mix_Manager_0.5.5-1.x86_64.rpm` | `.../download/v0.5.5/MP_Mix_Manager_0.5.5-1.x86_64.rpm` |
+| Arch/Manjaro | `MP_Mix_Manager_0.5.5-1-x86_64.pkg.tar.zst` | `.../download/v0.5.5/MP_Mix_Manager_0.5.5-1-x86_64.pkg.tar.zst` |
+| Alpine | `MP_Mix_Manager_0.5.5-r1-noarch.apk` | `.../download/v0.5.5/MP_Mix_Manager_0.5.5-r1-noarch.apk` |
+| Snap | `MP_Mix_Manager_0.5.5_amd64.snap` | `.../download/v0.5.5/MP_Mix_Manager_0.5.5_amd64.snap` |
+| Flatpak | `MP_Mix_Manager_Linux_x86_64.flatpak` | `.../download/v0.5.5/MP_Mix_Manager_Linux_x86_64.flatpak` |
+| AppImage | `MP_Mix_Manager-0.5.5-x86_64.AppImage` | `.../download/v0.5.5/MP_Mix_Manager-0.5.5-x86_64.AppImage` |
+| Portable tarball | `MP_Mix_Manager_0.5.5_amd64_portable.tar.gz` | `.../download/v0.5.5/MP_Mix_Manager_0.5.5_amd64_portable.tar.gz` |
+| Raspberry Pi 4/5 (arm64) deb | `mp-mix-manager_0.5.5_arm64_raspberrypi.deb` | `.../download/v0.5.5/mp-mix-manager_0.5.5_arm64_raspberrypi.deb` |
+| Raspberry Pi bundle | `MP_Mix_Manager_0.5.5_raspberrypi_arm64.tar.gz` | `.../download/v0.5.5/MP_Mix_Manager_0.5.5_raspberrypi_arm64.tar.gz` |
 
-![MP Mix Manager 0.5.4 Screenshot (MP Liquid Player)](004.png)
+![MP Mix Manager 0.5.5 Screenshot (MP Liquid Player)](004.png)
 
 An enterprise-grade workstation orchestration console and media management suite designed for high-resolution audio production, multi-hour DJ mix archiving, automated 32-bit FLAC mastering, 31,000+ track SMB network streaming, DJ Pro playlist extraction, live tracklist tracking, **four-deck DJ mixing with native and MIDI-mode DJ control**, YouTube & AI Talking-Head video synthesis, automated multi-period intelligence reporting, system maintenance, and AI workflow control across **Linux (Bazzite / SteamOS / Fedora / Ubuntu)**, **macOS (Latest Golden Gate Release, Apple Silicon M1–M4 & Intel)**, **Microsoft Windows 10 & 11**, **FreeBSD (14.x / 15-CURRENT)**, and **Raspberry Pi (3 / 4 / 5 and Zero 2 W)**.
 
@@ -171,10 +179,10 @@ It is one 1920×1080 (or 4K) window that inherits the entire Liquid Glass host: 
 > The new artwork ships as **`MP_SAMPLES/The_Orbits_of_Planets_Dreamworlds_Cover.png`** and is embedded in the FLAC's ID tags as both its **Cover (front)** and **Cover (back)** pictures. The cover is shown at the top of this page.
 
 > [!TIP]
-> ### 🌟 Welcome to MP Mix Manager v0.5.4 Stable (Sensorium)
-> **November 19, 2026. Welcome from MPlanetarian.** This is the 0.5.4 Sensorium release, the direct successor to **0.5.3 Stable (Sensorium)**. Thank you for running MP Mix Manager, MP Gui, the Liquid Transparent Audio Player and the new **MP Liquid Mixer**. The manager, the players, the mixer and the music library share one glass desktop, and the macOS build in this release is the one on this page.
+> ### 🌟 Welcome to MP Mix Manager v0.5.5 Stable (Sensorium)
+> **December 2, 2026. Welcome from MPlanetarian.** This is the 0.5.5 Sensorium hot-fix release, the direct successor to **0.5.3 Stable (Sensorium)**. Thank you for running MP Mix Manager, MP Gui, the Liquid Transparent Audio Player and the new **MP Liquid Mixer**. The manager, the players, the mixer and the music library share one glass desktop, and the macOS build in this release is the one on this page.
 >
-> Sensorium 0.5.4 — enjoy a magical journey through music and sound with the MP Visualizer (included with MP Liquid Player), the new MP Gui, or the MP Mix Manager CLI.
+> Sensorium 0.5.5 — enjoy a magical journey through music and sound with the MP Visualizer (included with MP Liquid Player), the new MP Gui, or the MP Mix Manager CLI.
 >
 > New and fixed in this release:
 > - ⚡ **The manager opens instantly:** the startup logo plays **once per login** instead of on every launch, and the screen-span retry dropped from ~6 s to ~1.1 s. A cold start reaches the menu in about **2.3 s** instead of **13.5 s**.
@@ -266,7 +274,7 @@ It is one 1920×1080 (or 4K) window that inherits the entire Liquid Glass host: 
 ## 🚀 What's New in v0.5.4 Stable (Sensorium)
 
 > [!IMPORTANT]
-> **MP Mix Manager v0.5.4 Stable (Sensorium) — released November 19, 2026.** Sensorium 0.5.4 carries every 0.5.3 feature forward. It is a **correctness release with a new window**: **MP Liquid Mixer** arrives with **four live decks in two playlist windows**, per-channel filters, effects and meters, master and monitor outputs, two MIDI DJ Mixer Profiles and 4 GiB WAV/FLAC recording, while almost every fix below was a reproducible fault on a real test bed, fixed at its cause rather than at its symptom and then pinned by a test. The visible wins are a **manager that starts in ~2.3 s instead of 13.5 s**, a **Web Companion that starts the mix when the page opens**, a **working player volume slider**, **Verify Audio Files** in the mixer, a **readable now-playing title**, **`W` opening an MP Black Glass pane**, a **tray that can rescan and mute**, and an **MP Visualizer frame-rate cap**. The rest of the release is depth: the mixer's decks mount Music Folders before they play, the Harmony agent no longer restart-loops, Music Folders survives an offline share, Ubuntu 20.04's Python 3.8 imports the tree, the header banner follows a theme switch, MP Reporter stops sending empty briefings, a full uninstall finally removes its OS integration, and a new **boot-death ledger** separates a power cut from a kernel panic. The visualizer itself is no longer offered on Raspberry Pi, whose VideoCore GPU cannot drive the raymarch at a usable frame rate.
+> **MP Mix Manager v0.5.4 Stable (Sensorium) — released November 19, 2026.** Sensorium 0.5.5 carries every 0.5.3 feature forward. It is a **correctness release with a new window**: **MP Liquid Mixer** arrives with **four live decks in two playlist windows**, per-channel filters, effects and meters, master and monitor outputs, two MIDI DJ Mixer Profiles and 4 GiB WAV/FLAC recording, while almost every fix below was a reproducible fault on a real test bed, fixed at its cause rather than at its symptom and then pinned by a test. The visible wins are a **manager that starts in ~2.3 s instead of 13.5 s**, a **Web Companion that starts the mix when the page opens**, a **working player volume slider**, **Verify Audio Files** in the mixer, a **readable now-playing title**, **`W` opening an MP Black Glass pane**, a **tray that can rescan and mute**, and an **MP Visualizer frame-rate cap**. The rest of the release is depth: the mixer's decks mount Music Folders before they play, the Harmony agent no longer restart-loops, Music Folders survives an offline share, Ubuntu 20.04's Python 3.8 imports the tree, the header banner follows a theme switch, MP Reporter stops sending empty briefings, a full uninstall finally removes its OS integration, and a new **boot-death ledger** separates a power cut from a kernel panic. The visualizer itself is no longer offered on Raspberry Pi, whose VideoCore GPU cannot drive the raymarch at a usable frame rate.
 
 ### 🆕 New in v0.5.4
 
@@ -532,7 +540,7 @@ It is one 1920×1080 (or 4K) window that inherits the entire Liquid Glass host: 
 | **Desktop shortcuts did nothing when clicked** | The `Exec=` line wrote `\"` and `\$`, neither of which is a valid Desktop Entry escape, so GLib refused to load the entry — while `desktop-file-validate` happily accepted the file. Shell metacharacters now carry two backslashes, `TryExec` points at the published helper by absolute path (a bare name failed because a desktop session's `PATH` does not include `~/.local/bin`), and `desktop_shortcuts_present` now checks for a loadable `Exec` and a resolvable `TryExec`, so a broken shortcut from an earlier run is repaired on the next launch. |
 | **The installer failed on macOS** | Desktop shortcuts failed with `TypeError: write_text() got an unexpected keyword argument 'newline'` — `Path.write_text(newline=...)` only exists from Python 3.10, and macOS still ships 3.9 as `/usr/bin/python3`. Writing now goes through `open(..., newline=...)`. |
 | **Web Companion looped the same fragment of a mix** | `/api/stream` now honours the open-ended range forms `bytes=start-` and `bytes=-suffix`; previously only `bytes=start-end` matched, so a phone scrubbing a track was handed a body from offset 0. The 100 ms `/api/eq` poll no longer seeks the phone's `<audio>` element back to a frozen host position, and progress, position and duration come from the phone's own audio clock. Zero-byte files are excluded from the queue, a disconnect no longer produces a `BrokenPipeError` traceback, and the duration cache returns a duration instead of the cached file size. |
-| **Selection and version labels** | `VERSION` reads `0.5.4 Stable (Sensorium)`, and the first-run welcome (`scripts/liquid_glass_reward.py`) greets `0.5.4 (Sensorium) - [Stable Release]`. Repository paths point at `MPMixManager_v0.5-x64`, with the 0.4 path kept as a launcher fallback. |
+| **Selection and version labels** | `VERSION` reads `0.5.5 Stable (Sensorium)`, and the first-run welcome (`scripts/liquid_glass_reward.py`) greets `0.5.5 (Sensorium) - [Stable Release]`. Repository paths point at `MPMixManager_v0.5-x64`, with the 0.4 path kept as a launcher fallback. |
 | **Every dashboard button was refused with `missing_csrf_header`** | The server requires the `X-MP-Companion` header on every state-changing request, but the page never sent it. Transport, theme, library-mode, launch-pad and assistant-stop POSTs all answered **403**, and the page swallowed the error, so taps looked like they did nothing. `fetch` is now wrapped once, and the header name comes from `mp_companion_security.REQUIRED_HEADER` so the two cannot drift. |
 | **The Engage Audio Stream button could be scrolled off a short screen** | The gate and the card both scrolled, so on a short phone viewport the only way forward grew past the bottom edge. Both now never scroll, the engage button is a fixed-height row, and two height media queries (560 px and 400 px) shrink the heading and copy instead of hiding the button. |
 | **A stale visualizer manifest served the old shader** | `vulkan_preset_spirv` compares the shader's SHA-256 against the manifest digest and, on a mismatch with no `glslangValidator`, fell back to the shipped module **with no message** — which is why editing the GLSL alone changed nothing. All preset modules and the unfolded module were rebuilt from the current source, the manifest digest was updated, and the fallback now prints a warning naming the module and both digests. |
@@ -738,9 +746,9 @@ The [v0.4.0 Stable notes](#-whats-new-in-v040-stable) below still describe the L
 
 > [!TIP]
 > ### 🚀 Ready to Experience the Future of High-Resolution Desktop Audio?
-> **MP Mix Manager v0.5.4 Stable (Sensorium)** is the current release. It keeps the 32-bit FLAC archive, the SMB music library, the Liquid Glass desktop, the first-launch intro movie, the clickable deck, the multi-display console, controller support and Raspberry Pi support for every app except the visualizer, and adds **MP Liquid Mixer**, the instant startup, the self-starting phone dashboard, the working volume slider, Verify Audio Files and the visualizer frame-rate cap described above.
+> **MP Mix Manager v0.5.5 Stable (Sensorium)** is the current hot-fix release. It keeps the 32-bit FLAC archive, the SMB music library, the Liquid Glass desktop, the first-launch intro movie, the clickable deck, the multi-display console, controller support and Raspberry Pi support for every app except the visualizer, and adds **MP Liquid Mixer**, the instant startup, the self-starting phone dashboard, the working volume slider, Verify Audio Files and the visualizer frame-rate cap described above.
 >
-> 💎 **Top Reasons to Download & Run v0.5.4 Today:**
+> 💎 **Top Reasons to Download & Run v0.5.5 Today:**
 > 1. 🎚️ **A whole DJ mixer, not a mock-up:** **MP Liquid Mixer** runs four live MP Liquid Player decks in two playlist windows around a four-channel mixer with EQ, per-channel filters, effects and meters, master and monitor outputs, equal-power crossfader, tempo faders and BPM-aware Sync — open it with **`X`** from any MP window, and `X` again raises the one that is already running.
 > 2. 🎛️ **Your DJ works in both modes:** native evdev for the S4, and MIDI mode mapped through **Profile A (Kontrol S4)** or **Profile B (Kontrol S3)** — with generic controllers deliberately left alone.
 > 3. 💾 **Record past 2 GiB:** the mixer writes **4 GiB WAV or FLAC** parts automatically, and **EXPORT MIXES** files them into your primary `MIX_ARCHIVE` without overwriting anything.
@@ -1561,7 +1569,7 @@ Install recommended utilities using `winget` in PowerShell:
 winget install Gyan.FFmpeg Rclone.Rclone jqlang.jq
 winget install VideoLAN.VLC
 ```
-Download and install MP Mix Manager 0.5.4 (GitHub only):
+Download and install MP Mix Manager 0.5.5 (GitHub only):
 1. `git clone https://github.com/MPlanetarian/MPMixManager_v0.5-x64.git "MP Mix Manager"`
 2. Run `MP_Mix_Manager.exe`.
 
@@ -1727,7 +1735,7 @@ mix-archive-manager --help            # Display full CLI options and flag refere
 mix-archive-manager --version         # Print version and build number
 mix-archive-manager update            # Check for updates and pull latest git revisions
 
-# MP Mix Manager GUI and MP Liquid Glass Player (v0.5.4)
+# MP Mix Manager GUI and MP Liquid Glass Player (v0.5.5)
 ./MP_Gui.sh                                          # Manager inside Liquid Glass (Retro Linux Memories)
 ./MP_Gui.sh --keep-theme                             # GUI without changing the saved theme
 mix-archive-manager gui                              # Same GUI from the command line (also: 36, mp-gui, MP)
@@ -1992,7 +2000,7 @@ MPMixManager_v0.5-x64/
 ├── assets/                      # Artwork templates, promo contact book, publishing calendars
 ├── config.env                   # Active user configuration overrides
 ├── config.env.example           # Configuration template
-├── VERSION                      # Semantic version file (0.5.4 Stable (Sensorium))
+├── VERSION                      # Semantic version file (0.5.5 Stable (Sensorium))
 ├── README.md                    # System documentation & feature matrix
 └── CHANGELOG.md                 # Complete release history and audit log
 ```
@@ -2176,6 +2184,33 @@ The `.deb` declares `libglfw3` and the Mesa V3D driver packages, which a fresh R
 - **Memory:** the search index builds an 82-entry transliteration table instead of a 74 MB one.
 
 See `scripts/mp_raspberry_pi.py` (runtime tuning) and `scripts/lib/mp_pi_detect.sh` (launcher detection).
+
+---
+
+## 📥 Download MP Mix Manager 0.5.5 (Sensorium)
+
+**Release page (all downloads):**
+https://github.com/MPlanetarian/MPMixManager_v0.5-x64/releases/tag/v0.5.5
+
+[![Download MP Mix Manager 0.5.5](https://img.shields.io/badge/Download-v0.5.5%20(Sensorium)%20HOT%20FIX-brightgreen.svg)](https://github.com/MPlanetarian/MPMixManager_v0.5-x64/releases/tag/v0.5.5)
+
+| Platform | File |
+| :--- | :--- |
+| Windows 10 / 11 (x64) | `MP_Mix_Manager_Windows_x64.msi` |
+| Windows 10 / 11 (x86) | `MP_Mix_Manager_Windows_x86.msi` |
+| macOS 11+ (Apple Silicon) | `MP_Mix_Manager_macOS_arm64.pkg` |
+| macOS 11+ (Intel) | `MP_Mix_Manager_macOS_x86_64.pkg` |
+| Debian / Ubuntu / Mint | `mp-mix-manager_0.5.5_amd64.deb` |
+| Fedora / RHEL / openSUSE | `MP_Mix_Manager_0.5.5-1.x86_64.rpm` |
+| Arch / Manjaro / Bazzite (rpm-ostree) | `MP_Mix_Manager_0.5.5-1-x86_64.pkg.tar.zst` |
+| Alpine | `MP_Mix_Manager_0.5.5-r1-noarch.apk` |
+| Any Linux (no install) | `MP_Mix_Manager_0.5.5_amd64_portable.tar.gz` |
+| Any Linux (AppImage) | `MP_Mix_Manager-0.5.5-x86_64.AppImage` |
+| Any Linux (Flatpak) | `MP_Mix_Manager_Linux_x86_64.flatpak` |
+| Ubuntu / Snap | `MP_Mix_Manager_0.5.5_amd64.snap` |
+| Raspberry Pi 4 / 5 (arm64) | `MP_Mix_Manager_0.5.5_RaspberryPi/` |
+
+Direct link pattern: `https://github.com/MPlanetarian/MPMixManager_v0.5-x64/releases/download/v0.5.5/<file>`
 
 ---
 

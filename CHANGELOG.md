@@ -7,7 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [0.5.5 Stable (Sensorium)] - 2026-12-02
+
+> **Hot-fix release.** MP Liquid Player did not display properly on **macOS** or
+> **Windows 10/11** while it worked on Linux. This release fixes that on both
+> platforms, along with the transparency bar, the embedded console and the
+> Windows tray. Everything below is included; the previous package set was
+> 0.5.4.
+
+### Highlights in 0.5.5
+- **MP Liquid Player displays correctly on macOS and Windows.** The player
+  window is drawn in front of its visualiser on macOS, the themed glass is
+  painted instead of the bare scene, the playlist sits inside the glass panel,
+  and the transparency bar drives the window on both platforms.
+- **The transparency bar is at the bottom of the window, where it belongs.**
+  It was being drawn at the *top*: the NDC mapping in the OpenGL host was the
+  mirror of the correct one, so the bar landed under the title strip. Fixed
+  with pixel captures of the running window.
+- **Windows receives opacity at all.** The opacity write used the X11
+  `_NET_WM_WINDOW_OPACITY` property on every non-macOS platform, which is a
+  silent no-op on Windows, so the pane stayed see-through and never lifted to
+  the readable near-solid value over the visualiser.
+- **The Windows embedded console fits its window**, so MP Gui is not cut off
+  after leaving full screen and the menu no longer scrolls rows out of sight.
+- **Windows tray:** Update MP Mix Manager, working rescans, and a `_which()`
+  that finds Git Bash.
+- **New theme:** MS Windows 95 GUI (Nostalgia Theme), the 23rd theme, wired
+  through the manager cycle, the players, the mixer, the Web Companion and the
+  tracklist viewer.
+- **MP Harmony runs on Windows 10** (Ollama, model load and agent launch).
 
 ### Fixed
 - **The macOS Liquid Player shortcut showed only the visualiser, and the player glass ignored the theme** (`MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py`, `scripts/liquid_player_visualizer.py`):

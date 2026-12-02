@@ -1,5 +1,5 @@
 # Kontrol S4 Hardware MIDI Control — User Guide
-**MP Mix Archive Manager & MP Audio Player — Version 0.5.4 Stable (Sensorium)**
+**MP Mix Archive Manager & MP Audio Player — Version 0.5.5 Stable (Sensorium)**
 
 ---
 

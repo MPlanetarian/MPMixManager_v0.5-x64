@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Kontrol S4 Hardware MIDI Controller Support Script
-# MP Mix Archive Manager v0.5.4 Stable (Sensorium)
+# MP Mix Archive Manager v0.5.5 Stable (Sensorium)
 # ==============================================================================
 set -euo pipefail
 
