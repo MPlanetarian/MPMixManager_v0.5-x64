@@ -72,6 +72,74 @@ class TestLiquidGlassPlayerFeatures(unittest.TestCase):
             self.assertGreater(r_tl[0][2], 0)
             self.assertGreater(r_tl[1][2], 0)
 
+    def test_windows_console_grid_puts_the_playlist_inside_the_panel(self):
+        """A 9×18 panel starts below the console's 8×16 playlist and ends above its footer.
+
+        The window stays the size it was given. Only the glass follows the
+        console font. One extra row and column keep the footer off the 36px corner.
+        """
+        radius = 36
+        bezel = 7
+        window = (120 * 9 + 2 * bezel, 40 * 18 + 2 * bezel + 44)
+
+        def inside(px, py, rect):
+            x, y, w, h = rect
+            rx, ry = px - x, py - y
+            if rx < 0 or ry < 0 or rx > w or ry > h:
+                return False
+            r = min(radius, w / 2, h / 2)
+            if rx < r and ry < r:
+                return (rx - r) ** 2 + (ry - r) ** 2 <= r * r
+            if rx > w - r and ry < r:
+                return (rx - (w - r)) ** 2 + (ry - r) ** 2 <= r * r
+            if rx < r and ry > h - r:
+                return (rx - r) ** 2 + (ry - (h - r)) ** 2 <= r * r
+            if rx > w - r and ry > h - r:
+                return (rx - (w - r)) ** 2 + (ry - (h - r)) ** 2 <= r * r
+            return True
+
+        for mod in (lg_opengl, lg_vulkan):
+            assumed = mod.player_panel_rects(120, 40, 9, 18, bezel, bezel, mode="NORMAL")
+            measured = mod.player_panel_rects(135, 45, 8, 16, bezel, bezel, mode="NORMAL")
+            title_top = bezel + 19 * 16
+            self.assertEqual(measured[1][1], title_top)
+            self.assertEqual(assumed[1][1] - measured[1][1], 19 * 2)
+            # The whole title cell sits above the 9×18 panel.
+            self.assertLess(title_top + 16, assumed[1][1])
+
+            host = mod.GlassHost.__new__(mod.GlassHost)
+            host.mode = "NORMAL"
+            host.terminal = None
+            host.child_pid = 4321
+            host._target_cols, host._target_rows = 120, 40
+            host._last_panel_state = None
+            host.renderer = MagicMock()
+            host.renderer.bezel_px = bezel
+            host.renderer.window_size.return_value = window
+            host.renderer.set_window_size = MagicMock()
+            host._console_panel_grid = lambda: (135, 45, 8, 16)
+            host._sync_panels()
+            host.renderer.set_window_size.assert_not_called()
+            playlist = host.renderer.set_panels.call_args[0][0][1]
+            self.assertEqual(playlist[1], title_top)
+            self.assertEqual(playlist[2], measured[1][2] + 8)
+            self.assertEqual(playlist[3], measured[1][3] + 16)
+            # Footer is row 41. Status is row 43 and stays outside the glass.
+            footer_right = bezel + 133 * 8
+            footer_bottom = bezel + 42 * 16
+            self.assertTrue(inside(footer_right - 1, footer_bottom - 1, playlist))
+            self.assertFalse(inside(footer_right - 1, footer_bottom - 1, measured[1]))
+            self.assertLessEqual(playlist[1] + playlist[3], bezel + 43 * 16)
+            dims = host._dims() if hasattr(host, "_dims") else host._char_dims()
+            self.assertEqual(dims, (9, 18))
+
+            host._console_panel_grid = lambda: None
+            host._last_panel_state = None
+            host.renderer.set_panels.reset_mock()
+            host._sync_panels()
+            fallback = host.renderer.set_panels.call_args[0][0][1]
+            self.assertEqual(fallback[1], bezel + 19 * 18)
+
     def test_on_top_bezel_detection(self):
         """Verifies _on_top_bezel accurately identifies clicks within the top window bezel."""
         for mod in (lg_vulkan, lg_opengl):

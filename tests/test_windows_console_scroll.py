@@ -8,7 +8,14 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from windows_bash import find_bash  # noqa: E402
-from windows_console_scroll import buffer_matches_window, window_cells  # noqa: E402
+from windows_console_scroll import (  # noqa: E402
+    buffer_matches_window,
+    choose_console_cell,
+    console_grid_or_none,
+    grow_playlist_past_corner,
+    read_console_grid,
+    window_cells,
+)
 
 
 class TestWindowsConsoleScroll(unittest.TestCase):
@@ -129,6 +136,72 @@ if not buffer_matches_window(int(info.dwSize.X), int(info.dwSize.Y), int(info.sr
 if int(info.dwSize.Y) >= 400:
     sys.exit(6)
 sys.exit(0)
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=str(ROOT / "scripts"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+
+    def test_cell_choice_keeps_the_font_when_the_window_is_still_9x18(self):
+        self.assertEqual(choose_console_cell(8, 16, 8, 16), (8, 16))
+        # A TrueType face reports width 0 once another process attaches.
+        # Half the face height is the Consolas cell. The 9×18 client is the
+        # glass window, not the glyph pitch, so it must not win.
+        self.assertEqual(choose_console_cell(0, 16, 8, 16), (8, 16))
+        self.assertEqual(choose_console_cell(0, 16, 9, 18), (8, 16))
+        self.assertEqual(choose_console_cell(0, 16, 0, 0), (8, 16))
+        self.assertEqual(choose_console_cell(8, 16, 0, 0), (8, 16))
+        self.assertEqual(choose_console_cell(0, 0, 8, 16), (8, 16))
+        self.assertEqual(choose_console_cell(0, 0, 0, 0), (0, 0))
+
+    def test_console_grid_rejects_a_partial_read(self):
+        self.assertIsNone(console_grid_or_none(10, 45, 8, 16))
+        self.assertIsNone(console_grid_or_none(135, 4, 8, 16))
+        self.assertIsNone(console_grid_or_none(135, 45, 3, 16))
+        self.assertIsNone(console_grid_or_none(135, 45, 8, 7))
+        self.assertEqual(console_grid_or_none(135, 45, 8, 16), (135, 45, 8, 16))
+        self.assertIsNone(read_console_grid(0))
+
+    def test_playlist_corner_grows_only_inside_the_well(self):
+        grown = grow_playlist_past_corner((23, 311, 1048, 368), 8, 16, 1087, 745)
+        self.assertEqual(grown, (23, 311, 1056, 384))
+        held = grow_playlist_past_corner((23, 311, 1048, 368), 8, 16, 1071, 679)
+        self.assertEqual(held, (23, 311, 1048, 368))
+
+    def test_read_console_grid_reads_a_real_console(self):
+        if sys.platform != "win32":
+            self.skipTest("windows console")
+        import subprocess
+        script = r"""
+import subprocess, sys, time
+child = r'''
+import ctypes, time
+k = ctypes.WinDLL("kernel32", use_last_error=True)
+k.FreeConsole.restype = ctypes.c_int
+k.AllocConsole.restype = ctypes.c_int
+k.FreeConsole()
+if not k.AllocConsole():
+    raise SystemExit(2)
+time.sleep(20)
+'''
+proc = subprocess.Popen([sys.executable, "-c", child], creationflags=0x08000000)
+try:
+    time.sleep(0.6)
+    if proc.poll() is not None:
+        raise SystemExit(2)
+    from windows_console_scroll import read_console_grid
+    grid = read_console_grid(proc.pid)
+    if grid is None:
+        raise SystemExit(3)
+    cols, rows, cw, ch = grid
+    if cols < 20 or rows < 5 or cw < 4 or ch < 8:
+        raise SystemExit(4)
+finally:
+    proc.kill()
+raise SystemExit(0)
 """
         result = subprocess.run(
             [sys.executable, "-c", script],

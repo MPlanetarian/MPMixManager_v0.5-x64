@@ -1102,22 +1102,69 @@ class GlassHost:
         setattr(self, attr, now + interval)
         return True
 
+    def _console_panel_grid(self):
+        """The embedded console's real cell grid, or None.
+
+        Windows draws the player in conhost. That font is smaller than the
+        9×18 cell this window was sized with, so the same well holds more
+        rows than the glass panels were laid out for. The playlist then
+        starts above the dark panel and the footer ends past it. The read
+        is cached. ``_dims`` stays 9×18, so the window itself is not resized.
+        """
+        try:
+            from windows_console_scroll import cached_console_grid
+        except Exception:
+            return None
+        return cached_console_grid(
+            self, getattr(self, "child_pid", 0), getattr(self, "child_xid", 0)
+        )
+
+    def _cover_playlist_corner(self, rects, cell_w, cell_h):
+        """Keep the playlist footer inside the rounded glass.
+
+        The footer is the last row of the panel. A 36px corner cuts the end
+        of that row. One extra row is the blank already under the footer,
+        and one extra column still fits in the bezel. The status line is
+        the row after the blank and stays outside the glass.
+        """
+        if str(getattr(self, "mode", "")).upper() != "NORMAL":
+            return rects
+        try:
+            width, height = self.renderer.window_size()
+            margin = int(self.renderer.bezel_px)
+            right = int(width) - margin
+            bottom = int(height) - margin - int(self._slider_strip())
+        except Exception:
+            return rects
+        from windows_console_scroll import grow_playlist_past_corner
+        header, playlist = rects
+        return header, grow_playlist_past_corner(playlist, cell_w, cell_h, right, bottom)
+
     def _sync_panels(self):
         if self.renderer is None:
             return
         cw, ch = self._dims()
         m = self.renderer.bezel_px
         cols, rows = self._target_cols, self._target_rows
+        measured = False
         if self.terminal is not None:
             tc, tr = int(self.terminal.get_column_count() or 0), int(self.terminal.get_row_count() or 0)
             if tc >= 20:
                 cols = tc
             if tr >= 5:
                 rows = tr
-        state = (cols, rows, cw, ch, m, self.mode)
+        else:
+            grid = self._console_panel_grid()
+            if grid is not None:
+                cols, rows, cw, ch = (int(v) for v in grid)
+                measured = True
+        state = (cols, rows, cw, ch, m, self.mode, measured)
         if state != self._last_panel_state:
             self._last_panel_state = state
-            self.renderer.set_panels(player_panel_rects(cols, rows, cw, ch, m, m, mode=self.mode))
+            rects = player_panel_rects(cols, rows, cw, ch, m, m, mode=self.mode)
+            if measured:
+                rects = self._cover_playlist_corner(rects, cw, ch)
+            self.renderer.set_panels(rects)
 
     def _note_player_window(self, width, height):
         """Publish the outer window. Tracklist is not the player or MP Gui."""

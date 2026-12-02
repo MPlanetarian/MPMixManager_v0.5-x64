@@ -8,6 +8,7 @@ player. Matching the buffer to the visible window removes it.
 from __future__ import annotations
 
 import sys
+import time
 
 SB_BOTH = 3
 WS_HSCROLL = 0x00100000
@@ -286,6 +287,222 @@ def fit_console_buffer_for_window(hwnd: int) -> bool:
         return False
     hide_process_console_scrollbar(int(pid.value), int(hwnd))
     return console_buffer_matches_window(int(pid.value))
+
+
+def choose_console_cell(font_w: int, font_h: int, client_w: int, client_h: int) -> tuple[int, int]:
+    """Pixel size of one console cell.
+
+    The font is the size conhost advances by. Attaching to another process's
+    console makes a TrueType face report a zero width; the cell is half the
+    face height, which is how Consolas is sized. The client rectangle is only
+    a fallback. Dividing it by the column count is wrong while the window is
+    still the 9×18 size and the console has not reflowed, because that
+    division comes back as 9×18 — the pitch that put the playlist outside
+    the glass.
+    """
+    font_w, font_h = int(font_w), int(font_h)
+    client_w, client_h = int(client_w), int(client_h)
+    if font_w < 4 and font_h >= 8:
+        font_w = font_h // 2
+    if font_w >= 4 and font_h >= 8:
+        return font_w, font_h
+    if client_w >= 4 and client_h >= 8:
+        return client_w, client_h
+    return 0, 0
+
+
+def console_grid_or_none(cols: int, rows: int, cell_w: int, cell_h: int):
+    """A usable console grid, or None when the numbers cannot be a player."""
+    cols, rows, cell_w, cell_h = int(cols), int(rows), int(cell_w), int(cell_h)
+    if cols < 20 or rows < 5 or cell_w < 4 or cell_h < 8:
+        return None
+    return cols, rows, cell_w, cell_h
+
+
+def grow_playlist_past_corner(playlist, cell_w: int, cell_h: int, right_limit: int, bottom_limit: int):
+    """One extra cell of glass past the playlist box, when the well has room.
+
+    The footer is the last row of that box. The glass corner is 36px, so it
+    cuts the end of the footer. The extra row is the blank already drawn
+    under the footer. The extra column stays inside the bezel. A cell that
+    would pass the well is left off, and the status line after the blank
+    stays outside.
+    """
+    px, py, pw, ph = (int(v) for v in playlist)
+    cell_w, cell_h = int(cell_w), int(cell_h)
+    right_limit, bottom_limit = int(right_limit), int(bottom_limit)
+    if cell_w > 0 and px + pw + cell_w <= right_limit:
+        pw += cell_w
+    if cell_h > 0 and py + ph + cell_h <= bottom_limit:
+        ph += cell_h
+    return px, py, pw, ph
+
+
+def _attach_console(kernel32, pid: int) -> bool:
+    """Attach to ``pid``'s console. The caller frees it afterwards."""
+    import ctypes
+
+    kernel32.AttachConsole.argtypes = [ctypes.c_uint32]
+    kernel32.AttachConsole.restype = ctypes.c_int
+    kernel32.FreeConsole.restype = ctypes.c_int
+    if kernel32.AttachConsole(ctypes.c_uint32(int(pid))):
+        return True
+    # 5 is ERROR_ACCESS_DENIED: this process already owns a console.
+    if ctypes.get_last_error() != 5:
+        return False
+    kernel32.FreeConsole()
+    return bool(kernel32.AttachConsole(ctypes.c_uint32(int(pid))))
+
+
+def _console_font_cell(kernel32, handle) -> tuple[int, int]:
+    """Font cell in pixels from the console font APIs, or (0, 0)."""
+    import ctypes
+    from ctypes import wintypes
+
+    class COORD(ctypes.Structure):
+        _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
+
+    class FONT_EX(ctypes.Structure):
+        _fields_ = [
+            ("cbSize", wintypes.ULONG),
+            ("nFont", wintypes.DWORD),
+            ("dwFontSize", COORD),
+            ("FontFamily", wintypes.UINT),
+            ("FontWeight", wintypes.UINT),
+            ("FaceName", ctypes.c_wchar * 32),
+        ]
+
+    cw = ch = 0
+    try:
+        get_ex = getattr(kernel32, "GetCurrentConsoleFontEx", None)
+        if get_ex is not None:
+            get_ex.argtypes = [wintypes.HANDLE, wintypes.BOOL, ctypes.POINTER(FONT_EX)]
+            get_ex.restype = wintypes.BOOL
+            info = FONT_EX()
+            info.cbSize = ctypes.sizeof(FONT_EX)
+            if get_ex(handle, False, ctypes.byref(info)):
+                cw, ch = int(info.dwFontSize.X), int(info.dwFontSize.Y)
+                if cw < 4 or ch < 8:
+                    get_size = getattr(kernel32, "GetConsoleFontSize", None)
+                    if get_size is not None:
+                        get_size.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+                        get_size.restype = COORD
+                        size = get_size(handle, wintypes.DWORD(int(info.nFont)))
+                        if int(size.X) >= 4:
+                            cw = int(size.X)
+                        if int(size.Y) >= 8:
+                            ch = int(size.Y)
+    except Exception:
+        cw = ch = 0
+    return cw, ch
+
+
+def _console_client_cell(kernel32, cols: int, rows: int, hwnd: int = 0) -> tuple[int, int]:
+    """Cell size implied by the console client rectangle, or (0, 0)."""
+    import ctypes
+    from ctypes import wintypes
+
+    if cols < 1 or rows < 1:
+        return 0, 0
+    try:
+        kernel32.GetConsoleWindow.restype = wintypes.HWND
+        # GetConsoleWindow is 0 after AttachConsole on Windows 10. The host
+        # already found the console HWND, so that one is the fallback.
+        found = int(kernel32.GetConsoleWindow() or 0) or int(hwnd or 0)
+        if not found:
+            return 0, 0
+        hwnd = found
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+
+        class RECT(ctypes.Structure):
+            _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                        ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+        rect = RECT()
+        user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(RECT)]
+        user32.GetClientRect.restype = wintypes.BOOL
+        if not user32.GetClientRect(hwnd, ctypes.byref(rect)):
+            return 0, 0
+        return int(rect.right - rect.left) // int(cols), int(rect.bottom - rect.top) // int(rows)
+    except Exception:
+        return 0, 0
+
+
+def _read_attached_grid(kernel32, hwnd: int = 0):
+    """Grid of the console this process is attached to, or None."""
+    from ctypes import wintypes
+
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    handle, close_handle = _console_output_handle(kernel32)
+    if not _valid_handle(handle):
+        return None
+    try:
+        info = _read_buffer(kernel32, handle)
+        if info is None:
+            return None
+        window = info.srWindow
+        cols, rows = window_cells(window.Left, window.Top, window.Right, window.Bottom)
+        font_w, font_h = _console_font_cell(kernel32, handle)
+        client_w, client_h = _console_client_cell(kernel32, cols, rows, hwnd)
+        cell_w, cell_h = choose_console_cell(font_w, font_h, client_w, client_h)
+        return console_grid_or_none(cols, rows, cell_w, cell_h)
+    finally:
+        if close_handle:
+            kernel32.CloseHandle(handle)
+
+
+def read_console_grid(pid: int, hwnd: int = 0):
+    """``(cols, rows, cell_w, cell_h)`` of a console process, or None.
+
+    The glass window is sized for a 9×18 cell. The Windows console font is
+    smaller, so the same well holds more rows and the player lays its text
+    out on that real grid. Panels that stay on 9×18 start below the playlist
+    and end above its footer. ``hwnd`` is the console window when the caller
+    already has it; ``GetConsoleWindow`` is 0 after ``AttachConsole``.
+    """
+    if sys.platform != "win32" or not pid:
+        return None
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    if not _attach_console(kernel32, int(pid)):
+        return None
+    try:
+        return _read_attached_grid(kernel32, int(hwnd or 0))
+    finally:
+        kernel32.FreeConsole()
+
+
+def cached_console_grid(holder, pid: int, hwnd: int = 0):
+    """The child console grid, read at most twice a second.
+
+    Attaching to the console on every glass frame would stall the loop.
+    A miss is remembered briefly too, so a console that is not ready yet
+    is not queried on every frame. Each window keeps its own cache. A new
+    console window is read again, because the first miss often happens
+    before that window exists.
+    """
+    if sys.platform != "win32":
+        return None
+    try:
+        pid = int(pid or 0)
+        hwnd = int(hwnd or 0)
+    except (TypeError, ValueError):
+        return None
+    if pid <= 0:
+        return None
+    now = time.monotonic()
+    key = (pid, hwnd)
+    cached = getattr(holder, "_console_grid_cache", None)
+    if cached is not None and cached[0] == key and now < cached[1]:
+        return cached[2]
+    try:
+        grid = read_console_grid(pid, hwnd)
+    except Exception:
+        grid = None
+    holder._console_grid_cache = (key, now + (0.5 if grid is not None else 0.2), grid)
+    return grid
 
 
 def console_buffer_matches_window(pid: int) -> bool:
