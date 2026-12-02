@@ -2,7 +2,7 @@
   <img src="MP_SAMPLES/The_Orbits_of_Planets_Dreamworlds_Cover.png" width="600" alt="The Orbits of Planets (Cosmic Dreamworlds Remake) — release theme track cover for MP Mix Manager 0.5 (Sensorium)">
 </p>
 
-MP Mix Manager 0.5.4 by Dreamworlds Productions (MPlanetarian) - [Sesnsorium Release] - Page Last Updated: 02nd of December 2026 / 04:56 AM GMT
+MP Mix Manager 0.5.5 by Dreamworlds Productions (MPlanetarian) - [Sensorium Release - HOT FIX] - Page Last Updated: 02nd of December 2026
 
 > [!IMPORTANT]
 > ## 🎉 MP Mix Manager 0.5.5 (Sensorium) — HOT FIX — [Dreamworlds Productions / MPlanetarian] — Stable Release: Mac, Windows 10/11, Linux 7.x (Ubuntu, Fedora, Bazzite, SuSE, Arch), FreeBSD, Raspberry Pi
