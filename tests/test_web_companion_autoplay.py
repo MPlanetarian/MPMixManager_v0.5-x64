@@ -484,6 +484,26 @@ class StreamSessionTest(unittest.TestCase):
                 "toggle_favorite", {"path": ["/etc/passwd"]}))
         self.assertFalse(fav.exists())
 
+    def test_a_large_folder_cover_is_scaled_for_the_phone(self):
+        """A 4K Cover.png used to 404 past 15 MB, so the phone showed a question mark."""
+        from PIL import Image
+        cover = self.tmp / "Cover.png"
+        Image.new("RGB", (32, 16), (40, 80, 120)).save(cover, format="PNG")
+        mwc._cover_bytes_cache.clear()
+        body, kind = mwc.cover_response(cover, raw_max=1)
+        self.assertEqual(kind, "image/jpeg")
+        self.assertTrue(body.startswith(b"\xff\xd8"))
+        self.assertLess(len(body), mwc._ARTWORK_RAW_MAX)
+        again, kind_again = mwc.cover_response(cover, raw_max=1)
+        self.assertEqual(again, body)
+        self.assertEqual(kind_again, "image/jpeg")
+
+    def test_a_huge_file_that_is_not_a_picture_is_not_served(self):
+        cover = self.tmp / "Cover.png"
+        cover.write_bytes(b"not a picture" + b"\x00" * 64)
+        mwc._cover_bytes_cache.clear()
+        self.assertIsNone(mwc.cover_response(cover, raw_max=1))
+
     def test_cover_is_the_picture_beside_the_mix(self):
         cover = self.tmp / "0.png"
         cover.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 16)

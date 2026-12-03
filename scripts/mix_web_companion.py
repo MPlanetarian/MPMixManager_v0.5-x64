@@ -3237,6 +3237,14 @@ _COVER_NAMES = (
 # handful of siblings on every tick.
 _artwork_cache: Dict[str, Tuple[float, str]] = {}
 _ARTWORK_TTL = 30.0
+# A folder Cover.png is often a 4K picture of 20 MB or more. The phone draws
+# it at 96 px. Sending the file whole used to pass this cap, so /api/artwork
+# answered 404 and the <img> showed a broken-image question mark.
+_ARTWORK_RAW_MAX = 15_000_000
+_ARTWORK_EDGE = 960
+# path -> (mtime, size, body, content type) for a cover that had to be scaled.
+_cover_bytes_cache: Dict[str, Tuple[float, int, bytes, str]] = {}
+_cover_bytes_lock = threading.Lock()
 
 
 def _find_sibling_cover(audio: Path) -> Optional[Path]:
@@ -3295,6 +3303,65 @@ def image_content_type(path: Path) -> str:
         ".jpeg": "image/jpeg",
         ".webp": "image/webp",
     }.get(path.suffix.lower(), "application/octet-stream")
+
+
+def _scale_cover(path: Path) -> Optional[Tuple[bytes, str]]:
+    """A JPEG the phone can draw, or None when the file is not a picture."""
+    try:
+        import io
+        from PIL import Image
+        resample = getattr(getattr(Image, "Resampling", Image), "LANCZOS")
+        with Image.open(path) as im:
+            im = im.convert("RGB")
+            im.thumbnail((_ARTWORK_EDGE, _ARTWORK_EDGE), resample)
+            buf = io.BytesIO()
+            im.save(buf, format="JPEG", quality=82)
+            body = buf.getvalue()
+    except Exception:
+        return None
+    if not body or not body.startswith(b"\xff\xd8"):
+        return None
+    return body, "image/jpeg"
+
+
+def cover_response(path: Path, raw_max: int = _ARTWORK_RAW_MAX) -> Optional[Tuple[bytes, str]]:
+    """Image bytes for the dashboard, or None when the file cannot be shown.
+
+    A picture under ``raw_max`` is sent unchanged. A larger one is scaled to
+    ``_ARTWORK_EDGE`` and sent as JPEG. The dashboard is 96 px, and a 4K
+    folder cover is bigger than that cap, which is what left a question mark
+    in the frame under Playing.
+    """
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    size = int(st.st_size)
+    if size <= 0:
+        return None
+    if size <= int(raw_max):
+        try:
+            body = path.read_bytes()
+        except OSError:
+            return None
+        if not body:
+            return None
+        return body, image_content_type(path)
+    key = str(path)
+    mtime = float(st.st_mtime)
+    with _cover_bytes_lock:
+        hit = _cover_bytes_cache.get(key)
+        if hit and hit[0] == mtime and hit[1] == size:
+            return hit[2], hit[3]
+    scaled = _scale_cover(path)
+    if scaled is None:
+        return None
+    body, content_type = scaled
+    with _cover_bytes_lock:
+        if len(_cover_bytes_cache) > 32:
+            _cover_bytes_cache.clear()
+        _cover_bytes_cache[key] = (mtime, size, body, content_type)
+    return body, content_type
 
 
 def app_icon_path() -> Optional[Path]:
@@ -10973,6 +11040,12 @@ def render_html_page(theme: Dict[str, Any]) -> str:
                 return;
             }}
             if (img.getAttribute('src') === next && !img.hidden) return;
+            // A 404 used to leave the broken-image mark in this frame.
+            img.onerror = () => {{
+                img.onerror = null;
+                img.hidden = true;
+                img.removeAttribute('src');
+            }};
             img.hidden = false;
             img.src = next;
         }}
@@ -12208,28 +12281,16 @@ class CompanionHandler(http.server.BaseHTTPRequestHandler):
             pass
 
     def _serve_image(self, path: Path, cache: str) -> None:
-        try:
-            size = path.stat().st_size
-        except OSError:
+        # A cover is a picture beside a mix, not a movie. A file over the raw
+        # cap is scaled here; one that is empty or not a picture is a 404.
+        payload = cover_response(path)
+        if payload is None:
             self.send_response(404)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        # A cover is a picture beside a mix, not a movie. Refuse a huge file
-        # rather than holding the request thread while it is copied.
-        if size <= 0 or size > 15_000_000:
-            self.send_response(404)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
-        try:
-            body = path.read_bytes()
-        except OSError:
-            self.send_response(404)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
-        self._send_bytes(body, image_content_type(path), cache=cache)
+        body, content_type = payload
+        self._send_bytes(body, content_type, cache=cache)
 
     def _send_plain(self, code: int, message: str) -> None:
         body = json.dumps({"error": message}).encode("utf-8")

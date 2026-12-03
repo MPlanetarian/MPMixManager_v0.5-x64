@@ -265,6 +265,8 @@ class ClientSyncTest(unittest.TestCase):
         self.assertIn('rel="manifest"', self.html)
         self.assertIn("apple-mobile-web-app-capable", self.html)
         self.assertIn("trackMeta.artwork", self.html)
+        # A cover the phone cannot draw must disappear, not sit as a question mark.
+        self.assertIn("img.onerror = () => {", self.html)
 
 
 class Skip30SecondsTest(unittest.TestCase):
