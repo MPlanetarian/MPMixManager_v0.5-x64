@@ -190,18 +190,19 @@ function New-MpShortcut {
     }
 }
 
-function Show-MpDesktopIcons {
-    # A shortcut file on Disk is invisible while Explorer's "Show desktop icons"
-    # setting is off. Turn that setting on so the four new shortcuts appear.
+function Get-MpDesktopIconsHidden {
     $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
-    $hidden = 0
     try {
-        $hidden = [int](Get-ItemProperty -LiteralPath $regPath -Name HideIcons -ErrorAction Stop).HideIcons
+        return ([int](Get-ItemProperty -LiteralPath $regPath -Name HideIcons -ErrorAction Stop).HideIcons -eq 1)
     } catch {
-        $hidden = 0
+        return $false
     }
-    if ($hidden -ne 1) { return }
+}
 
+function Set-MpDesktopIconsVisibleState {
+    # Toggle "Show desktop icons" through the shell so Explorer repaints without
+    # a logoff. 0x7402 is the menu command behind View > Show desktop icons.
+    param([bool]$Visible)
     if (-not ("MpDesktopIconToggle" -as [type])) {
         Add-Type -TypeDefinition @"
 using System;
@@ -217,7 +218,10 @@ public static class MpDesktopIconToggle {
 "@
     }
     $defview = [IntPtr]::Zero
-    $progman = [MpDesktopIconToggle]::FindWindow("Progman", "Program Manager")
+    # Do not rely on the window title: it is localized, and on some builds
+    # FindWindow("Progman", "Program Manager") returns 0 even though Progman
+    # exists. Match the class names only.
+    $progman = [MpDesktopIconToggle]::FindWindow("Progman", $null)
     if ($progman -ne [IntPtr]::Zero) {
         $defview = [MpDesktopIconToggle]::FindWindowEx($progman, [IntPtr]::Zero, "SHELLDLL_DefView", $null)
     }
@@ -230,12 +234,44 @@ public static class MpDesktopIconToggle {
         } while ($defview -eq [IntPtr]::Zero)
     }
     if ($defview -ne [IntPtr]::Zero) {
-        # WM_COMMAND 0x7402 toggles "Show desktop icons" and updates HideIcons.
         [MpDesktopIconToggle]::SendMessage($defview, 0x0111, [IntPtr]0x7402, [IntPtr]::Zero) | Out-Null
-    } else {
+        return $true
+    }
+    return $false
+}
+
+function Show-MpDesktopIcons {
+    # A shortcut file on Disk is invisible while Explorer's "Show desktop icons"
+    # setting is off. Turn that setting on so the four new shortcuts appear.
+    # Returns $true when the setting was changed, so the caller can put it back:
+    # the user hid their icons on purpose and must not get them back for good.
+    $hidden = Get-MpDesktopIconsHidden
+    if (-not $hidden) { return $false }
+
+    if (-not (Set-MpDesktopIconsVisibleState -Visible $true)) {
+        # No desktop view to talk to. Fall back to the registry, which Explorer
+        # reads the next time it paints the desktop.
+        $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
         Set-ItemProperty -LiteralPath $regPath -Name HideIcons -Type DWord -Value 0
     }
     Write-Host "Desktop icons were hidden. They are visible again so the new shortcuts show."
+    return $true
+}
+
+function Restore-MpDesktopIcons {
+    # Undo Show-MpDesktopIcons. Called after the shortcuts have been written so
+    # a user who keeps the desktop bare keeps it bare.
+    param([bool]$WasHidden)
+    if (-not $WasHidden) { return }
+    # Re-check instead of toggling blindly: the 0x7402 command is a toggle, so
+    # firing it twice would leave the icons visible, which is the bug this
+    # function exists to prevent.
+    if (Get-MpDesktopIconsHidden) { return }
+    if (-not (Set-MpDesktopIconsVisibleState -Visible $false)) {
+        $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
+        Set-ItemProperty -LiteralPath $regPath -Name HideIcons -Type DWord -Value 1
+    }
+    Write-Host "Desktop icons are hidden again, as they were before the install."
 }
 
 function Update-MpDesktopView {
@@ -595,7 +631,17 @@ function Install-MpUserShortcuts {
     }
 
     Update-MpDesktopView -Desktop $desktop
-    Show-MpDesktopIcons
+    # Reveal the icons only long enough for Explorer to notice the new .lnk
+    # files, then put the user's "Show desktop icons" choice back. The try /
+    # finally matters: an exception while writing a later shortcut must not
+    # leave the desktop permanently re-shown.
+    $iconsWereHidden = $false
+    try {
+        $iconsWereHidden = Show-MpDesktopIcons
+        Update-MpDesktopView -Desktop $desktop
+    } finally {
+        Restore-MpDesktopIcons -WasHidden $iconsWereHidden
+    }
     Write-Host "User desktop: $desktop"
     foreach ($path in $written) { Write-Host "Shortcut: $path" }
     Write-Host "Start Menu: $menu"
