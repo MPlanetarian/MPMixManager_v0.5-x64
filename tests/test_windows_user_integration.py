@@ -113,6 +113,12 @@ class TestWindowsUserIntegration(unittest.TestCase):
         self.assertIn('-p "MP Mix Archive Manager"', launch)
         self.assertIn('"$Bash"', launch)
         self.assertLess(launch.index("-p "), launch.index('"$Bash"'))
+        # A desktop launch is hidden. It must open Terminal as its own window
+        # instead of keeping the launcher's black console.
+        self.assertIn("MP_QUIET_LAUNCH", manager)
+        quiet = manager.split('if ($quiet)', 1)[1].split("} else {", 1)[0]
+        self.assertIn("Start-Process -FilePath $Wt", quiet)
+        self.assertIn("MP Mix Archive Manager", quiet)
         self.assertIn("Install-MpMixManagerZoomProfile", manager)
         self.assertIn(r"Fragments\MPMixManager", manager)
         self.assertNotIn("ConvertTo-Json", manager)

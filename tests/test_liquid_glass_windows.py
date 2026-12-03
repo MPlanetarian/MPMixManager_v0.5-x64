@@ -247,6 +247,31 @@ class TestAudioPlayerWindowsIntegration(unittest.TestCase):
         content = root_bat.read_text(encoding="utf-8")
         self.assertIn("scripts\\launch_liquid_glass.bat", content)
 
+    def test_windows_launchers_do_not_keep_a_console(self):
+        """The .bat is a console program. Shortcuts and the tray must not show it."""
+        quiet = (ROOT / "scripts" / "windows_quiet_launch.vbs").read_text(encoding="utf-8")
+        self.assertIn("MP_QUIET_LAUNCH", quiet)
+        self.assertIn("shell.Run cmd, 0, False", quiet)
+        for name, role in (
+            ("launch_mp_gui.bat", "gui"),
+            ("launch_liquid_glass.bat", "player"),
+            ("manager.bat", "manager"),
+        ):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("windows_quiet_launch.vbs", text, name)
+            self.assertIn(role, text, name)
+            self.assertLess(text.index("windows_quiet_launch.vbs"), text.index("setlocal"))
+        tray = (ROOT / "scripts" / "windows_tray.ps1").read_text(encoding="utf-8")
+        start = tray.split("function Start-MpRole", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("windows_quiet_launch.vbs", start)
+        for host_name in (
+            "MP_Audio_Player_Liquid_Glass_OpenGL.py",
+            "MP_Audio_Player_Liquid_Glass.py",
+        ):
+            windows = (ROOT / host_name).read_text(encoding="utf-8").split("def _run_windows", 1)[1]
+            self.assertIn("popen_embedded_console", windows, host_name)
+            self.assertIn("hide_console_window", windows, host_name)
+
 
 if __name__ == "__main__":
     unittest.main()

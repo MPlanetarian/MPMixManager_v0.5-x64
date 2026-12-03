@@ -1,4 +1,11 @@
 @echo off
+rem A double-clicked .bat opens a black console before the manager. Hand off
+rem to wscript, which has no console. manager.ps1 then opens one window:
+rem Windows Terminal, or a single console when Terminal is not installed.
+if not defined MP_QUIET_LAUNCH if exist "%~dp0scripts\windows_quiet_launch.vbs" (
+    wscript //nologo "%~dp0scripts\windows_quiet_launch.vbs" manager %*
+    exit /b 0
+)
 setlocal
 cd /d "%~dp0"
 

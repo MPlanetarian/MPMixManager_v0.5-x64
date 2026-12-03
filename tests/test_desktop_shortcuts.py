@@ -367,10 +367,17 @@ class TestDesktopShortcuts(unittest.TestCase):
             windows_names = [name for name in SHORTCUT_NAMES if name != "MP Liquid Mixer"]
             self.assertEqual([item[0].name for item in desktop_links], [f"{name}.lnk" for name in windows_names])
             by_name = {item[0].name: item for item in desktop_links}
-            self.assertEqual(by_name["MP Liquid Player.lnk"][1], "launch_liquid_glass.bat")
+            # Shortcuts go through wscript so double-clicking does not open a
+            # black console before the app window.
+            for link_name, role in (
+                ("MP Liquid Player.lnk", "player"),
+                ("MP Mix Manager.lnk", "manager"),
+                ("MP Gui.lnk", "gui"),
+            ):
+                self.assertEqual(by_name[link_name][1], "wscript.exe", link_name)
+                self.assertIn("windows_quiet_launch.vbs", by_name[link_name][2])
+                self.assertIn(f" {role}", by_name[link_name][2])
             self.assertTrue(all(item[4] == "mp_liquid_glass_icon.png" for item in created))
-            self.assertEqual(by_name["MP Mix Manager.lnk"][1], "manager.bat")
-            self.assertEqual(by_name["MP Gui.lnk"][1], "launch_mp_gui.bat")
             self.assertIn("windows_find_python.cmd", (ROOT / "scripts" / "launch_mp_gui.bat").read_text(encoding="utf-8"))
             self.assertIn("--manager", (ROOT / "scripts" / "launch_mp_gui.bat").read_text(encoding="utf-8"))
             visualizer_cmd = (launchers / "MP Liquid Visualizer.cmd").read_text(encoding="utf-8")

@@ -1,5 +1,6 @@
 """The Windows console scrollbar is the screen buffer hanging past the window."""
 
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -16,6 +17,7 @@ from windows_console_scroll import (  # noqa: E402
     console_fit_due,
     console_grid_or_none,
     grow_playlist_past_corner,
+    popen_embedded_console,
     read_console_grid,
     window_cells,
 )
@@ -34,6 +36,18 @@ class TestWindowsConsoleScroll(unittest.TestCase):
 
     def test_scrolled_window_still_needs_a_fit(self):
         self.assertFalse(buffer_matches_window(80, 40, 0, 10, 79, 49))
+
+    def test_embedded_console_starts_hidden(self):
+        if sys.platform != "win32":
+            self.skipTest("windows")
+        with patch("subprocess.Popen") as popen:
+            popen.return_value = object()
+            popen_embedded_console(["cmd.exe"], cwd="x")
+        kwargs = popen.call_args.kwargs
+        self.assertTrue(kwargs["creationflags"] & 0x00000010)
+        info = kwargs["startupinfo"]
+        self.assertEqual(info.wShowWindow, 0)
+        self.assertTrue(info.dwFlags & subprocess.STARTF_USESHOWWINDOW)
 
     def test_windows_bash_skips_the_store_alias(self):
         if sys.platform != "win32":

@@ -998,9 +998,16 @@ class GlassHost:
             return True
 
         self._sync_windows_drag()
-        proc = subprocess.Popen(self.argv, cwd=str(ROOT), env=_child_env(True), creationflags=0x00000010)
+        # Hidden until place_terminal shows it inside the glass. A visible
+        # CREATE_NEW_CONSOLE is the black terminal that appears before the app.
+        from windows_console_scroll import (
+            console_hwnd_for_pid,
+            hide_console_window,
+            popen_embedded_console,
+        )
+        proc = popen_embedded_console(self.argv, cwd=str(ROOT), env=_child_env(True))
         self.child_pid = proc.pid
-        child_hwnd = None
+        child_hwnd = console_hwnd_for_pid(proc.pid, timeout=5.0) or None
         try:
             u32 = ctypes.windll.user32
             found = []
@@ -1008,18 +1015,22 @@ class GlassHost:
             def _enum_win(hwnd, _):
                 pid = ctypes.c_uint32()
                 u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-                if pid.value == proc.pid and u32.IsWindowVisible(hwnd):
+                # The console is created hidden, so IsWindowVisible would miss it
+                # and leave a black terminal on the desktop.
+                if pid.value == proc.pid:
                     found.append(hwnd)
                 return True
-            for _ in range(50):
-                if proc.poll() is not None:
-                    break
-                u32.EnumWindows(_enum_win, 0)
-                if found:
-                    child_hwnd = found[0]
-                    break
-                time.sleep(0.02)
+            if not child_hwnd:
+                for _ in range(50):
+                    if proc.poll() is not None:
+                        break
+                    u32.EnumWindows(_enum_win, 0)
+                    if found:
+                        child_hwnd = found[0]
+                        break
+                    time.sleep(0.02)
             if child_hwnd:
+                hide_console_window(child_hwnd)
                 u32.SetWindowLongPtrW(child_hwnd, -16, (u32.GetWindowLongPtrW(child_hwnd, -16) & ~0x00C40000 & ~0x00300000) | 0x80000000)
                 glass_hwnd = r.win32_window()
                 if glass_hwnd:

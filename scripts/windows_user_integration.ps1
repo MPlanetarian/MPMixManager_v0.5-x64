@@ -489,12 +489,30 @@ function Install-MpUserShortcuts {
     $mixer = Join-Path $InstallRoot "launch_liquid_mixer.bat"
     if (-not (Test-Path -LiteralPath $mixer)) { $mixer = Join-Path $InstallRoot "scripts\launch_liquid_mixer.bat" }
 
+    # wscript has no console of its own. A shortcut aimed at the .bat opens a
+    # black terminal and leaves it up until the app window appears.
+    $wscript = Join-Path $env:SystemRoot "System32\wscript.exe"
+    $quiet = Join-Path $InstallRoot "scripts\windows_quiet_launch.vbs"
+    $useQuiet = (Test-Path -LiteralPath $wscript) -and (Test-Path -LiteralPath $quiet)
+    function Get-MpQuietLink {
+        param([string]$Role, [string]$Bat)
+        if ($useQuiet) {
+            return @{ Target = $wscript; Arguments = "//nologo `"$quiet`" $Role" }
+        }
+        return @{ Target = $Bat; Arguments = "" }
+    }
+    $playerLink = Get-MpQuietLink -Role "player" -Bat $player
+    $managerLink = Get-MpQuietLink -Role "manager" -Bat $manager
+    $guiLink = Get-MpQuietLink -Role "gui" -Bat $gui
+    $visualizerLink = Get-MpQuietLink -Role "visualizer" -Bat $visualizer
+    $mixerLink = Get-MpQuietLink -Role "mixer" -Bat $mixer
+
     $items = @(
-        @{ Name = "MP Liquid Player"; Target = $player; Arguments = ""; Comment = "Launch MP Liquid Player" },
-        @{ Name = "MP Mix Manager"; Target = $manager; Arguments = ""; Comment = "Launch MP Mix Manager" },
-        @{ Name = "MP Gui"; Target = $gui; Arguments = ""; Comment = "Launch MP Gui" },
-        @{ Name = "MP Liquid Visualizer"; Target = $visualizer; Arguments = ""; Comment = "Launch MP Liquid Visualizer" },
-        @{ Name = "MP Liquid Mixer"; Target = $mixer; Arguments = ""; Comment = "Launch MP Liquid Mixer" }
+        @{ Name = "MP Liquid Player"; Target = $playerLink.Target; Arguments = $playerLink.Arguments; Comment = "Launch MP Liquid Player" },
+        @{ Name = "MP Mix Manager"; Target = $managerLink.Target; Arguments = $managerLink.Arguments; Comment = "Launch MP Mix Manager" },
+        @{ Name = "MP Gui"; Target = $guiLink.Target; Arguments = $guiLink.Arguments; Comment = "Launch MP Gui" },
+        @{ Name = "MP Liquid Visualizer"; Target = $visualizerLink.Target; Arguments = $visualizerLink.Arguments; Comment = "Launch MP Liquid Visualizer" },
+        @{ Name = "MP Liquid Mixer"; Target = $mixerLink.Target; Arguments = $mixerLink.Arguments; Comment = "Launch MP Liquid Mixer" }
     )
 
     # -Components is a list of ids (manager, gui, liquid, visualizer) or

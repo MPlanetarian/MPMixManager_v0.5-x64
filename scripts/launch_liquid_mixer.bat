@@ -12,7 +12,7 @@ set "BASE_DIR=%CD%"
 
 if not exist "%BASE_DIR%\MP_Liquid_Mixer_Windows_10.py" (
     echo [ERROR] MP_Liquid_Mixer_Windows_10.py was not found in "%BASE_DIR%".
-    pause
+    call "%~dp0windows_launch_pause.bat" "MP Liquid Mixer could not find its script."
     exit /b 1
 )
 
@@ -23,7 +23,7 @@ for /f "delims=" %%P in ('call "%~dp0windows_find_python.cmd"') do (
 if not defined PYTHON_BIN (
     echo [ERROR] Python was not found in PATH or standard installation folders.
     echo Please install Python 3.10+ from python.org or the Microsoft Store.
-    pause
+    call "%~dp0windows_launch_pause.bat" "Python was not found. Install Python 3.10+ from python.org."
     exit /b 1
 )
 

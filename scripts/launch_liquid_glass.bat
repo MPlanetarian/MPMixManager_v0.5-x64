@@ -19,7 +19,7 @@ for /f "delims=" %%P in ('call "%~dp0windows_find_python.cmd"') do (
 if not defined PYTHON_BIN (
     echo [ERROR] Python was not found in PATH or standard installation folders.
     echo Please install Python 3.10+ from python.org or the Microsoft Store.
-    pause
+    call "%~dp0windows_launch_pause.bat" "Python was not found. Install Python 3.10+ from python.org."
     exit /b 1
 )
 :: pythonw for the host and the companion: python.exe would allocate a visible
@@ -82,7 +82,7 @@ if not exist "%TARGET_PY%" (
 
 if not exist "%TARGET_PY%" (
     echo [ERROR] Liquid Glass player script could not be found in "%BASE_DIR%".
-    pause
+    call "%~dp0windows_launch_pause.bat" "MP Liquid Player could not find its script."
     exit /b 1
 )
 

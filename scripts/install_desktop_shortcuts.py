@@ -840,11 +840,39 @@ def write_powershell_lnk(lnk: Path, target: Path, arguments: str, workdir: Path,
     return True
 
 
+_QUIET_LAUNCH_ROLES = {
+    "MP Liquid Player": "player",
+    "MP Mix Manager": "manager",
+    "MP Gui": "gui",
+    "MP Liquid Mixer": "mixer",
+}
+
+
+def _windows_quiet_link(name: str, root: Path) -> tuple[Path, str] | None:
+    """Shortcut target that does not open a console before the app.
+
+    wscript.exe is a windowed program. It runs the .bat hidden, so the only
+    window is the app. The visualizer keeps its .cmd fallback.
+    """
+    role = _QUIET_LAUNCH_ROLES.get(name)
+    script = Path(root) / "scripts" / "windows_quiet_launch.vbs"
+    if not role or not script.is_file():
+        return None
+    windir = os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows"
+    wscript = Path(windir) / "System32" / "wscript.exe"
+    if not wscript.is_file():
+        return None
+    return wscript, f'//nologo "{script}" {role}'
+
+
 def windows_link_target(name: str, spec: dict, root: Path, launcher_dir: Path) -> tuple[Path, str]:
     """Return the .lnk target and arguments for one shortcut."""
     if is_wsl():
         script = shlex.quote(str(spec["script"]))
         return Path(r"C:\Windows\System32\wsl.exe"), f"bash {script}"
+    quiet = _windows_quiet_link(name, root)
+    if quiet:
+        return quiet
     bat = spec.get("windows_bat")
     if bat and Path(bat).is_file():
         return Path(bat), ""

@@ -513,7 +513,15 @@ function Start-MpRole {
         }
     }
     if ($target -and (Test-Path -LiteralPath $target)) {
-        Start-Process -FilePath $target -WorkingDirectory $Root | Out-Null
+        # wscript has no console. Starting the .bat directly opens a black
+        # terminal that stays up until the app window is ready.
+        $quiet = Join-Path $Root "scripts\windows_quiet_launch.vbs"
+        $wscript = Join-Path $env:SystemRoot "System32\wscript.exe"
+        if ((Test-Path -LiteralPath $quiet) -and (Test-Path -LiteralPath $wscript)) {
+            Start-Process -FilePath $wscript -ArgumentList "//nologo `"$quiet`" $Role" -WorkingDirectory $Root | Out-Null
+        } else {
+            Start-Process -FilePath $target -WorkingDirectory $Root | Out-Null
+        }
     }
 }
 

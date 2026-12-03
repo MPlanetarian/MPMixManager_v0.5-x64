@@ -1771,7 +1771,10 @@ class GlassHost:
             return True
 
         self._sync_windows_drag()
-        proc = subprocess.Popen(self.argv, cwd=str(ROOT), env=_child_env(as_dict=True), creationflags=0x00000010)
+        # Hidden until place_terminal shows it inside the glass. A visible
+        # CREATE_NEW_CONSOLE is the black terminal that appears before the app.
+        from windows_console_scroll import hide_console_window, popen_embedded_console
+        proc = popen_embedded_console(self.argv, cwd=str(ROOT), env=_child_env(as_dict=True))
         self.child_pid = proc.pid
         user32 = ctypes.windll.user32
         # Ask the console API first. Windows 10 reports the console window
@@ -1786,7 +1789,8 @@ class GlassHost:
                 def _enum_win(hwnd, _lparam):
                     pid = ctypes.c_uint32()
                     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-                    if pid.value == proc.pid and user32.IsWindowVisible(hwnd):
+                    # Hidden on purpose until it is placed on the glass.
+                    if pid.value == proc.pid:
                         found.append(hwnd)
                     return True
 
@@ -1804,6 +1808,9 @@ class GlassHost:
 
         self.child_xid = child_hwnd or 0
         if child_hwnd:
+            # Stay hidden through the frame strip and colour-key. place_terminal
+            # shows the console only once it is already in the glass frame.
+            hide_console_window(child_hwnd)
             try:
                 _reveal_windows_console(user32, child_hwnd, self.renderer.win32_window(), proc.pid)
             except Exception:

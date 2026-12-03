@@ -103,7 +103,25 @@ function Install-MpMixManagerZoomProfile {
     }
 }
 
+function Show-MpBlockedLaunch {
+    param([string]$Message)
+    # The quiet launcher has no console. Read-Host would wait forever there.
+    if ($env:MP_QUIET_LAUNCH -eq "1") {
+        try {
+            Add-Type -AssemblyName System.Windows.Forms
+            [System.Windows.Forms.MessageBox]::Show($Message, "MP Mix Manager") | Out-Null
+        } catch {
+        }
+        return
+    }
+    Write-Host $Message -ForegroundColor Red
+    Read-Host "Press [Enter] to exit..." | Out-Null
+}
+
 try {
+    # Set by windows_quiet_launch.vbs. The parent console is hidden, so the
+    # manager has to open its own single window and this process must exit.
+    $quiet = $env:MP_QUIET_LAUNCH -eq "1"
     if ($Bash) {
         # Windows Terminal (wt.exe) when installed: the .sh runs inside the
         # modern terminal instead of the legacy conhost window. Fall back to
@@ -120,21 +138,27 @@ try {
             # (hit 2026-12-01). Git Bash needs no WSL.
             # -p selects the 15pt profile (125% of the 12pt default).
             Install-MpMixManagerZoomProfile -AppDir $Dir
-            & $Wt --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" --login -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+            if ($quiet) {
+                $wtArgs = "--title `"MP Mix Archive Manager`" -p `"MP Mix Archive Manager`" `"$Bash`" --login -c `"cd '$UnixDir' && ./Mix_Archive_Manager.sh`""
+                Start-Process -FilePath $Wt -WorkingDirectory $Dir -ArgumentList $wtArgs | Out-Null
+            } else {
+                & $Wt --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" --login -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+            }
+        } elseif ($quiet) {
+            Start-Process -FilePath $Bash -WorkingDirectory $Dir -ArgumentList "`"$UnixDir/Mix_Archive_Manager.sh`"" | Out-Null
         } else {
             & $Bash "$UnixDir/Mix_Archive_Manager.sh" @args
         }
     } elseif (Get-Command wsl.exe -ErrorAction SilentlyContinue) {
         $WslDir = (wsl.exe wslpath -a $UnixDir).Trim()
-        & wsl.exe bash -c "cd '$WslDir' && ./Mix_Archive_Manager.sh"
+        if ($quiet) {
+            Start-Process -FilePath "wsl.exe" -WorkingDirectory $Dir -ArgumentList "bash -c `"cd '$WslDir' && ./Mix_Archive_Manager.sh`"" | Out-Null
+        } else {
+            & wsl.exe bash -c "cd '$WslDir' && ./Mix_Archive_Manager.sh"
+        }
     } else {
-        Write-Host "==============================================================================" -ForegroundColor Red
-        Write-Host "[ERROR] No compatible Bash environment found!" -ForegroundColor Red
-        Write-Host "Please install Git for Windows: https://git-scm.com/download/win" -ForegroundColor Cyan
-        Write-Host "==============================================================================" -ForegroundColor Red
-        Read-Host "Press [Enter] to exit..."
+        Show-MpBlockedLaunch "No compatible Bash environment found. Install Git for Windows from https://git-scm.com/download/win"
     }
 } catch {
-    Write-Host "[ERROR] $_" -ForegroundColor Red
-    Read-Host "Press [Enter] to exit..."
+    Show-MpBlockedLaunch "[ERROR] $_"
 }

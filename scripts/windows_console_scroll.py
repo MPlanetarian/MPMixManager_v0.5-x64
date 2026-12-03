@@ -22,6 +22,73 @@ SWP_NOZORDER = 0x0004
 SWP_NOACTIVATE = 0x0010
 SWP_FRAMECHANGED = 0x0020
 STD_OUTPUT_HANDLE = -11
+CREATE_NEW_CONSOLE = 0x00000010
+SW_HIDE = 0
+
+
+def popen_embedded_console(argv, **kwargs):
+    """Start the terminal UI without a free-floating black window.
+
+    ``CREATE_NEW_CONSOLE`` gives the child a console the glass can adopt.
+    Leaving that console visible opens it as its own black terminal, then
+    the host drags it onto the glass a moment later. ``SW_HIDE`` keeps it
+    off the desktop until ``place_terminal`` shows it already in the frame.
+    """
+    import subprocess
+
+    startup = kwargs.pop("startupinfo", None) or subprocess.STARTUPINFO()
+    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startup.wShowWindow = SW_HIDE
+    flags = int(kwargs.pop("creationflags", 0) or 0) | CREATE_NEW_CONSOLE
+    return subprocess.Popen(argv, startupinfo=startup, creationflags=flags, **kwargs)
+
+
+def hide_console_window(hwnd) -> None:
+    """Keep a just-created console hidden until the glass has placed it."""
+    if not hwnd or sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.user32.ShowWindow(int(hwnd), SW_HIDE)
+    except Exception:
+        return
+
+
+def console_hwnd_for_pid(pid: int, timeout: float = 5.0) -> int:
+    """HWND of the console created for ``pid``, or 0.
+
+    On Windows 10 the top-level console window belongs to ``conhost.exe``,
+    so a search by the child's process id finds nothing. Attaching to that
+    console and asking ``GetConsoleWindow`` returns the real HWND, including
+    while the window is still hidden.
+    """
+    if sys.platform != "win32" or not pid:
+        return 0
+    try:
+        import ctypes
+
+        user32 = ctypes.windll.user32
+        user32.GetConsoleWindow.restype = ctypes.c_void_p
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.AttachConsole.argtypes = [ctypes.c_uint32]
+        kernel32.AttachConsole.restype = ctypes.c_int
+        kernel32.FreeConsole.restype = ctypes.c_int
+        own_console = int(user32.GetConsoleWindow() or 0)
+        deadline = time.monotonic() + max(0.2, float(timeout))
+        while time.monotonic() < deadline:
+            if not own_console:
+                if kernel32.AttachConsole(ctypes.c_uint32(int(pid))):
+                    hwnd = int(user32.GetConsoleWindow() or 0)
+                    kernel32.FreeConsole()
+                    if hwnd:
+                        return hwnd
+                elif ctypes.get_last_error() == 5:
+                    kernel32.FreeConsole()
+            time.sleep(0.05)
+    except Exception:
+        return 0
+    return 0
 
 
 def window_cells(left: int, top: int, right: int, bottom: int) -> tuple[int, int]:

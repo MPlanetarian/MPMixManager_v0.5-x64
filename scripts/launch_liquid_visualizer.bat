@@ -18,7 +18,7 @@ for /f "delims=" %%P in ('call "%~dp0windows_find_python.cmd"') do (
 if not defined PYTHON_BIN (
     echo [ERROR] Python was not found in PATH or standard installation folders.
     echo Please install Python 3.10+ from python.org or the Microsoft Store.
-    pause
+    call "%~dp0windows_launch_pause.bat" "Python was not found. Install Python 3.10+ from python.org."
     exit /b 1
 )
 :: pythonw keeps the launcher from allocating a visible console next to the
@@ -34,7 +34,7 @@ if not exist "%TARGET_PY%" set "TARGET_PY=%BASE_DIR%\scripts\mp_liquid_visualize
 
 if not exist "%TARGET_PY%" (
     echo [ERROR] MP Liquid Visualizer script could not be found in "%BASE_DIR%".
-    pause
+    call "%~dp0windows_launch_pause.bat" "MP Liquid Visualizer could not find its script."
     exit /b 1
 )
 

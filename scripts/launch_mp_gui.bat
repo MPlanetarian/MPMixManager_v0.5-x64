@@ -18,7 +18,7 @@ for /f "delims=" %%P in ('call "%~dp0windows_find_python.cmd"') do (
 if not defined PYTHON_BIN (
     echo [ERROR] Python was not found in PATH or standard installation folders.
     echo The project venv, Python 3.10+, or Anaconda is required.
-    pause
+    call "%~dp0windows_launch_pause.bat" "Python was not found. Install Python 3.10+ or use the project venv."
     exit /b 1
 )
 
@@ -109,7 +109,7 @@ if not exist "%TARGET_PY%" (
 )
 if not exist "%TARGET_PY%" (
     echo [ERROR] MP Gui could not find the Liquid Glass host in "%BASE_DIR%".
-    pause
+    call "%~dp0windows_launch_pause.bat" "MP Gui could not find the Liquid Glass host."
     exit /b 1
 )
 
