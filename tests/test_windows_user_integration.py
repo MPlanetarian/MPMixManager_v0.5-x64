@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Windows installs shortcuts and the tray into the signed-in user's profile."""
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -101,6 +102,31 @@ class TestWindowsUserIntegration(unittest.TestCase):
         self.assertIn("MSYS_NO_PATHCONV", helper)
         self.assertIn("cygpath", helper)
         self.assertIn("wslpath", helper)
+
+    def test_mix_manager_opens_at_125_percent(self):
+        # Windows Terminal's built-in font is 12pt and it has no zoom flag.
+        # 15pt is 125% of that, on a profile the launcher selects with -p.
+        # The user's other terminals are not given a new font size.
+        manager = (ROOT / "manager.ps1").read_text(encoding="utf-8")
+        launch = manager.split("& $Wt", 1)[1].split("\n", 1)[0]
+        self.assertIn('--title "MP Mix Archive Manager"', launch)
+        self.assertIn('-p "MP Mix Archive Manager"', launch)
+        self.assertIn('"$Bash"', launch)
+        self.assertLess(launch.index("-p "), launch.index('"$Bash"'))
+        self.assertIn("Install-MpMixManagerZoomProfile", manager)
+        self.assertIn(r"Fragments\MPMixManager", manager)
+        self.assertNotIn("ConvertTo-Json", manager)
+        self.assertNotIn("MP_CONSOLE_ZOOM", manager)
+        fragment = json.loads(
+            (ROOT / "scripts" / "windows_terminal" / "MPMixManager.json").read_text(encoding="utf-8")
+        )
+        profile = fragment["profiles"][0]
+        self.assertEqual(profile["name"], "MP Mix Archive Manager")
+        self.assertEqual(profile["guid"], "{bca8f977-5c1b-56aa-a983-08629f2fd027}")
+        self.assertTrue(profile["hidden"])
+        self.assertEqual(profile["font"]["size"], 15)
+        self.assertEqual(profile["fontSize"], 15)
+        self.assertEqual(profile["font"]["size"], int(round(12 * 1.25)))
 
     def test_launchers_skip_the_store_python_alias(self):
         finder = (ROOT / "scripts" / "windows_find_python.cmd").read_text(encoding="utf-8")

@@ -1,0 +1,13 @@
+{
+  "profiles": [
+    {
+      "guid": "{bca8f977-5c1b-56aa-a983-08629f2fd027}",
+      "name": "MP Mix Archive Manager",
+      "hidden": true,
+      "fontSize": 15,
+      "font": {
+        "size": 15
+      }
+    }
+  ]
+}

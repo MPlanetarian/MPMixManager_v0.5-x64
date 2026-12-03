@@ -62,6 +62,47 @@ if (Test-Path -LiteralPath $integrate) {
     }
 }
 
+function Install-MpMixManagerZoomProfile {
+    param([string]$AppDir)
+    # Windows Terminal has no zoom flag and does not remember Ctrl+/-.
+    # The built-in font is 12pt, so 125% is a 15pt profile used only when
+    # this launcher asks for it. Other terminals keep the user's font.
+    # A running Terminal rereads fragments only when settings reload, so a
+    # changed fragment rewrites settings.json with the same bytes.
+    try {
+        $source = Join-Path $AppDir "scripts\windows_terminal\MPMixManager.json"
+        if (-not (Test-Path -LiteralPath $source)) { return }
+        $destDir = Join-Path $env:LOCALAPPDATA "Microsoft\Windows Terminal\Fragments\MPMixManager"
+        $dest = Join-Path $destDir "MPMixManager.json"
+        New-Item -ItemType Directory -Force -Path $destDir | Out-Null
+        $sourceBytes = [System.IO.File]::ReadAllBytes($source)
+        $changed = $true
+        if (Test-Path -LiteralPath $dest) {
+            $destBytes = [System.IO.File]::ReadAllBytes($dest)
+            if ($destBytes.Length -eq $sourceBytes.Length) {
+                $changed = $false
+                for ($i = 0; $i -lt $sourceBytes.Length; $i++) {
+                    if ($sourceBytes[$i] -ne $destBytes[$i]) { $changed = $true; break }
+                }
+            }
+        }
+        if (-not $changed) { return }
+        [System.IO.File]::WriteAllBytes($dest, $sourceBytes)
+        $settingsPaths = @(
+            (Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"),
+            (Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json"),
+            (Join-Path $env:LOCALAPPDATA "Microsoft\Windows Terminal\settings.json")
+        )
+        foreach ($settings in $settingsPaths) {
+            if (-not (Test-Path -LiteralPath $settings)) { continue }
+            $settingsBytes = [System.IO.File]::ReadAllBytes($settings)
+            [System.IO.File]::WriteAllBytes($settings, $settingsBytes)
+        }
+        Start-Sleep -Milliseconds 2000
+    } catch {
+    }
+}
+
 try {
     if ($Bash) {
         # Windows Terminal (wt.exe) when installed: the .sh runs inside the
@@ -77,7 +118,9 @@ try {
             # WSL launcher), which fails with WSL_E_WSL_OPTIONAL_COMPONENT_
             # REQUIRED when the WSL optional component is not installed
             # (hit 2026-12-01). Git Bash needs no WSL.
-            & $Wt --title "MP Mix Archive Manager" "$Bash" --login -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+            # -p selects the 15pt profile (125% of the 12pt default).
+            Install-MpMixManagerZoomProfile -AppDir $Dir
+            & $Wt --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" --login -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
         } else {
             & $Bash "$UnixDir/Mix_Archive_Manager.sh" @args
         }
