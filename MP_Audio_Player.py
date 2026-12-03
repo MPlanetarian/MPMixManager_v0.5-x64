@@ -4445,7 +4445,12 @@ class PlayerIPCServer:
     def __init__(self, engine: AudioEngine): self.engine, self.running, self.sock = engine, True, None
 
     def start(self):
-        if hasattr(socket, "AF_UNIX"):
+        # Windows Pythons disagree about AF_UNIX. The companion that serves
+        # the phone may have none, so a Unix-only socket is invisible to it
+        # and the dashboard cannot name the mix that is actually playing.
+        # Windows always publishes the TCP port file.
+        use_unix = sys.platform != "win32" and hasattr(socket, "AF_UNIX")
+        if use_unix:
             SOCKET_PATH.unlink(missing_ok=True)
             self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             self.sock.bind(str(SOCKET_PATH))
@@ -4800,7 +4805,9 @@ def is_player_daemon_running() -> bool:
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.settimeout(0.8); s.connect(str(SOCKET_PATH)); s.close(); return True
         except (ConnectionRefusedError, FileNotFoundError): SOCKET_PATH.unlink(missing_ok=True)
         except Exception: return True
-    elif not hasattr(socket, "AF_UNIX") and PORT_FILE.exists():
+    # A Windows player publishes TCP even when this interpreter has AF_UNIX.
+    # The port file is the channel the companion can actually dial.
+    if PORT_FILE.exists():
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM); s.settimeout(0.8); s.connect(("127.0.0.1", int(PORT_FILE.read_text().strip()))); s.close(); return True
         except (ConnectionRefusedError, OSError): PORT_FILE.unlink(missing_ok=True)

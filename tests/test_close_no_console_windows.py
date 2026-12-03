@@ -41,6 +41,22 @@ class CloseNoConsoleWindowsTest(unittest.TestCase):
         self.assertIn("_NO_WINDOW_FLAGS", source)
         self.assertIn("creationflags=_NO_WINDOW_FLAGS", source)
 
+    def test_companion_phone_polls_hide_ffmpeg_and_ffprobe(self):
+        source = (ROOT / "scripts" / "mix_web_companion.py").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        self.assertIn("def _quiet_subprocess_kwargs", source)
+        for name in ("def _decode_stream_window", "def _ffprobe_duration"):
+            block = source.split(name, 1)[1].split("\ndef ", 1)[0]
+            self.assertIn("_quiet_subprocess_kwargs()", block)
+
+    def test_launch_pad_process_table_hides_ps(self):
+        source = (ROOT / "scripts" / "mp_system_tray.py").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        block = source.split("def _read_proc_table_ps", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn("0x08000000", block)
+
 
 if __name__ == "__main__":
     unittest.main()

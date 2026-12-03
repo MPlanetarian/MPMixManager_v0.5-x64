@@ -793,6 +793,9 @@ def _ppid_from_stat(stat_text: str) -> int:
 
 
 def _read_proc_table_ps() -> list[ProcessInfo]:
+    # The phone polls the launch pad. `ps` is a console program, and under
+    # pythonw each undecorated child opens a terminal on the desktop.
+    kwargs = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
     try:
         result = subprocess.run(
             ["ps", "-ax", "-o", "pid=,ppid=,command="],
@@ -800,6 +803,7 @@ def _read_proc_table_ps() -> list[ProcessInfo]:
             text=True,
             timeout=5,
             check=False,
+            **kwargs,
         )
     except (OSError, subprocess.TimeoutExpired):
         return []

@@ -830,6 +830,110 @@ class StreamSessionTest(unittest.TestCase):
         self.assertFalse(status.get("host_player"))
         self.assertNotEqual(status["active_file"], "/nonexistent/Stale.flac")
 
+    def _write_resume(self, path, position=1024.0, duration=3457.0, age=0.0):
+        payload = {
+            "path": path,
+            "position_sec": position,
+            "duration_sec": duration,
+            "title": Path(path).name,
+            "mode": "MIX_ARCHIVE",
+            "player": "mp_audio_player",
+            "timestamp": time.time() - age,
+        }
+        (self.tmp / "playback_resume.json").write_text(
+            json.dumps(payload), encoding="utf-8"
+        )
+
+    def test_idle_session_adopts_the_desk_resume_mix(self):
+        """A phone that has not started audio opens on the desk's last mix."""
+        self._write_resume(self.queue[3], position=120.0, age=3600)
+        mwc.save_stream_session({
+            "index": 0,
+            "path": self.queue[0],
+            "playing": False,
+            "position_sec": 0.0,
+            "duration_sec": 600,
+        })
+        status = mwc.get_playback_status(None)
+        self.assertEqual(status["player"], "Web Stream")
+        self.assertFalse(status.get("host_player"))
+        self.assertEqual(status["active_file"], self.queue[3])
+        self.assertAlmostEqual(status["position_sec"], 120.0, places=1)
+        self.assertEqual(mwc.load_stream_session()["path"], self.queue[3])
+
+    def test_drive_letter_and_unc_spellings_adopt_the_same_mix(self):
+        local = self.tmp / "MIX_ARCHIVE" / "Stream of Frequency 033.flac"
+        local.parent.mkdir(parents=True)
+        local.write_bytes(b"\x00" * 16)
+        unc = r"\\192.168.1.13\1tb_bkp_005\MIX_ARCHIVE\Stream of Frequency 033.flac"
+        self.assertEqual(mwc._queue_index_for([unc], str(local)), 0)
+        self.assertEqual(mwc._queue_index_for([str(local)], unc), 0)
+        # The resume names a real file. The queue only has the other spelling.
+        self._write_resume(str(local), age=3600)
+        mwc.save_stream_session({
+            "index": 0,
+            "path": self.queue[0],
+            "playing": False,
+            "position_sec": 0.0,
+        })
+        queued = [self.queue[0], unc]
+        with mock.patch.object(mwc, "build_stream_queue", return_value=queued), \
+             mock.patch.object(mwc, "build_stream_queue_cached", return_value=queued):
+            status = mwc.get_playback_status(None)
+        self.assertEqual(status["active_file"], unc)
+        self.assertFalse(status.get("host_player"))
+
+    def test_a_paused_session_keeps_its_place(self):
+        self._write_resume(self.queue[3], age=3600)
+        mwc.save_stream_session({
+            "index": 0,
+            "path": self.queue[0],
+            "playing": False,
+            "position_sec": 40.0,
+            "duration_sec": 600,
+        })
+        status = mwc.get_playback_status(None)
+        self.assertEqual(status["active_file"], self.queue[0])
+        self.assertAlmostEqual(status["position_sec"], 40.0, places=1)
+
+    def test_follow_stream_does_not_adopt_the_resume(self):
+        self._write_resume(self.queue[3], age=10)
+        mwc.save_stream_session({
+            "index": 1,
+            "path": self.queue[1],
+            "playing": False,
+            "position_sec": 0.0,
+            "duration_sec": 600,
+        })
+        status = mwc.get_playback_status(None, "stream")
+        self.assertEqual(status["player"], "Web Stream")
+        self.assertEqual(status["active_file"], self.queue[1])
+
+    def test_a_fresh_resume_is_the_host_player(self):
+        self._write_resume(self.queue[2], position=88.0, age=5)
+        data, source = mwc.host_player_status()
+        self.assertEqual(source, "resume_file")
+        self.assertEqual(data["path"], self.queue[2])
+        status = mwc.get_playback_status(None)
+        self.assertEqual(status["player"], "MP Audio Player")
+        self.assertTrue(status.get("host_player"))
+        self.assertEqual(status["host_player_source"], "resume_file")
+        self.assertEqual(status["active_file"], self.queue[2])
+        self.assertAlmostEqual(status["position_sec"], 88.0, places=1)
+
+    def test_a_stale_resume_is_not_a_live_host(self):
+        self._write_resume(self.queue[2], age=3600)
+        data, source = mwc.host_player_status()
+        self.assertIsNone(data)
+        self.assertEqual(source, "none")
+
+    def test_a_live_lock_reports_the_resume_as_the_host(self):
+        (self.tmp / "mp_player.lock").write_text(str(os.getpid()), encoding="utf-8")
+        self._write_resume(self.queue[4], age=3600)
+        data, source = mwc.host_player_status()
+        self.assertEqual(source, "resume_file")
+        self.assertEqual(data["state"], "playing")
+        self.assertEqual(data["path"], self.queue[4])
 
 
 class ShuffleTest(unittest.TestCase):

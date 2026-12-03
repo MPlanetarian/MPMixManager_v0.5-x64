@@ -32,6 +32,20 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+# ffmpeg.exe and ffprobe.exe are console programs. The companion runs as
+# pythonw.exe, which has no console of its own, so every undecorated child
+# opens a terminal on the desktop. The phone polls status and the equaliser,
+# and each of those calls would flash a window. CREATE_NO_WINDOW is only for
+# these helpers. It is not applied to the glass player's own console.
+_WIN_NO_WINDOW = 0x08000000
+
+
+def _quiet_subprocess_kwargs() -> Dict[str, Any]:
+    """Hide a console-subsystem helper on Windows. Empty everywhere else."""
+    if sys.platform == "win32":
+        return {"creationflags": _WIN_NO_WINDOW}
+    return {}
+
 try:
     import mp_companion_security as sec
 except ImportError:  # when imported as scripts.mix_web_companion
@@ -1184,12 +1198,16 @@ def start_harmony_agent() -> Dict[str, Any]:
     if script is None:
         return {"success": False, "detail": "manage_harmony_agent.sh was not found."}
     try:
+        kwargs = _quiet_subprocess_kwargs()
+        # start_new_session is Unix-only; on Windows it raises ValueError.
+        if sys.platform != "win32":
+            kwargs["start_new_session"] = True
         subprocess.Popen(
             ["bash", str(script), "start"],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            start_new_session=True,
+            **kwargs,
         )
     except OSError as exc:
         return {"success": False, "detail": str(exc)}
@@ -1218,6 +1236,7 @@ def _fallback_hawking_wav(text: str, speed: float = 1.0) -> bytes:
              "-s", str(int(110 * max(0.5, min(3.0, speed)))),
              clean[:1200], "-w", raw_path],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+            **_quiet_subprocess_kwargs(),
         )
         final = raw_path
         ffmpeg = shutil_which("ffmpeg")
@@ -1228,6 +1247,7 @@ def _fallback_hawking_wav(text: str, speed: float = 1.0) -> bytes:
                         "aecho=0.8:0.7:50|100:0.3|0.2",
                  out_path],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+                **_quiet_subprocess_kwargs(),
             )
             if result.returncode == 0 and os.path.getsize(out_path) > 44:
                 final = out_path
@@ -2298,7 +2318,18 @@ def _scan_dirs(roots: List[Path]) -> List[str]:
         if not _dir_readable(root_dir):
             continue
         for root, subdirs, files in os.walk(root_dir):
-            subdirs[:] = [d for d in subdirs if not d.startswith(".") and d not in skip]
+            # A junction inside a mix folder points at the rest of a backup
+            # share. Following it indexes loose exports ("Thank you.wav") as
+            # if they were mixes. os.walk does not treat every Windows
+            # junction as a symlink, so the reparse bit is checked as well.
+            kept_dirs = []
+            for name in subdirs:
+                if name.startswith(".") or name in skip:
+                    continue
+                if _dir_is_reparse_point(os.path.join(root, name)):
+                    continue
+                kept_dirs.append(name)
+            subdirs[:] = kept_dirs
             for name in files:
                 # "._track.flac" is an AppleDouble resource fork, not audio.
                 if name.startswith("._") or not is_audio_file(name):
@@ -2382,6 +2413,82 @@ def _archive_mount_globs() -> Tuple[str, ...]:
     return ARCHIVE_MOUNT_GLOBS
 
 
+def _dir_is_reparse_point(path: str) -> bool:
+    """True for a symlink or a Windows junction / mount point."""
+    try:
+        if os.path.islink(path):
+            return True
+        # FILE_ATTRIBUTE_REPARSE_POINT. Junctions are not always islink().
+        attrs = getattr(os.lstat(path), "st_file_attributes", 0) or 0
+        return bool(attrs & 0x400)
+    except OSError:
+        return False
+
+
+def _is_volume_or_share_root(path: Path) -> bool:
+    """True for a whole disk or a whole UNC share.
+
+    ``Z:/`` and ``\\\\server\\share`` are volume roots. A folder the user
+    named, including ``Z:/MIX_ARCHIVE``, is not. Walking a volume root indexes
+    every audio file on the backup, which is how a production export named
+    "Thank you" became the mix the phone loaded.
+    """
+    try:
+        text = os.path.normpath(str(path))
+    except (TypeError, ValueError):
+        return False
+    if text in ("\\", "/"):
+        return True
+    if text.startswith("\\\\"):
+        parts = [part for part in text[2:].split("\\") if part]
+        return len(parts) <= 2
+    if len(text) >= 2 and text[1] == ":" and (len(text) == 2 or (len(text) == 3 and text[2] in "\\/")):
+        return True
+    return False
+
+
+def _archive_folders_on_volume(root: Path, max_depth: int = 2) -> List[Path]:
+    """``MIX_ARCHIVE`` folders within ``max_depth`` of a volume root.
+
+    A configured drive letter means the mix archive on that drive, which may
+    sit one or two folders down (``EVT_004_P1_1TB/MIX_ARCHIVE``). Only
+    directory names are listed, and the walk stops at ``max_depth``, so a
+    multi-terabyte backup is not read file by file.
+    """
+    found: List[Path] = []
+    seen = set()
+    skip = {"$recycle.bin", "system volume information", "windows"}
+
+    def consider(directory: str, depth: int) -> None:
+        try:
+            with os.scandir(directory) as entries:
+                children = list(entries)
+        except OSError:
+            return
+        for entry in children:
+            try:
+                if not entry.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                continue
+            name = entry.name
+            if name.startswith(".") or name.casefold() in skip:
+                continue
+            if _dir_is_reparse_point(entry.path):
+                continue
+            if name.upper() == "MIX_ARCHIVE":
+                key = os.path.normcase(os.path.normpath(entry.path))
+                if key not in seen:
+                    seen.add(key)
+                    found.append(Path(entry.path))
+                continue
+            if depth < max_depth:
+                consider(entry.path, depth + 1)
+
+    consider(str(root), 1)
+    return found
+
+
 def _archive_dirs() -> List[Path]:
     dirs: List[Path] = []
     seen = set()
@@ -2391,11 +2498,18 @@ def _archive_dirs() -> List[Path]:
             return
         try:
             p = Path(os.path.expanduser(str(value).strip().strip("\"'"))).resolve()
-            if p.is_dir() and str(p) not in seen:
-                seen.add(str(p))
-                dirs.append(p)
         except Exception:
-            pass
+            return
+        # A configured drive root (Z:/) resolves to the whole mapped share.
+        # Walk the MIX_ARCHIVE on that volume, not every audio file on it.
+        targets = _archive_folders_on_volume(p) if _is_volume_or_share_root(p) else [p]
+        for target in targets:
+            try:
+                if target.is_dir() and str(target) not in seen:
+                    seen.add(str(target))
+                    dirs.append(target)
+            except OSError:
+                continue
 
     add(_config_value("MIX_ARCHIVE_DIR", ""))
     for part in re.split(r"[;\n,]", _config_value("EXTRA_MIX_ARCHIVE_DIRS", "") or ""):
@@ -2706,11 +2820,89 @@ def player_position(status: Optional[Dict[str, Any]]) -> float:
         return 0.0
 
 
+def _resume_file() -> Path:
+    """The desk player's resume record, resolved from CONFIG_DIR at call time.
+
+    A test that redirects CONFIG_DIR also redirects this file. RESUME_FILE is
+    the same path captured at import, so a relocated profile would otherwise
+    keep reading the real user's last mix.
+    """
+    return CONFIG_DIR / "playback_resume.json"
+
+
+def _path_key(path: Any) -> str:
+    """Identity for one audio path. Slashes and case do not make a new file."""
+    raw = str(path or "").strip()
+    if not raw:
+        return ""
+    try:
+        return os.path.normcase(os.path.normpath(raw))
+    except (TypeError, ValueError):
+        return os.path.normcase(raw)
+
+
+def _mix_archive_tail(path: Any) -> str:
+    """Path from ``MIX_ARCHIVE`` downward.
+
+    ``Y:\\MIX_ARCHIVE\\mix.mp3`` and the UNC spelling of that same file share
+    this tail. The drive letter and the share prefix do not.
+    """
+    raw = str(path or "").strip()
+    if not raw:
+        return ""
+    folded = os.path.normpath(raw).replace("/", "\\").casefold()
+    token = "\\mix_archive\\"
+    at = folded.find(token)
+    if at < 0:
+        return ""
+    return folded[at:]
+
+
+def _resolved_audio_path(path: Any) -> str:
+    """Absolute spelling of one audio path. Failures keep the original text."""
+    raw = str(path or "").strip()
+    if not raw:
+        return ""
+    try:
+        return str(Path(raw).resolve())
+    except (OSError, RuntimeError, ValueError):
+        return raw
+
+
+def _queue_index_for_key(queue: List[str], path: str) -> Optional[int]:
+    """Index of `path` in `queue` by exact path, then by mix-archive tail."""
+    key = _path_key(path)
+    if not key or not queue:
+        return None
+    for index, item in enumerate(queue):
+        if item == path or _path_key(item) == key:
+            return index
+    tail = _mix_archive_tail(path)
+    if not tail:
+        return None
+    for index, item in enumerate(queue):
+        if _mix_archive_tail(item) == tail:
+            return index
+    return None
+
+
+def _queue_index_for(queue: List[str], path: str) -> Optional[int]:
+    """Index of `path` in `queue`, matching drive-letter and UNC spellings."""
+    found = _queue_index_for_key(queue, path)
+    if found is not None:
+        return found
+    resolved = _resolved_audio_path(path)
+    if _path_key(resolved) and _path_key(resolved) != _path_key(path):
+        return _queue_index_for_key(queue, resolved)
+    return None
+
+
 def load_resume_state() -> Optional[Dict[str, Any]]:
-    if not RESUME_FILE.is_file():
+    resume_path = _resume_file()
+    if not resume_path.is_file():
         return None
     try:
-        data = json.loads(RESUME_FILE.read_text(encoding="utf-8", errors="ignore"))
+        data = json.loads(resume_path.read_text(encoding="utf-8", errors="ignore"))
         if isinstance(data, dict) and data.get("path") and os.path.isfile(str(data["path"])):
             return data
     except Exception:
@@ -2722,13 +2914,14 @@ def _pick_start_track(playlist: List[str]) -> Tuple[Optional[str], float]:
     """Choose the resume track when it is still in the playlist, else the first."""
     resume = load_resume_state()
     if resume:
-        saved_path = str(resume.get("path"))
+        saved_path = str(resume.get("path") or "")
         try:
             saved_pos = max(0.0, float(resume.get("position_sec", 0.0) or 0.0))
         except (TypeError, ValueError):
             saved_pos = 0.0
-        if saved_path in playlist:
-            return saved_path, saved_pos
+        found = _queue_index_for(playlist, saved_path)
+        if found is not None:
+            return playlist[found], saved_pos
     return (playlist[0], 0.0) if playlist else (None, 0.0)
 
 
@@ -3607,8 +3800,9 @@ def current_stream_file(cached: bool = False) -> Tuple[str, Dict[str, Any]]:
         state["index"] = 0
     # Keep the saved path authoritative if it is still present in the queue.
     saved = str(state.get("path", "") or "")
-    if saved and saved in queue:
-        idx = queue.index(saved)
+    found = _queue_index_for(queue, saved) if saved else None
+    if found is not None:
+        idx = found
     else:
         # The saved file is gone from the queue. That happens when a mix is
         # renamed, deleted, or dropped by is_streamable_file() because it is a
@@ -3734,6 +3928,7 @@ def _decode_stream_window(path: str, start: float, duration: float) -> Optional[
     try:
         result = subprocess.run(
             command, capture_output=True, timeout=8, check=False,
+            **_quiet_subprocess_kwargs(),
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -3910,6 +4105,7 @@ def _ffprobe_duration(path: str) -> float:
             ["ffprobe", "-v", "error", "-show_entries", "format=duration",
              "-of", "default=nw=1:nk=1", str(path)],
             capture_output=True, text=True, timeout=6,
+            **_quiet_subprocess_kwargs(),
         )
         if out.returncode == 0:
             return max(0.0, float((out.stdout or "").strip() or 0.0))
@@ -4002,26 +4198,55 @@ def _recv_ipc_json(sock: socket.socket, limit: int = 1000000) -> Optional[Dict[s
     return None
 
 
+def _player_endpoints() -> List[Tuple[str, Any]]:
+    """Where a running player can be dialed.
+
+    Windows interpreters disagree about AF_UNIX: the venv that serves this
+    dashboard has none, and another Python on the same machine may. A missing
+    socket file must not hide a TCP port the player did publish, and a Unix
+    socket must not hide the port either. Both are tried, socket first.
+    """
+    socket_path, port_file, _state, _pid = _player_paths()
+    endpoints: List[Tuple[str, Any]] = []
+    if hasattr(socket, "AF_UNIX") and socket_path.exists():
+        endpoints.append(("unix", str(socket_path)))
+    if port_file.is_file():
+        try:
+            endpoints.append(("tcp", ("127.0.0.1", int(port_file.read_text().strip()))))
+        except (OSError, ValueError):
+            pass
+    return endpoints
+
+
+def _connect_player(timeout: float) -> Optional[socket.socket]:
+    """An open socket to the player, or None when nothing is listening."""
+    for kind, address in _player_endpoints():
+        sock = None
+        try:
+            if kind == "unix":
+                sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                sock.settimeout(timeout)
+                sock.connect(address)
+            else:
+                sock = socket.create_connection(address, timeout)
+                sock.settimeout(timeout)
+            return sock
+        except Exception:
+            if sock is not None:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
+            continue
+    return None
+
+
 def query_player_ipc(timeout: float = 0.35) -> Optional[Dict[str, Any]]:
     """Live status over the player's socket. None when it is not answering."""
-    socket_path, port_file, _state, _pid = _player_paths()
-    has_unix = hasattr(socket, "AF_UNIX")
-    if has_unix:
-        if not socket_path.exists():
-            return None
-    elif not port_file.is_file():
+    sock = _connect_player(timeout)
+    if sock is None:
         return None
-    sock = None
     try:
-        if has_unix:
-            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            sock.settimeout(timeout)
-            sock.connect(str(socket_path))
-        else:
-            sock = socket.create_connection(
-                ("127.0.0.1", int(port_file.read_text().strip())), timeout
-            )
-            sock.settimeout(timeout)
         sock.sendall(json.dumps({"cmd": "status"}).encode("utf-8"))
         response = _recv_ipc_json(sock)
         if response:
@@ -4033,11 +4258,10 @@ def query_player_ipc(timeout: float = 0.35) -> Optional[Dict[str, Any]]:
     except Exception:
         return None
     finally:
-        if sock is not None:
-            try:
-                sock.close()
-            except Exception:
-                pass
+        try:
+            sock.close()
+        except Exception:
+            pass
     return None
 
 
@@ -4052,12 +4276,95 @@ def read_player_state_file() -> Optional[Dict[str, Any]]:
     return data if isinstance(data, dict) else None
 
 
+# A resume record is rewritten about once a second while the desk player is
+# on air. Anything older than this, with no live lock, is a previous session.
+_RESUME_LIVE_SEC = 45.0
+
+
+def _status_from_resume(record: Dict[str, Any]) -> Dict[str, Any]:
+    """Player-shaped status built from the desk's resume record."""
+    path = str(record.get("path") or "")
+    try:
+        position = max(0.0, float(record.get("position_sec", 0.0) or 0.0))
+    except (TypeError, ValueError):
+        position = 0.0
+    try:
+        duration = max(0.0, float(record.get("duration_sec", 0.0) or 0.0))
+    except (TypeError, ValueError):
+        duration = 0.0
+    return {
+        "path": path,
+        "title": str(record.get("title") or ""),
+        "position_sec": position,
+        "duration_sec": duration,
+        "state": "playing",
+        "mode": str(record.get("mode") or ""),
+        "volume": 100,
+    }
+
+
+def _resume_age_sec(record: Dict[str, Any]) -> Optional[float]:
+    try:
+        stamp = float(record.get("timestamp"))
+    except (TypeError, ValueError):
+        return None
+    if stamp <= 0:
+        return None
+    return max(0.0, time.time() - stamp)
+
+
+def _player_lock_pid() -> Optional[int]:
+    """Pid written into the desk player's lock, if the file can be read."""
+    try:
+        text = (CONFIG_DIR / "mp_player.lock").read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+    line = text.strip().splitlines()
+    if not line:
+        return None
+    try:
+        return int(line[0].strip().split()[0])
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
+def _resume_is_live(record: Dict[str, Any]) -> bool:
+    """True while the desk player still holds its lock, or just wrote the resume."""
+    pid = _player_lock_pid()
+    if pid and is_pid_alive(pid):
+        return True
+    age = _resume_age_sec(record)
+    return age is not None and age <= _RESUME_LIVE_SEC
+
+
+def _live_resume_status() -> Optional[Dict[str, Any]]:
+    record = load_resume_state()
+    if record is None or not _resume_is_live(record):
+        return None
+    return _status_from_resume(record)
+
+
+def _no_live_player() -> Tuple[Optional[Dict[str, Any]], str]:
+    """Resume the desk mix only while that player is still on air.
+
+    A resume left behind after the player exited is not "now playing". The
+    idle phone session may still open on that file; this function does not
+    decide that.
+    """
+    resumed = _live_resume_status()
+    if resumed is not None:
+        return resumed, "resume_file"
+    return None, "none"
+
+
 def host_player_status() -> Tuple[Optional[Dict[str, Any]], str]:
     """Status of the player that is actually running, plus where it came from.
 
     Returns (None, "none") when no live player exists. A state file left behind
     by a dead daemon is deliberately ignored: reporting a stopped mix as "now
-    playing" is the same class of lie as the wrong title.
+    playing" is the same class of lie as the wrong title. A resume record
+    counts only while its lock pid is alive or it was written in the last
+    few seconds.
     """
     live = query_player_ipc()
     if live is not None:
@@ -4069,7 +4376,7 @@ def host_player_status() -> Tuple[Optional[Dict[str, Any]], str]:
 
     state = read_player_state_file()
     if state is None:
-        return None, "none"
+        return _no_live_player()
     pid = state.get("pid")
     if not pid:
         _socket, _port, _state_path, pid_file = _player_paths()
@@ -4079,7 +4386,7 @@ def host_player_status() -> Tuple[Optional[Dict[str, Any]], str]:
             pid = None
     if is_pid_alive(pid):
         return state, "state_file"
-    return None, "none"
+    return _no_live_player()
 
 
 def send_player_command(cmd: str, **kwargs: Any) -> bool:
@@ -4088,35 +4395,20 @@ def send_player_command(cmd: str, **kwargs: Any) -> bool:
     Never starts a player: if nothing is listening this simply returns False and
     the caller falls back to its own stream bookkeeping.
     """
-    socket_path, port_file, _state, _pid = _player_paths()
-    has_unix = hasattr(socket, "AF_UNIX")
-    if has_unix:
-        if not socket_path.exists():
-            return False
-    elif not port_file.is_file():
+    sock = _connect_player(1.5)
+    if sock is None:
         return False
-    sock = None
     try:
-        if has_unix:
-            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            sock.settimeout(1.5)
-            sock.connect(str(socket_path))
-        else:
-            sock = socket.create_connection(
-                ("127.0.0.1", int(port_file.read_text().strip())), 1.5
-            )
-            sock.settimeout(1.5)
         sock.sendall(json.dumps({"cmd": cmd, **kwargs}).encode("utf-8"))
         response = _recv_ipc_json(sock)
         return bool(response) and response.get("status") == "ok"
     except Exception:
         return False
     finally:
-        if sock is not None:
-            try:
-                sock.close()
-            except Exception:
-                pass
+        try:
+            sock.close()
+        except Exception:
+            pass
     return False
 
 
@@ -4191,6 +4483,65 @@ def host_player_payload() -> Optional[Dict[str, Any]]:
     }
 
 
+def _adopt_idle_resume(
+    queue: List[str], active_file: str, state: Dict[str, Any]
+) -> Tuple[str, Dict[str, Any]]:
+    """Point an unlistened session at the mix the desk last played.
+
+    Opening the phone on a leftover session showed a production export, or
+    whichever file the queue happened to be sitting on. A session that has
+    not been listened into (paused, still at the top) takes the resume mix
+    when that file is in this queue. A paused phone that already moved the
+    cursor keeps its place. ``follow=stream`` never calls this.
+    """
+    if state.get("playing") or not queue:
+        return active_file, state
+    try:
+        held = float(state.get("position_sec") or 0.0)
+    except (TypeError, ValueError):
+        held = 0.0
+    if held >= 0.5:
+        return active_file, state
+    record = load_resume_state()
+    if not record:
+        return active_file, state
+    idx = _queue_index_for(queue, str(record.get("path") or ""))
+    if idx is None or is_unplayable(queue[idx]):
+        return active_file, state
+    if _queue_index_for(queue, active_file) == idx:
+        return active_file, state
+    try:
+        resume_pos = max(0.0, float(record.get("position_sec", 0.0) or 0.0))
+    except (TypeError, ValueError):
+        resume_pos = 0.0
+    try:
+        resume_dur = max(0.0, float(record.get("duration_sec", 0.0) or 0.0))
+    except (TypeError, ValueError):
+        resume_dur = 0.0
+    with _stream_lock:
+        fresh = load_stream_session()
+        if fresh.get("playing"):
+            return active_file, state
+        try:
+            fresh_pos = float(fresh.get("position_sec") or 0.0)
+        except (TypeError, ValueError):
+            fresh_pos = 0.0
+        fresh_path = str(fresh.get("path") or "")
+        # The file on disk is the one the phone already paused inside.
+        # A position that belongs to a path no longer in the queue is the
+        # leftover export, and it does not keep the cursor.
+        if fresh_pos >= 0.5 and _queue_index_for(queue, fresh_path) is not None:
+            return active_file, state
+        fresh["index"] = idx
+        fresh["path"] = queue[idx]
+        fresh["position_sec"] = resume_pos
+        fresh["duration_sec"] = resume_dur or float(fresh.get("duration_sec") or 0.0)
+        fresh["started_at"] = 0.0
+        fresh["playing"] = False
+        save_stream_session(fresh)
+    return queue[idx], fresh
+
+
 def get_playback_status(cli_theme: Optional[str] = None, follow: str = "") -> Dict[str, Any]:
     active_theme = get_theme_palette(cli_theme)
 
@@ -4209,7 +4560,8 @@ def get_playback_status(cli_theme: Optional[str] = None, follow: str = "") -> Di
 
     active_file, state = current_stream_file(cached=True)
     queue = build_stream_queue_cached()
-
+    if not _follow_stream(follow):
+        active_file, state = _adopt_idle_resume(queue, active_file, state)
 
     duration = probe_duration(active_file) if active_file else 0.0
     if duration > 0 and abs(float(state.get("duration_sec", 0.0) or 0.0) - duration) > 0.5:
@@ -4422,8 +4774,9 @@ def get_mini_playlist(limit: Optional[int] = None, follow: str = "", query: str 
     state = load_stream_session()
     idx = int(state.get("index", 0) or 0)
     saved = str(state.get("path", "") or "")
-    if saved and saved in queue:
-        idx = queue.index(saved)
+    found = _queue_index_for(queue, saved) if saved else None
+    if found is not None:
+        idx = found
     # When the host player is on air, its file is the one the dashboard names,
     # so the highlighted row must be that same file. Showing the stream
     # session's cursor instead is what made the playlist disagree with the
@@ -4431,8 +4784,9 @@ def get_mini_playlist(limit: Optional[int] = None, follow: str = "", query: str 
     host = None if _follow_stream(follow) else host_player_payload()
     if host and host.get("active_file"):
         host_file = str(host["active_file"])
-        if host_file in queue:
-            idx = queue.index(host_file)
+        host_found = _queue_index_for(queue, host_file)
+        if host_found is not None:
+            idx = host_found
     idx = max(0, min(idx, len(queue) - 1))
     # A row that the device has already failed on must not be the highlighted
     # "now playing" row: the title above the list names a file the phone cannot
@@ -4800,8 +5154,9 @@ def control_player(action: str, params: Optional[Dict[str, List[str]]] = None) -
         # hold the stream lock across a multi-second library scan, which made
         # every control tap wait behind a busy scan.
         saved = str(state.get("path", "") or "")
-        if saved and saved in queue:
-            path = saved
+        found = _queue_index_for(queue, saved) if saved else None
+        if found is not None:
+            path = queue[found]
         else:
             idx = int(state.get("index", 0) or 0)
             idx = max(0, min(idx, len(queue) - 1))
@@ -4809,9 +5164,11 @@ def control_player(action: str, params: Optional[Dict[str, List[str]]] = None) -
         if path and state.get("path") != path:
             state["path"] = path
         if state.get("path"):
-            try:
-                state["index"] = queue.index(state["path"])
-            except ValueError:
+            found_now = _queue_index_for(queue, str(state.get("path") or ""))
+            if found_now is not None:
+                state["index"] = found_now
+                state["path"] = queue[found_now]
+            else:
                 state["index"] = 0
                 state["path"] = queue[0]
 
