@@ -11339,11 +11339,65 @@ _macos_classic_title_fill() {
         printf '%s' "${sp_left}${ink}${title}${nc}${sp_right}"
     fi
 }
+# Name painted after the version's closing parenthesis. Keys are the
+# CURRENT_THEME values set_theme_colors stores. Manager aliases such as
+# dracula stay on their menu titles; dreamworlds is not Dreamworlds Ultra.
+_menu_theme_label() {
+    case "${CURRENT_THEME:-}" in
+        stream_of_frequency) printf '%s' "Stream of Frequency" ;;
+        dreamworlds_ultra) printf '%s' "Dreamworlds Ultra" ;;
+        dreamworlds|mplanetarian_dreamworlds|mplanetarian) printf '%s' "MPlanetarian Dreamworlds" ;;
+        dynamic_rainbow_liquid_glass) printf '%s' "Dynamic Liquid Glass [Rainbow Colours]" ;;
+        dreamworlds_liquid) printf '%s' "Dreamworlds Liquid" ;;
+        cosmic_supernova) printf '%s' "Cosmic Supernova" ;;
+        dreamworlds_neon) printf '%s' "Dreamworlds Neon" ;;
+        retro_studio) printf '%s' "Retro Studio" ;;
+        cyber_neon) printf '%s' "Cyber Neon" ;;
+        phosphor) printf '%s' "Phosphor" ;;
+        ice_cold) printf '%s' "Ice Cold" ;;
+        retro_terminal) printf '%s' "Retro Terminal" ;;
+        retro_linux_memories) printf '%s' "Retro Linux Memories" ;;
+        into_darkness_void_out) printf '%s' "Into Darkness (Void Out)" ;;
+        sensorium) printf '%s' "Sensorium" ;;
+        solarized) printf '%s' "Solarized" ;;
+        tokyo) printf '%s' "Tokyo Night" ;;
+        monokai) printf '%s' "Monokai" ;;
+        emerald) printf '%s' "Emerald" ;;
+        blood_moon) printf '%s' "Blood Moon [Crimson Eclipse]" ;;
+        the_whitest_white) printf '%s' "The Whitest White" ;;
+        ms_windows_95_gui) printf '%s' "MS Windows 95 GUI (Nostalgia Theme)" ;;
+        apple_macos_x_classic) printf '%s' "Apple MacOS X Classic Liquid Glass (M)" ;;
+        dracula) printf '%s' "Dracula" ;;
+        nord) printf '%s' "Nord" ;;
+        matrix) printf '%s' "The Matrix" ;;
+        gruvbox) printf '%s' "Gruvbox" ;;
+        classic) printf '%s' "Classic ANSI" ;;
+        cyberpunk) printf '%s' "Cyberpunk" ;;
+        "") printf '%s' "" ;;
+        *) printf '%s' "${CURRENT_THEME//_/ }" ;;
+    esac
+}
 render_main_header() {
 local cur_box_w="${1:-}" _hdr_cap; _set_menu_box_width _hdr_cap "${_TERM_COLS:-80}"; [[ -z "$cur_box_w" || "$cur_box_w" -gt "$_hdr_cap" ]] && cur_box_w="$_hdr_cap"; (( cur_box_w < 1 )) && cur_box_w=1;
 local inner_w=$(( cur_box_w - 2 )) text_w=$(( cur_box_w - 4 ))
 local h_border; printf -v h_border '%*s' "$inner_w" ''; h_border="${h_border// /─}";
-local title="MP Mix Archive Manager (v${VERSION#v})";
+local title="MP Mix Archive Manager (v${VERSION#v})"
+local _theme_name=""
+if declare -F _menu_theme_label >/dev/null 2>&1; then
+    _theme_name="$(_menu_theme_label)"
+fi
+# A long name is shortened so the title row still meets the panel. The mode
+# label on the right keeps whatever pad remains.
+if [ -n "$_theme_name" ]; then
+    local _suffix=" - ${_theme_name}"
+    local _room=$(( text_w - ${#title} ))
+    if (( _room >= ${#_suffix} )); then
+        title+="${_suffix}"
+    elif (( _room >= 7 )); then
+        local _keep=$(( _room - 6 ))
+        title+=" - ${_theme_name:0:_keep}..."
+    fi
+fi
 local pad_left=$(( (text_w - ${#title}) / 2 ))
 (( pad_left < 0 )) && pad_left=0
 local pad_right=$(( text_w - ${#title} - pad_left ))
