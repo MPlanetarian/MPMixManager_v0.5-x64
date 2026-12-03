@@ -5275,6 +5275,25 @@ def theme_has_light_console(theme_name: str) -> bool:
 _LAST_TERMINAL_BG: Optional[str] = None
 
 
+def console_mix_header(theme_id: str, display_name: str) -> Tuple[str, str]:
+    """Title and subtitle for the console mix-archive banner.
+
+    Dreamworlds Ultra keeps the shipped edition line. Every other theme names
+    itself, so pressing C replaces "Hot Purple & Traffic Light Edition"
+    instead of leaving that label in place while the colours change.
+    """
+    name = (display_name or "Dreamworlds Ultra").strip() or "Dreamworlds Ultra"
+    if theme_id in ("dreamworlds_ultra", "dreamworlds"):
+        return (
+            "✦ MP AUDIO PLAYER — DREAMWORLDS ULTRA AUDIO MODE ✦",
+            "Dreamworlds Productions  •  Hot Purple & Traffic Light Edition",
+        )
+    return (
+        f"✦ MP AUDIO PLAYER — {name.upper()} ✦",
+        f"Dreamworlds Productions  •  {name}",
+    )
+
+
 def apply_terminal_theme_background(theme_name: str, force: bool = False) -> None:
     """Paint the terminal's default pane with the active theme's background.
 
@@ -12609,8 +12628,13 @@ class TerminalPlayerUI:
             btitle = "✦ MP AUDIO PLAYER (LIQUID GLASS) — MUSIC LIBRARY ✦" if self.mode == "MUSIC" else "✦ MP AUDIO PLAYER (LIQUID GLASS) — LIQUID AUDIO MODE ✦"
             bsub = f"Liquid Glass Music Library  •  {music_library_label(self.folder_name)}" if self.mode == "MUSIC" else "Liquid Glass Translucent Surface  •  Fluid Audio Navigation"
         else:
-            btitle = "✦ MP AUDIO PLAYER — MUSIC MODE (TRACKS LIBRARY) ✦" if self.mode == "MUSIC" else "✦ MP AUDIO PLAYER — DREAMWORLDS ULTRA AUDIO MODE ✦"
-            bsub = f"Music Library  •  {music_library_label(self.folder_name)}  •  Local Drives & SMB Shares" if self.mode == "MUSIC" else "Dreamworlds Productions  •  Hot Purple & Traffic Light Edition"
+            if self.mode == "MUSIC":
+                btitle = "✦ MP AUDIO PLAYER — MUSIC MODE (TRACKS LIBRARY) ✦"
+                bsub = f"Music Library  •  {music_library_label(self.folder_name)}  •  Local Drives & SMB Shares"
+            else:
+                btitle, bsub = console_mix_header(
+                    self.visualizer.theme, self.visualizer.get_theme_display_name(),
+                )
         if is_lg and self.mp_visualizer_on:
             preset = self._mp_visualizer_preset()
             btitle = f"✦ MP Liquid Player (Sensorium) — {preset.get('id', 0)} {preset.get('name', '')} ✦"
@@ -12635,8 +12659,13 @@ class TerminalPlayerUI:
             else:
                 bsub_forms = [bsub, music_library_label(self.folder_name), "Music Library"]
         else:
-            btitle_forms = [btitle, "✦ MP AUDIO PLAYER (LIQUID GLASS) ✦", "✦ MP AUDIO PLAYER ✦", "✦ MP LIQUID ✦"]
-            bsub_forms = [bsub, "Liquid Glass Translucent Surface", "Liquid Glass", "Glass"]
+            if is_lg:
+                btitle_forms = [btitle, "✦ MP AUDIO PLAYER (LIQUID GLASS) ✦", "✦ MP AUDIO PLAYER ✦", "✦ MP LIQUID ✦"]
+                bsub_forms = [bsub, "Liquid Glass Translucent Surface", "Liquid Glass", "Glass"]
+            else:
+                theme_name = self.visualizer.get_theme_display_name()
+                btitle_forms = [btitle, f"✦ {theme_name.upper()} ✦", "✦ MP AUDIO PLAYER ✦"]
+                bsub_forms = [bsub, theme_name, "Dreamworlds Productions"]
         btitle = next((t for t in btitle_forms if _display_width(t) <= iw), btitle_forms[-1])
         bsub = next((t for t in bsub_forms if _display_width(t) <= iw), bsub_forms[-1])
         btitle, bsub = _clip_display(btitle, max(0, iw - 1)), _clip_display(bsub, max(0, iw - 1))
