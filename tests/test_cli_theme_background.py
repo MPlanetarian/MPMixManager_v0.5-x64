@@ -176,6 +176,14 @@ class TestCliThemeBackground(unittest.TestCase):
         self.assertIn("\033]11;#bab4dc\033\\", chunks[0])
         self.assertIn("\033]11;#2d2d2d\007", chunks[1])
         self.assertIn("\033]11;#2d2d2d\033\\", chunks[1])
+        # The alternate screen has to be entered before OSC 11. Windows
+        # Terminal keeps the profile colour on the primary buffer, which is
+        # the main menu; Play DJ Mixes already lives on this screen.
+        for chunk in chunks:
+            alt = chunk.find("\033[?1049h")
+            osc = chunk.find("\033]11;")
+            self.assertGreaterEqual(alt, 0, chunk)
+            self.assertLess(alt, osc, chunk)
 
     def test_glass_hosts_do_not_take_a_console_background(self):
         script = f"""
@@ -192,6 +200,7 @@ class TestCliThemeBackground(unittest.TestCase):
         res = _bash(script)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertNotIn("]11;", res.stdout)
+        self.assertNotIn("?1049h", res.stdout)
 
     def test_platform_hooks_and_restore_are_wired(self):
         text = MGR_SH.read_text(encoding="utf-8")
@@ -234,6 +243,20 @@ class TestCliThemeBackground(unittest.TestCase):
         # pipe. The reply travels through MP_BG_OUT instead.
         self.assertNotIn('out="$(MP_BG_R=', block)
         self.assertIn("MP_BG_OUT", block)
+
+    def test_menu_rearms_the_alternate_screen_after_the_player(self):
+        """The player leaves with ?1049l and OSC 111, which clears the pane.
+
+        The cached hex would then skip the next paint. Each menu entry drops
+        the cache and paints again, so the main menu gets its own pane back.
+        """
+        text = MGR_SH.read_text(encoding="utf-8")
+        armed = '_nav_mouse_enable; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background;'
+        self.assertEqual(text.count(armed), 2)
+        self.assertIn(
+            'manage_mp_audio_player; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background;',
+            text,
+        )
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-import os, re, sys, time, datetime, math, random, json, socket, select, shutil, argparse, threading, subprocess, unicodedata, queue, collections, signal, functools, colorsys, errno, hashlib
+import os, re, sys, time, datetime, math, random, json, socket, select, shutil, argparse, threading, subprocess, unicodedata, queue, collections, signal, functools, colorsys, errno, hashlib, ctypes
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple, Union, Sequence
 
@@ -5495,6 +5495,201 @@ def _win_console_end(state):
         try: state["kernel32"].SetConsoleMode(state["handle"], state["mode"])
         except Exception: pass
     _WIN_CONSOLE = None
+
+# Win32 INPUT_RECORD is a WORD, two bytes of padding, then a 16-byte union.
+# The mouse member is the whole union: COORD (two shorts) plus three DWORDs.
+class _WinMousePosition(ctypes.Structure):
+    _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
+
+class _WinMouseEvent(ctypes.Structure):
+    _fields_ = [
+        ("dwMousePosition", _WinMousePosition),
+        ("dwButtonState", ctypes.c_uint32),
+        ("dwControlKeyState", ctypes.c_uint32),
+        ("dwEventFlags", ctypes.c_uint32),
+    ]
+
+class WindowsConsoleInputRecord(ctypes.Structure):
+    _fields_ = [
+        ("EventType", ctypes.c_uint16),
+        ("_pad", ctypes.c_uint16),
+        ("MouseEvent", _WinMouseEvent),
+    ]
+
+_WIN_MOUSE_RECORD_BYTES = 20
+_WIN_KEY_EVENT = 1
+_WIN_MOUSE_EVENT = 2
+_WIN_STD_INPUT_HANDLE = 0xFFFFFFF5
+_WIN_ENABLE_MOUSE_INPUT = 0x0010
+_WIN_ENABLE_QUICK_EDIT = 0x0040
+_WIN_ENABLE_EXTENDED_FLAGS = 0x0080
+_WIN_FROM_LEFT_1ST = 0x0001
+_WIN_SHIFT_PRESSED = 0x0010
+_WIN_MOUSE_MOVED = 0x0001
+_WIN_MOUSE_DOUBLE = 0x0002
+_WIN_MOUSE_WHEELED = 0x0004
+
+
+def windows_mouse_to_sgr(x, y, button_state, event_flags, control_key=0, left=0, top=0):
+    """Map one console mouse record onto the SGR click the player already handles.
+
+    Buffer cells are 0-based. SGR columns and rows are 1-based and relative to
+    the visible window, so ``left`` and ``top`` are srWindow.Left/Top. A hover
+    or a wheel returns None. A held left-button move is button 32. Shift is
+    button bit 2 (value 4), which a playlist shift-click is allowed to use.
+    """
+    flags = int(event_flags) & 0xFFFFFFFF
+    buttons = int(button_state) & 0xFFFFFFFF
+    if flags & _WIN_MOUSE_WHEELED:
+        return None
+    col = int(x) - int(left) + 1
+    row = int(y) - int(top) + 1
+    if col < 1 or row < 1:
+        return None
+    shift = 4 if (int(control_key) & _WIN_SHIFT_PRESSED) else 0
+    if (flags & _WIN_MOUSE_MOVED) and (buttons & _WIN_FROM_LEFT_1ST):
+        return (32 | shift, col, row, b"M")
+    if flags & _WIN_MOUSE_MOVED:
+        return None
+    if (buttons & _WIN_FROM_LEFT_1ST) and (flags == 0 or (flags & _WIN_MOUSE_DOUBLE)):
+        return (shift, col, row, b"M")
+    if buttons == 0 and flags == 0:
+        return (shift, col, row, b"m")
+    return None
+
+
+def _win_visible_origin():
+    """Visible window origin in buffer cells. (0, 0) when it cannot be read."""
+    if sys.platform != "win32":
+        return 0, 0
+    try:
+        import msvcrt
+        from ctypes import wintypes
+
+        class COORD(ctypes.Structure):
+            _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
+
+        class SMALL_RECT(ctypes.Structure):
+            _fields_ = [
+                ("Left", ctypes.c_short), ("Top", ctypes.c_short),
+                ("Right", ctypes.c_short), ("Bottom", ctypes.c_short),
+            ]
+
+        class CSBI(ctypes.Structure):
+            _fields_ = [
+                ("dwSize", COORD), ("dwCursorPosition", COORD),
+                ("wAttributes", wintypes.WORD), ("srWindow", SMALL_RECT),
+                ("dwMaximumWindowSize", COORD),
+            ]
+
+        handle = msvcrt.get_osfhandle(sys.stdout.fileno())
+        info = CSBI()
+        if ctypes.windll.kernel32.GetConsoleScreenBufferInfo(handle, ctypes.byref(info)):
+            return int(info.srWindow.Left), int(info.srWindow.Top)
+    except Exception:
+        pass
+    return 0, 0
+
+
+def _win_arm_mouse_input():
+    """Enable console mouse clicks and turn Quick Edit off for this player.
+
+    Quick Edit swallows the click, and msvcrt.kbhit never reports a mouse
+    record, so Favorites, Visualization and Bass Boost never saw a press.
+    The saved mode is restored when the input loop ends. None means the
+    keyboard loop keeps its old behaviour.
+    """
+    if sys.platform != "win32" or ctypes.sizeof(WindowsConsoleInputRecord) != _WIN_MOUSE_RECORD_BYTES:
+        return None
+    try:
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.GetStdHandle.argtypes = [wintypes.DWORD]
+        kernel.GetStdHandle.restype = wintypes.HANDLE
+        kernel.GetConsoleMode.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel.GetConsoleMode.restype = wintypes.BOOL
+        kernel.SetConsoleMode.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel.SetConsoleMode.restype = wintypes.BOOL
+        kernel.PeekConsoleInputW.argtypes = [
+            wintypes.HANDLE, ctypes.POINTER(WindowsConsoleInputRecord),
+            wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+        ]
+        kernel.PeekConsoleInputW.restype = wintypes.BOOL
+        kernel.ReadConsoleInputW.argtypes = [
+            wintypes.HANDLE, ctypes.POINTER(WindowsConsoleInputRecord),
+            wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+        ]
+        kernel.ReadConsoleInputW.restype = wintypes.BOOL
+        handle = kernel.GetStdHandle(wintypes.DWORD(_WIN_STD_INPUT_HANDLE))
+        if not handle or int(handle) == -1:
+            return None
+        mode = wintypes.DWORD()
+        if not kernel.GetConsoleMode(handle, ctypes.byref(mode)):
+            return None
+        armed = (mode.value | _WIN_ENABLE_MOUSE_INPUT | _WIN_ENABLE_EXTENDED_FLAGS) & ~_WIN_ENABLE_QUICK_EDIT
+        if not kernel.SetConsoleMode(handle, armed):
+            return None
+        return {
+            "kernel32": kernel,
+            "handle": handle,
+            "mode": mode.value,
+            "record": WindowsConsoleInputRecord(),
+            "count": wintypes.DWORD(),
+        }
+    except Exception:
+        return None
+
+
+def _win_restore_mouse_input(state):
+    if not state:
+        return
+    try:
+        state["kernel32"].SetConsoleMode(state["handle"], state["mode"])
+    except Exception:
+        pass
+
+
+def _win_drain_mouse(state, limit=256):
+    """Take mouse records off the console queue. Leave a key for getch.
+
+    Motion with no button is discarded here. A key at the head stops the
+    drain so msvcrt.getch still owns it. The second value is True when a key
+    is waiting or the queue is empty, and False when more mouse records remain
+    past ``limit`` (the caller must not let getch consume those).
+    """
+    if not state:
+        return [], True
+    kernel = state["kernel32"]
+    handle = state["handle"]
+    record = state["record"]
+    count = state["count"]
+    left, top = _win_visible_origin()
+    found = []
+    for _ in range(limit):
+        count.value = 0
+        if not kernel.PeekConsoleInputW(handle, ctypes.byref(record), 1, ctypes.byref(count)):
+            return found, True
+        if count.value == 0:
+            return found, True
+        if record.EventType == _WIN_KEY_EVENT:
+            return found, True
+        if not kernel.ReadConsoleInputW(handle, ctypes.byref(record), 1, ctypes.byref(count)):
+            return found, True
+        if record.EventType != _WIN_MOUSE_EVENT:
+            continue
+        mouse = record.MouseEvent
+        sgr = windows_mouse_to_sgr(
+            mouse.dwMousePosition.X,
+            mouse.dwMousePosition.Y,
+            mouse.dwButtonState,
+            mouse.dwEventFlags,
+            mouse.dwControlKeyState,
+            left,
+            top,
+        )
+        if sgr is not None:
+            found.append(sgr)
+    return found, False
 
 _SGR_RE = re.compile(r"\033\[([0-9;]*)m")
 
@@ -11559,13 +11754,26 @@ class TerminalPlayerUI:
         if sys.platform == "win32":
             import msvcrt
             km = {b"H": b"\x1b[A", b"P": b"\x1b[B", b"M": b"\x1b[C", b"K": b"\x1b[D", b"G": b"\x1b[H", b"O": b"\x1b[F", b"I": b"\x1b[5~", b"Q": b"\x1b[6~", b"S": b"\x1b[3~"}
-            while self.running:
-                try:
-                    if msvcrt.kbhit():
-                        ch = msvcrt.getch()
-                        self._process_key(km.get(msvcrt.getch(), b"") if ch in (b"\x00", b"\xe0") else ch)
-                    else: time.sleep(0.02)
-                except Exception: time.sleep(0.02)
+            mouse = _win_arm_mouse_input()
+            try:
+                while self.running:
+                    try:
+                        saw_key = True
+                        events = ()
+                        if mouse is not None:
+                            events, saw_key = _win_drain_mouse(mouse)
+                            for event in events:
+                                self._on_mouse_sgr(*event)
+                                if not self.running:
+                                    break
+                        if self.running and saw_key and msvcrt.kbhit():
+                            ch = msvcrt.getch()
+                            self._process_key(km.get(msvcrt.getch(), b"") if ch in (b"\x00", b"\xe0") else ch)
+                        elif not events:
+                            time.sleep(0.02)
+                    except Exception: time.sleep(0.02)
+            finally:
+                _win_restore_mouse_input(mouse)
             return
         fd = sys.stdin.fileno()
         tty_rt = _load_tty_runtime()
