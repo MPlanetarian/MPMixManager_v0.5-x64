@@ -14,6 +14,7 @@ These tests pin the range maths and the "only follow a live clock" rule.
 """
 
 import importlib
+import io
 import math
 import shutil
 import struct
@@ -118,6 +119,104 @@ class StreamDeliveryTest(unittest.TestCase):
              mock.patch("builtins.open", mock.mock_open(read_data=b"x" * SIZE)):
             handler._serve_audio_stream("/tmp/opencode/fake.wav")
         handler.send_response.assert_called_once_with(200)
+
+
+def _synchsafe(size: int) -> bytes:
+    return bytes((
+        (size >> 21) & 0x7F,
+        (size >> 14) & 0x7F,
+        (size >> 7) & 0x7F,
+        size & 0x7F,
+    ))
+
+
+def _mp3_with_id3(payload_len: int, audio: bytes = b"\xff\xfb\xe0\x64" + b"\x00" * 64) -> bytes:
+    """An ID3v2.3 tag of `payload_len` bytes followed by an MPEG frame."""
+    return b"ID3\x03\x00\x00" + _synchsafe(payload_len) + (b"\x00" * payload_len) + audio
+
+
+class IPhoneStreamTest(unittest.TestCase):
+    """Safari on iPhone will not start a mix whose first bytes are not audio.
+
+    The mixes in MP3_AIFF_EXPORTED carry a cover in the ID3 tag. On the file
+    the phone was handed, that tag is 49 MB and the MPEG frame is behind it.
+    Safari sniffs a short prefix, finds no frame, and Engage opens the player
+    with nothing to hear. The stream has to begin at the frame, answer 206 to
+    every Range (including the whole-file one Safari sends second), and must
+    not mark the body `no-store` — WebKit then refuses to buffer it.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def _serve(self, path, range_header):
+        handler = mwc.CompanionHandler.__new__(mwc.CompanionHandler)
+        handler.headers = {"Range": range_header} if range_header else {}
+        handler.wfile = io.BytesIO()
+        handler.send_response = mock.MagicMock()
+        handler.send_header = mock.MagicMock()
+        handler.end_headers = mock.MagicMock()
+        handler.close_connection = False
+        handler.send_error = mock.MagicMock()
+        handler._serve_audio_stream(str(path))
+        headers = {
+            call.args[0]: call.args[1]
+            for call in handler.send_header.call_args_list
+        }
+        return handler, headers, handler.wfile.getvalue()
+
+    def test_a_huge_id3_tag_is_not_what_the_phone_receives(self):
+        audio = b"\xff\xfb\xe0\x64" + b"\x11" * 128
+        payload = mwc.MP3_ID3_SKIP_AFTER
+        raw = _mp3_with_id3(payload, audio)
+        path = Path(self.tmp.name) / "mix.mp3"
+        path.write_bytes(raw)
+        handler, headers, body = self._serve(path, "bytes=0-15")
+        handler.send_response.assert_called_once_with(206)
+        self.assertEqual(body, audio[:16])
+        logical = len(raw) - (10 + payload)
+        self.assertEqual(headers["Content-Range"], f"bytes 0-15/{logical}")
+        self.assertEqual(headers["Content-Length"], "16")
+        self.assertEqual(headers["Content-Type"], "audio/mpeg")
+        self.assertNotIn("no-store", headers["Cache-Control"])
+        self.assertIn("private", headers["Cache-Control"])
+
+    def test_safari_whole_file_range_is_206(self):
+        """`Range: bytes=0-` is the request Safari sends after its 2-byte probe."""
+        audio = b"\xff\xfb\xe0\x64" + b"\x22" * 32
+        raw = _mp3_with_id3(32, audio)
+        path = Path(self.tmp.name) / "short.mp3"
+        path.write_bytes(raw)
+        handler, headers, body = self._serve(path, "bytes=0-")
+        handler.send_response.assert_called_once_with(206)
+        # The tag is under the skip threshold, so the phone still gets it.
+        self.assertEqual(body, raw)
+        self.assertEqual(headers["Content-Range"], f"bytes 0-{len(raw) - 1}/{len(raw)}")
+        self.assertTrue(body.startswith(b"ID3"))
+
+    def test_a_tag_that_does_not_end_on_a_frame_is_left_alone(self):
+        payload = mwc.MP3_ID3_SKIP_AFTER
+        raw = b"ID3\x03\x00\x00" + _synchsafe(payload) + (b"\x00" * payload) + b"NOFRAME!!"
+        path = Path(self.tmp.name) / "odd.mp3"
+        path.write_bytes(raw)
+        handler, _headers, body = self._serve(path, "bytes=0-3")
+        handler.send_response.assert_called_once_with(206)
+        self.assertEqual(body, b"ID3\x03")
+
+    def test_a_probe_miss_is_not_cached_for_the_life_of_the_process(self):
+        path = Path(self.tmp.name) / "mix.mp3"
+        path.write_bytes(b"\x00" * 64)
+        mwc._duration_cache.clear()
+        with mock.patch.object(mwc, "_ffprobe_duration", return_value=0.0), \
+             mock.patch.dict(sys.modules, {"soundfile": None}):
+            self.assertEqual(mwc.probe_duration(str(path)), 0.0)
+        cached = mwc._duration_cache[str(path)]
+        # Expire the miss and let the next ask see the real length.
+        mwc._duration_cache[str(path)] = (cached[0], cached[1], 0.0, 0.0)
+        with mock.patch.object(mwc, "_ffprobe_duration", return_value=3457.9), \
+             mock.patch.dict(sys.modules, {"soundfile": None}):
+            self.assertAlmostEqual(mwc.probe_duration(str(path)), 3457.9, places=1)
 
 
 class ClientSyncTest(unittest.TestCase):

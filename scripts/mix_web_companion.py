@@ -4054,7 +4054,13 @@ def format_seconds(value: Any) -> str:
     return f"{total // 3600:02d}:{(total % 3600) // 60:02d}:{total % 60:02d}"
 
 
-_duration_cache: Dict[str, Tuple[float, float, float]] = {}
+# (mtime, size, duration) for a real length, or
+# (mtime, size, 0.0, retry_after) when the probe missed. A miss used to be
+# stored for the life of the process, so one slow read of a network mix left
+# duration_sec at 0 forever and the phone was told to resume at a clock
+# position the file could not contain.
+_duration_cache: Dict[str, Tuple[Any, ...]] = {}
+_DURATION_MISS_TTL = 30.0
 # A corrupt or absent length field must not reach the dashboard as a duration.
 # libsndfile reports 2**63-1 frames (about 2.9 million years) for a FLAC that
 # does not declare its total samples; the phone then shows that as the length
@@ -4078,9 +4084,15 @@ def probe_duration(path: str) -> float:
         st = os.stat(path)
     except OSError:
         return 0.0
+    now = time.time()
     cached = _duration_cache.get(path)
     if cached and cached[0] == st.st_mtime and cached[1] == st.st_size:
-        return cached[2]
+        if cached[2] > 0:
+            return cached[2]
+        # A recorded miss is only trusted until its retry time. A 3-tuple from
+        # an older build has no retry time and is probed again.
+        if len(cached) > 3 and float(cached[3]) > now:
+            return 0.0
     duration = 0.0
     try:
         import soundfile  # header-only probe; no device, no decoding
@@ -4094,7 +4106,12 @@ def probe_duration(path: str) -> float:
         # not resolve. ffprobe reads the same header and is package-managed.
         duration = _ffprobe_duration(path)
     duration = _plausible_duration(duration)
-    _duration_cache[path] = (st.st_mtime, st.st_size, duration)
+    if duration > 0:
+        _duration_cache[path] = (st.st_mtime, st.st_size, duration)
+    else:
+        _duration_cache[path] = (
+            st.st_mtime, st.st_size, 0.0, now + _DURATION_MISS_TTL
+        )
     return duration
 
 
@@ -12067,6 +12084,60 @@ def render_html_page(theme: Dict[str, Any]) -> str:
 # ------------------------------------------------------------------------------
 # HTTP SERVER & API HANDLER (WITH RANGE HEADER SUPPORT FOR HTML5 STREAMING)
 # ------------------------------------------------------------------------------
+# An ID3 tag longer than this is a cover or a cue sheet parked in front of
+# the audio. iPhone Safari sniffs a short prefix of /api/stream, finds no
+# MPEG frame, and Engage loads the player with no sound. Chrome keeps
+# reading and plays the same file. A normal title tag is a few kilobytes
+# and is left in place.
+MP3_ID3_SKIP_AFTER = 64 * 1024
+
+
+def _id3v2_tag_length(header: bytes) -> int:
+    """Byte length of a leading ID3v2 tag, header included. 0 if it is not one."""
+    if len(header) < 10 or header[:3] != b"ID3":
+        return 0
+    if header[3] not in (2, 3, 4):
+        return 0
+    size_bytes = header[6:10]
+    # The size is synchsafe: a high bit means this is not a tag length.
+    if any(byte & 0x80 for byte in size_bytes):
+        return 0
+    payload = (
+        ((size_bytes[0] & 0x7F) << 21)
+        | ((size_bytes[1] & 0x7F) << 14)
+        | ((size_bytes[2] & 0x7F) << 7)
+        | (size_bytes[3] & 0x7F)
+    )
+    footer = 10 if header[5] & 0x10 else 0
+    return 10 + payload + footer
+
+
+def _mp3_stream_origin(path: str, header: bytes, probe: Any, file_size: int) -> int:
+    """How many leading bytes to hide so byte 0 of the stream is an MPEG frame.
+
+    Returns 0 for anything other than an MP3 whose first audio frame sits
+    behind a large ID3 tag, and for a tag that does not actually end on a
+    frame sync. Hiding those bytes would hand the phone a body that is not
+    audio.
+    """
+    try:
+        if Path(path).suffix.lower() != ".mp3":
+            return 0
+    except Exception:
+        return 0
+    tag = _id3v2_tag_length(header)
+    if tag <= MP3_ID3_SKIP_AFTER or tag >= file_size - 2:
+        return 0
+    try:
+        probe.seek(tag)
+        sync = probe.read(2)
+    except OSError:
+        return 0
+    if len(sync) < 2 or sync[0] != 0xFF or (sync[1] & 0xE0) != 0xE0:
+        return 0
+    return tag
+
+
 class CompanionHandler(http.server.BaseHTTPRequestHandler):
     # A phone that locks its screen or backgrounds Safari stops reading the
     # streaming socket. Without a timeout the writing thread parked forever on
@@ -12400,11 +12471,17 @@ class CompanionHandler(http.server.BaseHTTPRequestHandler):
             # report ERR_CONTENT_LENGTH_MISMATCH, which the dashboard read as
             # "the music library stopped responding" and used to write files off.
             # Prove the first block is readable before any header is written, so
-            # a dead share is a clean 404 the page can skip quickly.
+            # a dead share is a clean 404 the page can skip quickly. The same
+            # read finds a large ID3 tag: iPhone Safari will not walk tens of
+            # megabytes of cover art to reach the first MPEG frame, so those
+            # bytes are not part of the stream the phone sees.
             try:
+                file_size = os.path.getsize(file_path)
                 with open(file_path, "rb") as probe:
-                    if not probe.read(1):
+                    header = probe.read(10)
+                    if not header:
                         raise OSError("empty read")
+                    origin = _mp3_stream_origin(file_path, header, probe, file_size)
             except OSError:
                 self._send_json(404, {
                     "error": "unreadable",
@@ -12412,33 +12489,45 @@ class CompanionHandler(http.server.BaseHTTPRequestHandler):
                 })
                 return
 
-            file_size = os.path.getsize(file_path)
+            logical_size = file_size - origin
+            if logical_size <= 0:
+                origin = 0
+                logical_size = file_size
             content_type = AUDIO_CONTENT_TYPES.get(Path(file_path).suffix.lower(), "audio/mpeg")
-            start, end = self._parse_range_header(file_size)
+            start, end = self._parse_range_header(logical_size)
 
             if start is None:
                 self.send_response(416)
-                self.send_header("Content-Range", f"bytes */{file_size}")
+                self.send_header("Content-Range", f"bytes */{logical_size}")
                 self.send_header("Content-Length", "0")
                 self.send_header("Accept-Ranges", "bytes")
                 self.end_headers()
                 return
 
             length = end - start + 1
-            if start == 0 and end == file_size - 1:
+            # A Range header always gets 206, including `bytes=0-` for the
+            # whole mix. iPhone Safari probes with `bytes=0-1` and then asks
+            # for the rest. A 200 in reply to that second Range is treated as
+            # "this server does not do ranges", and the mix never starts.
+            # A request with no Range header is still a plain 200.
+            ranged = bool((self.headers.get("Range") or "").strip())
+            if not ranged and start == 0 and end == logical_size - 1:
                 self.send_response(200)
-                self.send_header("Content-Length", str(file_size))
+                self.send_header("Content-Length", str(logical_size))
             else:
                 self.send_response(206)
-                self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
+                self.send_header("Content-Range", f"bytes {start}-{end}/{logical_size}")
                 self.send_header("Content-Length", str(length))
             self.send_header("Content-Type", content_type)
             self.send_header("Accept-Ranges", "bytes")
-            self.send_header("Cache-Control", "no-store")
+            # `no-store` makes WebKit refuse to buffer the body, so Safari on
+            # iPhone shows the player and produces no sound. `private` still
+            # keeps the mix out of any shared cache.
+            self.send_header("Cache-Control", "private, max-age=0")
             self.end_headers()
 
             with open(file_path, "rb") as f:
-                f.seek(start)
+                f.seek(origin + start)
                 remaining = length
                 while remaining > 0:
                     data = f.read(min(self.STREAM_CHUNK, remaining))
