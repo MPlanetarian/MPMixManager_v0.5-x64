@@ -3,6 +3,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -10,7 +11,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from windows_bash import find_bash  # noqa: E402
 from windows_console_scroll import (  # noqa: E402
     buffer_matches_window,
+    cached_console_grid,
     choose_console_cell,
+    console_fit_due,
     console_grid_or_none,
     grow_playlist_past_corner,
     read_console_grid,
@@ -164,6 +167,76 @@ sys.exit(0)
         self.assertIsNone(console_grid_or_none(135, 45, 8, 7))
         self.assertEqual(console_grid_or_none(135, 45, 8, 16), (135, 45, 8, 16))
         self.assertIsNone(read_console_grid(0))
+
+    def test_a_stable_size_is_not_fitted_again(self):
+        self.assertTrue(console_fit_due(None, (80, 40), 10.0, 0.0))
+        self.assertFalse(console_fit_due((80, 40), (80, 40), 10.0, 0.0))
+        self.assertFalse(console_fit_due((80, 40), (100, 50), 10.0, 10.5))
+        self.assertTrue(console_fit_due((80, 40), (100, 50), 10.5, 10.5))
+        self.assertFalse(console_fit_due((80, 40), None, 20.0, 0.0))
+
+    def test_a_measured_grid_is_not_attached_again_until_the_well_changes(self):
+        holder = type("Holder", (), {"_last_well": (1, 2, 100, 80)})()
+        with patch("windows_console_scroll.sys.platform", "win32"), \
+             patch("windows_console_scroll.read_console_grid", return_value=(80, 40, 8, 16)) as read, \
+             patch("windows_console_scroll.time.monotonic", return_value=50.0):
+            self.assertEqual(cached_console_grid(holder, 5, 9), (80, 40, 8, 16))
+            self.assertEqual(cached_console_grid(holder, 5, 9), (80, 40, 8, 16))
+            self.assertEqual(read.call_count, 1)
+            holder._last_well = (1, 2, 120, 80)
+            self.assertEqual(cached_console_grid(holder, 5, 9), (80, 40, 8, 16))
+            self.assertEqual(read.call_count, 2)
+
+    def test_a_missing_grid_is_retried_after_the_short_pause(self):
+        holder = type("Holder", (), {})()
+        clock = {"now": 10.0}
+        with patch("windows_console_scroll.sys.platform", "win32"), \
+             patch("windows_console_scroll.read_console_grid", return_value=None) as read, \
+             patch("windows_console_scroll.time.monotonic", side_effect=lambda: clock["now"]):
+            self.assertIsNone(cached_console_grid(holder, 5, 9))
+            clock["now"] = 10.1
+            self.assertIsNone(cached_console_grid(holder, 5, 9))
+            self.assertEqual(read.call_count, 1)
+            clock["now"] = 10.3
+            self.assertIsNone(cached_console_grid(holder, 5, 9))
+            self.assertEqual(read.call_count, 2)
+
+    def test_the_player_loop_does_not_fit_every_frame(self):
+        player = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        frame = player.split("Pace by deadline", 1)[1].split("def _input_loop", 1)[0]
+        self.assertIn("_win_maintain_console_scrollbar(self)", frame)
+        self.assertNotIn("_win_hide_console_scrollbar()", frame)
+        self.assertIn("console_fit_due", player)
+
+    def test_windows_hosts_refit_only_while_a_resize_settles(self):
+        opengl = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
+        vulkan = (ROOT / "MP_Audio_Player_Liquid_Glass.py").read_text(encoding="utf-8")
+        for name, host in (("opengl", opengl), ("vulkan", vulkan)):
+            windows = host.split("def _run_windows", 1)[1]
+            self.assertIn("focus_at = now + 0.25", windows, name)
+            self.assertIn("focus_at = now + 2.0", windows, name)
+            self.assertNotIn("scroll_at = now + 0.5", windows, name)
+        self.assertIn("self._fit_console_to_well()", opengl.split("def _run_windows", 1)[1])
+        self.assertIn("_console_fit_size", opengl)
+        self.assertIn("_console_fit_size", vulkan)
+
+    def test_moving_the_window_does_not_refit_the_buffer(self):
+        import MP_Audio_Player_Liquid_Glass_OpenGL as host_mod
+
+        host = host_mod.GlassHost.__new__(host_mod.GlassHost)
+        host.child_xid = 5
+        host._last_well = (0, 0, 400, 300)
+        with patch.object(host_mod.sys, "platform", "win32"), \
+             patch.object(host_mod.time, "monotonic", return_value=100.0), \
+             patch("windows_console_scroll.console_window_matches", return_value=True), \
+             patch("windows_console_scroll.fit_console_buffer_for_window") as fit:
+            host._fit_console_to_well()
+            host._last_well = (12, 12, 400, 300)
+            host._fit_console_to_well()
+            self.assertEqual(fit.call_count, 1)
+            host._last_well = (12, 12, 800, 600)
+            host._fit_console_to_well()
+            self.assertEqual(fit.call_count, 2)
 
     def test_playlist_corner_grows_only_inside_the_well(self):
         grown = grow_playlist_past_corner((23, 311, 1048, 368), 8, 16, 1087, 745)

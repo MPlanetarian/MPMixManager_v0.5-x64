@@ -5508,6 +5508,36 @@ def _win_hide_console_scrollbar():
     except Exception:
         pass
 
+def _win_maintain_console_scrollbar(owner) -> None:
+    """Fit the console after a real resize, not on every frame.
+
+    A fit rewrites the screen buffer. Doing that from the 20 ms player loop
+    wiped the menu (the window looked empty) and stalled the next key. The
+    startup fit still runs once. Later fits wait until the visible size
+    changes, and then wait out the settle gap so a fit cannot retrigger itself.
+    """
+    if sys.platform != "win32":
+        return
+    visible = _win_visible_size()
+    now = time.monotonic()
+    try:
+        script_dir = Path(__file__).resolve().parent / "scripts"
+        if str(script_dir) not in sys.path:
+            sys.path.insert(0, str(script_dir))
+        from windows_console_scroll import CONSOLE_FIT_GAP, console_fit_due
+    except Exception:
+        return
+    if not console_fit_due(
+        getattr(owner, "_win_fit_size", None),
+        visible,
+        now,
+        getattr(owner, "_win_fit_after", 0.0),
+    ):
+        return
+    _win_hide_console_scrollbar()
+    owner._win_fit_size = visible
+    owner._win_fit_after = now + CONSOLE_FIT_GAP
+
 def _win_console_end(state):
     global _WIN_CONSOLE
     if state:
@@ -5954,6 +5984,9 @@ _THEME_PALETTES = {
     # MS Windows 95 GUI: the Active Title Bar navy fills the selected row,
     # the teal desktop is the accent, and silver is the window face/border.
     "ms_windows_95_gui": {"highlight": "\033[38;2;0;0;128m", "active": "\033[38;2;0;128;128m", "border": "\033[38;2;128;128;128m", "accent": "\033[38;2;0;0;128m"},
+    # Golden Gate window: the Aqua gel fills the selected row. White text is
+    # chosen from its luminance. The border is brushed aluminum.
+    "apple_macos_x_classic": {"highlight": "\033[38;2;26;100;196m", "active": "\033[38;2;20;122;58m", "border": "\033[38;2;138;164;190m", "accent": "\033[38;2;0;79;158m"},
 }
 _DEFAULT_PALETTE = {"highlight": COLOR_HOT_PURPLE, "active": COLOR_NEON_PINK, "border": COLOR_HOT_PURPLE, "accent": COLOR_ELECTRIC_CYAN}
 
@@ -6009,6 +6042,14 @@ _THEME_ALIASES = {
     "win_95": "ms_windows_95_gui",
     "nostalgia": "ms_windows_95_gui",
     "nostalgia_theme": "ms_windows_95_gui",
+    "apple_macos_x_classic": "apple_macos_x_classic",
+    "apple macos x classic": "apple_macos_x_classic",
+    "apple macos x classic liquid glass": "apple_macos_x_classic",
+    "apple macos x classic liquid glass (m)": "apple_macos_x_classic",
+    "macos_x_classic": "apple_macos_x_classic",
+    "macos x classic": "apple_macos_x_classic",
+    "golden_gate": "apple_macos_x_classic",
+    "golden gate": "apple_macos_x_classic",
     "retro_linux": "retro_linux_memories",
     "linux_memories": "retro_linux_memories",
     "retro-linux-memories": "retro_linux_memories",
@@ -6106,6 +6147,7 @@ class EqualizerVisualizer:
         "into_darkness_void_out",
         "blood_moon",
         "ms_windows_95_gui",
+        "apple_macos_x_classic",
     ]
     THEME_NAMES = {
         "stream_of_frequency": "Stream of Frequency [Special Edition]",
@@ -6125,6 +6167,7 @@ class EqualizerVisualizer:
         "into_darkness_void_out": "Into Darkness (Void Out)",
         "blood_moon": "Blood Moon [Crimson Eclipse]",
         "ms_windows_95_gui": "MS Windows 95 GUI (Nostalgia Theme)",
+        "apple_macos_x_classic": "Apple MacOS X Classic Liquid Glass (M)",
     }
 
     def __init__(self, default_style: Optional[str] = None, default_theme: Optional[str] = None, theme: Optional[str] = None, style: Optional[str] = None):
@@ -6397,6 +6440,16 @@ class EqualizerVisualizer:
             return 0.53 + 0.47 * s, 0.83 + 0.17 * s, 0.97 + 0.03 * s
         if t == "phosphor": return 0.10 * (1.0 - c_frac), 0.95, 0.20
         if t == "retro_terminal": return 1.0, 1.0, 1.0
+        if t in ("apple_macos_x_classic", "golden_gate", "macos_x_classic"):
+            # Graphite shadow, Aqua gel, then the liquid-glass specular.
+            if c_frac < 0.45:
+                s = c_frac / 0.45
+                return 0.04 + 0.06 * s, 0.26 + 0.14 * s, 0.52 + 0.28 * s
+            if c_frac < 0.80:
+                s = (c_frac - 0.45) / 0.35
+                return 0.10 + 0.30 * s, 0.40 + 0.28 * s, 0.80 + 0.16 * s
+            s = (c_frac - 0.80) / 0.20
+            return 0.40 + 0.48 * s, 0.68 + 0.24 * s, 0.96 + 0.04 * s
         if t in ("ms_windows_95_gui", "ms_windows_95", "windows_95", "win95", "nostalgia"):
             # Win95 title-bar navy -> desktop teal -> silver window face.
             if c_frac < 0.5:
@@ -9038,7 +9091,13 @@ class TerminalPlayerUI:
         if os.environ.get("MP_LIQUID_GLASS") == "1":
             try:
                 loaded = _mp_visualizer_api().read_player_visualizer_state()
-                self.mp_visualizer_on = bool(loaded.get("active"))
+                # The chip follows the window. ``active`` alone left the button
+                # lit while ``visible`` was false, so the first click only
+                # wrote "still hidden" and the window never appeared.
+                self.mp_visualizer_on = (
+                    bool(loaded.get("active"))
+                    and loaded.get("visible") is not False
+                )
                 self.mp_visualizer_preset_id = int(loaded.get("preset_id") or 0)
             except Exception:
                 pass
@@ -10659,14 +10718,23 @@ class TerminalPlayerUI:
         return preset
 
     def _ensure_standalone_mp_visualizer(self, preset):
-        """Start the Linux companion if the Liquid Player has no visualizer process."""
-        if not sys.platform.startswith("linux") or os.environ.get("MP_LIQUID_VISUALIZER_STATE"):
+        """Start the companion when this Liquid Player does not already have one.
+
+        Linux and Windows. The button writes ``visible`` before this runs, so
+        a new process opens shown. A companion that is already up is shown by
+        that flag; a second process would stack another window behind the
+        player. Tests point the state file elsewhere and must not open a window.
+        """
+        if os.environ.get("MP_LIQUID_VISUALIZER_STATE"):
+            return
+        if not (sys.platform.startswith("linux") or sys.platform == "win32"):
             return
         try:
             from liquid_visualizer_session import companion_visualizer_pids
             # Only a visualizer that belongs to *this* player counts. A window
             # the user opened with Z is theirs, so it must not stop the
-            # companion from being spawned behind the player.
+            # companion from being spawned behind the player. Without /proc
+            # every visualizer counts, which is the safe direction on Windows.
             if companion_visualizer_pids(for_gui=False):
                 return
             root = Path(__file__).resolve().parent
@@ -10684,11 +10752,17 @@ class TerminalPlayerUI:
                          if k != "MP_VISUALIZER_STATE"}
             child_env["MP_VISUALIZER_COMPANION"] = "1"
             child_env.pop("MP_VISUALIZER_DETACHED", None)
+            # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP on Windows, the same
+            # flags the glass host uses. CREATE_NO_WINDOW is for decoder
+            # consoles and must not be added here.
+            popen_kw = {"env": child_env, "start_new_session": True}
+            if sys.platform == "win32":
+                popen_kw = {"env": child_env, "creationflags": 0x00000208}
             with (config_dir / "liquid_visualizer.log").open("a", encoding="utf-8") as log:
                 subprocess.Popen(
                     [sys.executable, str(script), "--preset", str(preset.get("key") or "random")],
                     cwd=str(root), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                    start_new_session=True, env=child_env, **_no_console(),
+                    **popen_kw,
                 )
         except Exception:
             pass
@@ -11729,7 +11803,7 @@ class TerminalPlayerUI:
         try:
             while self.running:
                 if not self.is_remote and self.engine: self.engine.check_track_end()
-                _win_hide_console_scrollbar()
+                _win_maintain_console_scrollbar(self)
                 self._follow_shared_theme()
                 self._follow_visualizer_preset()
                 try:

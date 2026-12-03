@@ -108,6 +108,9 @@ void main() {
     // console manager uses. Every other theme stays on the pale still-water
     // field. Into Darkness is still forced to black by voidOut below.
     float darkGlass = 1.0 - step(0.02, length(hi - vec3(0.1765)));
+    // Aqua gel #1A64C4. This theme paints a Golden Gate window instead of
+    // the shared still-water field: pinstripe, toolbar sheen, traffic lights.
+    float goldenGate = 1.0 - step(0.02, length(hi - vec3(0.1020, 0.3922, 0.7686)));
 
     vec3 water;
     if (u_hasSkin > 0.5) {
@@ -146,6 +149,23 @@ void main() {
         darkWater = mix(darkWater, panelChar, panel * 0.72);
         darkWater = mix(darkWater, titleChar, title * 0.45);
         water = mix(lightWater, darkWater, darkGlass);
+    }
+
+    if (goldenGate > 0.5) {
+        // Classic Aqua pinstripe, warped by the same frozen water so the
+        // field stays liquid glass rather than a flat desktop bitmap.
+        float stripe = sin(frag.y * 0.85 + (n - 0.5) * 1.6);
+        stripe = smoothstep(-0.2, 0.9, stripe);
+        vec3 pin = vec3(0.8941, 0.9333, 0.9725);
+        vec3 pinDeep = vec3(0.7608, 0.8627, 0.9647);
+        vec3 macWater = mix(pin, pinDeep, stripe * 0.62);
+        float grain = hash(floor(frag * 0.5));
+        macWater += (grain - 0.5) * 0.018;
+        macWater += vec3(0.62, 0.82, 1.0) * caustFine * 0.08;
+        macWater += vec3(1.0) * caust * 0.035;
+        vec3 macPanel = mix(vec3(0.8471, 0.9020, 0.9569), hi, 0.12);
+        macWater = mix(macWater, macPanel, panel * 0.62);
+        water = macWater;
     }
 
     float panelLip = 0.0;
@@ -190,6 +210,40 @@ void main() {
     vec2 lp = (m - uv) * vec2(max(u.res.w, 0.5), 1.0);
     float spec = pow(max(0.0, 1.0 - length(lp) * 1.8), 8.0);
     col += vec3(1.0) * spec * (u_hasSkin > 0.5 ? 0.36 : 0.28) * large * mix(1.0, 0.25, darkGlass);
+
+    if (goldenGate > 0.5) {
+        // Unified toolbar wash and an aluminium lip. The close disc stays
+        // where MP Liquid draws it; the traffic lights are the Mac chrome.
+        float sheen = 1.0 - smoothstep(16.0, 48.0, frag.y);
+        col = mix(col, vec3(0.9725, 0.9882, 1.0), sheen * 0.40);
+        float rule = exp(-pow((frag.y - 42.0) / 0.85, 2.0));
+        col = mix(col, vec3(0.5451, 0.6353, 0.7451), rule * 0.50);
+        col = mix(col, vec3(0.6200, 0.7000, 0.7800), large * 0.58);
+        col = mix(col, vec3(0.9300, 0.9600, 0.9900), hair * 0.72);
+
+        float lampR = max(5.5, u.res.y * 0.0085);
+        float lampGap = lampR * 2.65;
+        vec2 lamp0 = vec2(max(18.0, u.bezel.y * 0.38), max(15.0, lampR + 7.0));
+        vec2 catch = vec2(-lampR * 0.28, -lampR * 0.32);
+        vec2 c0 = lamp0;
+        vec2 c1 = lamp0 + vec2(lampGap, 0.0);
+        vec2 c2 = lamp0 + vec2(lampGap * 2.0, 0.0);
+        vec3 lampRed = vec3(1.0, 0.3725, 0.3412);
+        vec3 lampGold = vec3(0.9961, 0.7373, 0.1804);
+        vec3 lampGreen = vec3(0.1569, 0.7922, 0.2510);
+        float d0 = length(frag - c0);
+        float d1 = length(frag - c1);
+        float d2 = length(frag - c2);
+        float disc0 = smoothstep(lampR + 0.7, lampR - 1.2, d0);
+        float disc1 = smoothstep(lampR + 0.7, lampR - 1.2, d1);
+        float disc2 = smoothstep(lampR + 0.7, lampR - 1.2, d2);
+        vec3 gel0 = mix(lampRed * 0.70, vec3(1.0), smoothstep(lampR * 0.85, 0.0, length((frag - c0) - catch)) * 0.65);
+        vec3 gel1 = mix(lampGold * 0.72, vec3(1.0), smoothstep(lampR * 0.85, 0.0, length((frag - c1) - catch)) * 0.65);
+        vec3 gel2 = mix(lampGreen * 0.70, vec3(1.0), smoothstep(lampR * 0.85, 0.0, length((frag - c2) - catch)) * 0.65);
+        col = mix(col, gel0, disc0);
+        col = mix(col, gel1, disc1);
+        col = mix(col, gel2, disc2);
+    }
 
     if (u.bezel.w > 0.5) {
         float margin = max(u.bezel.x, 8.0);

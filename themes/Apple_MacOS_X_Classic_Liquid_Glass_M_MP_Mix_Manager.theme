@@ -1,0 +1,98 @@
+#Apple MacOS X Classic Liquid Glass (M) MP Mix Manager
+#Apple MacOS X Classic Liquid Glass (M)
+#MPlanetarian Golden Gate Collection
+#The Golden Gate desktop window, drawn as a Classic Aqua pane washed with
+#liquid glass. The console field is the lit pinstripe (#e4eef8). Ink is Apple
+#graphite (#1d1d1f). The selection is the Aqua gel (#1a64c4) with white text.
+#Traffic-light red, yellow and green mark the title bar. Nothing else in the
+#set uses this window.
+
+# Main background (Aqua pinstripe, liquid-glass lit)
+theme[main_bg]="#e4eef8"
+
+# Main text color (Apple label graphite)
+theme[main_fg]="#1d1d1f"
+
+# Title color for boxes (Aqua gel)
+theme[title]="#1a64c4"
+
+# Highlight color for keyboard shortcuts (deep Aqua)
+theme[hi_fg]="#004f9e"
+
+# Background color of selected item (Aqua list selection)
+theme[selected_bg]="#1a64c4"
+
+# Foreground color of selected item (white on the gel)
+theme[selected_fg]="#ffffff"
+
+# Color of inactive/disabled text (secondary label)
+theme[inactive_fg]="#6e6e73"
+
+# Color of text appearing on top of graphs
+theme[graph_text]="#1d1d1f"
+
+# Background color of the percentage meters (aluminum)
+theme[meter_bg]="#8aa4be"
+
+# Misc colors for processes box
+theme[proc_misc]="#1a64c4"
+
+# Box outline color (brushed aluminum)
+theme[cpu_box]="#8aa4be"
+
+# Memory/disks box outline color
+theme[mem_box]="#8aa4be"
+
+# Net up/down box outline color
+theme[net_box]="#8aa4be"
+
+# Processes box outline color
+theme[proc_box]="#8aa4be"
+
+# Box divider line (graphite hairline)
+theme[div_line]="#5a6e84"
+
+# Temperature graph colors (Aqua -> gold -> close red)
+theme[temp_start]="#1a64c4"
+theme[temp_mid]="#785000"
+theme[temp_end]="#b02028"
+
+# CPU graph colors (deep Aqua -> gel -> specular)
+theme[cpu_start]="#004f9e"
+theme[cpu_mid]="#1a64c4"
+theme[cpu_end]="#bee0ff"
+
+# Mem/Disk free meter
+theme[free_end]="#28ca40"
+theme[free_mid]="#147a3a"
+theme[free_start]="#004f9e"
+
+# Mem/Disk cached meter
+theme[cached_start]="#8aa4be"
+theme[cached_mid]="#1a64c4"
+theme[cached_end]="#004f9e"
+
+# Mem/Disk available meter
+theme[available_start]="#b02028"
+theme[available_mid]="#785000"
+theme[available_end]="#1a64c4"
+
+# Mem/Disk used meter
+theme[used_start]="#004f9e"
+theme[used_mid]="#1a64c4"
+theme[used_end]="#b02028"
+
+# Download graph colors
+theme[download_start]="#004f9e"
+theme[download_mid]="#1a64c4"
+theme[download_end]="#147a3a"
+
+# Upload graph colors
+theme[upload_start]="#b02028"
+theme[upload_mid]="#785000"
+theme[upload_end]="#1a64c4"
+
+# Process box color gradient
+theme[process_start]="#004f9e"
+theme[process_mid]="#1a64c4"
+theme[process_end]="#8aa4be"

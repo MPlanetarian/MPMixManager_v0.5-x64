@@ -19,6 +19,11 @@ import time
 HEADER_DRAG_PX = 90
 DOUBLE_CLICK_SEC = 0.45
 DOUBLE_CLICK_SLOP = 35
+# A caption press used to enter the modal move immediately. That loop swallows
+# WM_NCLBUTTONDBLCLK, so a double-click on the top of the window only maximized
+# on the rare press Windows failed to classify. Wait until the pointer actually
+# moves before dragging.
+DRAG_START_PX = 8
 SLIDER_BAND = 44
 SLIDER_MARGIN = 40
 
@@ -26,6 +31,7 @@ WM_WINDOWPOSCHANGED = 0x0047
 WM_SYSCOMMAND = 0x0112
 WM_NCHITTEST = 0x0084
 WM_NCLBUTTONDOWN = 0x00A1
+WM_NCLBUTTONDBLCLK = 0x00A3
 SC_SIZE = 0xF000
 SC_MOVE = 0xF010
 SC_MAXIMIZE = 0xF030
@@ -64,6 +70,8 @@ def _user32():
         dll.GetWindowRect.restype = ctypes.c_int
         dll.GetAsyncKeyState.argtypes = [ctypes.c_int]
         dll.GetAsyncKeyState.restype = ctypes.c_short
+        dll.GetDoubleClickTime.argtypes = []
+        dll.GetDoubleClickTime.restype = ctypes.c_uint
         dll.WindowFromPoint.argtypes = [_POINT]
         dll.WindowFromPoint.restype = ctypes.c_void_p
         dll.GetParent.argtypes = [ctypes.c_void_p]
@@ -184,6 +192,24 @@ def moved_origin(origin, press, cursor) -> tuple[int, int]:
     return (int(origin[0] + cursor[0] - press[0]), int(origin[1] + cursor[1] - press[1]))
 
 
+def double_click_sec() -> float:
+    """How long two caption presses still count as one double-click.
+
+    The floor stays at the historical 0.45s. Windows' own setting is longer
+    on many machines, and a press inside that setting arrives as
+    WM_NCLBUTTONDBLCLK rather than a second WM_NCLBUTTONDOWN.
+    """
+    if sys.platform != "win32":
+        return DOUBLE_CLICK_SEC
+    try:
+        ms = int(_user32().GetDoubleClickTime() or 0)
+    except Exception:
+        ms = 0
+    if ms <= 0:
+        return DOUBLE_CLICK_SEC
+    return max(DOUBLE_CLICK_SEC, ms / 1000.0)
+
+
 def left_button_held() -> bool:
     if sys.platform != "win32":
         return False
@@ -249,6 +275,8 @@ class GlassWindowDrag:
         self._in_follow = False
         self._last_caption = 0.0
         self._last_caption_at = (0, 0)
+        self._pending_move_hwnd = 0
+        self._pending_move_at = (0, 0)
         self._poll_dragging = False
         self._poll_armed = False
         self._origin = (0, 0)
@@ -273,6 +301,7 @@ class GlassWindowDrag:
             pass
         self._unsubclass()
         self._poll_dragging = False
+        self._pending_move_hwnd = 0
         self.host._os_dragging = False
 
     def update(self) -> None:
@@ -297,6 +326,7 @@ class GlassWindowDrag:
             use_poll = True
         if use_poll:
             self._poll_from_cursor()
+        self._pump_pending_move()
 
     def poll_pointer(self, held: bool, sx: int, sy: int, on_console: bool) -> str:
         """Drag the glass from the console when click-through is unavailable."""
@@ -342,6 +372,11 @@ class GlassWindowDrag:
             sx, sy = unpack_point(lparam)
             x, y, width, height = self._client_box(sx, sy)
             return self._hit_value(x, y, width, height)
+        if msg == WM_NCLBUTTONDBLCLK and int(wparam) == HTCAPTION:
+            self._pending_move_hwnd = 0
+            self._last_caption = 0.0
+            self.host.toggle_maximize()
+            return 0
         if msg == WM_NCLBUTTONDOWN and int(wparam) == HTCAPTION:
             return self._on_caption_down(hwnd, lparam)
         if msg == WM_SYSCOMMAND:
@@ -360,18 +395,40 @@ class GlassWindowDrag:
     def _on_caption_down(self, hwnd, lparam) -> int:
         sx, sy = unpack_point(lparam)
         if self._is_double_caption(sx, sy):
+            self._pending_move_hwnd = 0
             self._last_caption = 0.0
             self.host.toggle_maximize()
             return 0
         self._remember_caption(sx, sy)
         if getattr(self.host, "is_maximized", False) or self._moving:
+            self._pending_move_hwnd = 0
             return 0
+        # Remember the press and let the frame loop start the move only after
+        # the pointer leaves this spot. Starting it here ate the double-click.
+        self._pending_move_hwnd = int(hwnd)
+        self._pending_move_at = (int(sx), int(sy))
+        return 0
+
+    def _pump_pending_move(self) -> None:
+        hwnd = int(self._pending_move_hwnd or 0)
+        if not hwnd:
+            return
+        if getattr(self.host, "is_maximized", False) or not self._button_down():
+            self._pending_move_hwnd = 0
+            return
+        pos = self._cursor_pos()
+        if pos is None:
+            return
+        sx, sy = pos
+        px, py = self._pending_move_at
+        if max(abs(int(sx) - px), abs(int(sy) - py)) < DRAG_START_PX:
+            return
+        self._pending_move_hwnd = 0
         self._moving = True
         try:
             self._start_system_move(hwnd)
         finally:
             self._moving = False
-        return 0
 
     def _start_system_move(self, hwnd) -> None:
         # Call DefWindowProc directly. GLFW's own procedure does not start a move
@@ -443,6 +500,19 @@ class GlassWindowDrag:
             place = getattr(self.host, "_place_terminal", None)
             if place is None or not as_hwnd(getattr(self.host, "child_xid", 0)):
                 return
+            # Activation and z-order notices do not move the glass. Re-placing
+            # the layered console on those restacks it, blanks the menu, and
+            # starts another buffer fit. Place only when the rectangle the
+            # console would occupy has changed.
+            try:
+                origin = tuple(int(v) for v in renderer.window_pos())
+                size = tuple(int(v) for v in renderer.window_size())
+            except Exception:
+                origin, size = None, None
+            signature = (origin, size)
+            if signature == getattr(self, "_followed_sig", None):
+                return
+            self._followed_sig = signature
             try:
                 place(force=True)
             except TypeError:
@@ -542,7 +612,7 @@ class GlassWindowDrag:
     def _is_double_caption(self, sx, sy) -> bool:
         if not self._last_caption:
             return False
-        if time.monotonic() - self._last_caption >= DOUBLE_CLICK_SEC:
+        if time.monotonic() - self._last_caption >= double_click_sec():
             return False
         px, py = self._last_caption_at
         return abs(sx - px) < DOUBLE_CLICK_SLOP and abs(sy - py) < DOUBLE_CLICK_SLOP

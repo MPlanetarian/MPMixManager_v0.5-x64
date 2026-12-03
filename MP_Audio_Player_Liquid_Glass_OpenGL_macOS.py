@@ -1220,6 +1220,11 @@ class CustomGlassRenderer(LiquidGlassRendererOpenGL):
         GL.glDisable(GL.GL_BLEND)
         GL.glUseProgram(self._prog)
 
+        try:
+            from liquid_glass_slider import adopt_theme_window_opacity
+        except ImportError:
+            from scripts.liquid_glass_slider import adopt_theme_window_opacity
+        adopt_theme_window_opacity(self, theme_name)
         colors, effective_opacity, factor = get_dynamic_theme_state(theme_name, opacity)
         self.apply_clear_opacity(factor)
 

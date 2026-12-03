@@ -207,6 +207,7 @@ class TestHostsMarkTheCompanionActive(unittest.TestCase):
         """
         target = module.ensure_random_visualizer_started if companion else module.spawn_new_visualizer
         with patch.object(module.subprocess, "run", return_value=MagicMock(returncode=1)), \
+             patch.object(module.subprocess, "check_output", return_value=""), \
              patch.object(module, "_companion_already_running", return_value=False), \
              patch("subprocess.Popen") as popen:
             popen.return_value = MagicMock(pid=4242)

@@ -142,7 +142,7 @@ class TestWindows95Theme(unittest.TestCase):
         """
         res = _bash(script)
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual(res.stdout.splitlines(), ["ms_windows_95_gui", "stream_of_frequency"])
+        self.assertEqual(res.stdout.splitlines(), ["ms_windows_95_gui", "apple_macos_x_classic"])
 
     def test_btop_palette_ships_with_the_theme(self):
         self.assertTrue(THEME_FILE.is_file())

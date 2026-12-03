@@ -696,7 +696,7 @@ RED='\033[38;2;217;83;79m'; GREEN='\033[38;2;92;184;92m'; YELLOW='\033[38;2;240;
 into_darkness_void_out|into_darkness|"Into Darkness (Void Out)"|"Into Darkness"|"Void Out")
 RED='\033[38;2;200;200;200m'; GREEN='\033[38;2;200;200;200m'; YELLOW='\033[1;37m'; BLUE='\033[38;2;72;72;72m'; MAGENTA='\033[38;2;200;200;200m'; CYAN='\033[1;37m'; CURRENT_THEME="into_darkness_void_out" ;;
 retro_terminal|unix_terminal|retro_unix|old_style_unix|unix_retro|white_on_black|retro|terminal|vt100|"Old Style Unix Terminal Retro Mode (White on Black)"|"Old Style Unix Terminal Retro Mode"|"Old Style Unix Terminal")
-RED='\033[1;37m' GREEN='\033[1;37m' YELLOW='\033[1;37m'; BLUE='\033[0;37m' MAGENTA='\033[1;37m' CYAN='\033[1;37m'; CURRENT_THEME="retro_terminal" ;; the_whitest_white|whitest_white|whitest|white|"The Whitest White"|"The Whitest White Theme"|"The Whitest White MP Mix Manager") RED='\033[38;2;0;0;0m'; GREEN='\033[38;2;0;0;0m'; YELLOW='\033[38;2;0;0;0m'; BLUE='\033[38;2;0;0;0m'; MAGENTA='\033[38;2;0;0;0m'; CYAN='\033[38;2;0;0;0m'; CURRENT_THEME="the_whitest_white" ;; blood_moon|blood-moon|"blood moon"|crimson|crimson_eclipse|"crimson eclipse"|vampire|blood|blood_ruby|"blood ruby"|bloodmoon|"Blood Moon"|"Blood Moon [Crimson Eclipse]"|"Blood Moon MP Mix Manager") RED='\033[38;2;255;32;64m'; GREEN='\033[38;2;255;90;95m'; YELLOW='\033[38;2;255;154;162m'; BLUE='\033[38;2;180;0;32m'; MAGENTA='\033[38;2;220;20;60m'; CYAN='\033[38;2;255;68;85m'; CURRENT_THEME="blood_moon" ;; ms_windows_95_gui|ms_windows_95|"ms windows 95 gui"|"ms windows 95 gui (nostalgia theme)"|nostalgia|nostalgia_theme|win95|windows_95|windows95|"MS Windows 95 GUI"|"MS Windows 95 GUI (Nostalgia Theme)"|"MS Windows 95"|"Windows 95"|"Win95") RED='\033[38;2;128;0;0m'; GREEN='\033[38;2;0;90;0m'; YELLOW='\033[38;2;107;90;0m'; BLUE='\033[38;2;0;0;128m'; MAGENTA='\033[38;2;128;0;128m'; CYAN='\033[38;2;0;80;80m'; CURRENT_THEME="ms_windows_95_gui" ;; dracula|dreamworlds_neon) RED='\033[38;5;212m' GREEN='\033[38;5;84m' YELLOW='\033[38;5;228m'; BLUE='\033[38;5;62m' MAGENTA='\033[38;5;141m' CYAN='\033[38;5;117m'; CURRENT_THEME="dracula" ;; nord|ice_cold) RED='\033[38;5;167m' GREEN='\033[38;5;108m' YELLOW='\033[38;5;221m'; BLUE='\033[38;5;110m' MAGENTA='\033[38;5;139m' CYAN='\033[38;5;117m'; CURRENT_THEME="nord" ;; matrix|phosphor) RED='\033[38;5;124m' GREEN='\033[38;5;46m' YELLOW='\033[38;5;190m'; BLUE='\033[38;5;29m' MAGENTA='\033[38;5;35m' CYAN='\033[38;5;120m'; CURRENT_THEME="matrix" ;; solarized) RED='\033[38;5;166m' GREEN='\033[38;5;64m' YELLOW='\033[38;5;136m'; BLUE='\033[38;5;33m' MAGENTA='\033[38;5;125m' CYAN='\033[38;5;37m'; CURRENT_THEME="solarized" ;; tokyo) RED='\033[38;5;203m' GREEN='\033[38;5;114m' YELLOW='\033[38;5;222m'; BLUE='\033[38;5;111m' MAGENTA='\033[38;5;176m' CYAN='\033[38;5;73m'; CURRENT_THEME="tokyo" ;; monokai) RED='\033[38;5;197m' GREEN='\033[38;5;148m' YELLOW='\033[38;5;220m'; BLUE='\033[38;5;141m' MAGENTA='\033[38;5;208m' CYAN='\033[38;5;81m'; CURRENT_THEME="monokai" ;; gruvbox|retro_studio) RED='\033[38;5;167m' GREEN='\033[38;5;142m' YELLOW='\033[38;5;214m'; BLUE='\033[38;5;109m' MAGENTA='\033[38;5;175m' CYAN='\033[38;5;108m'; CURRENT_THEME="gruvbox" ;; emerald) RED='\033[38;5;204m' GREEN='\033[38;5;48m' YELLOW='\033[38;5;221m'; BLUE='\033[38;5;31m' MAGENTA='\033[38;5;78m' CYAN='\033[38;5;86m'; CURRENT_THEME="emerald" ;; classic) RED='\033[0;31m' GREEN='\033[0;32m' YELLOW='\033[0;33m'; BLUE='\033[0;34m' MAGENTA='\033[0;35m' CYAN='\033[0;36m'; CURRENT_THEME="classic" ;; cyberpunk|cyber_neon) RED='\033[38;5;196m' GREEN='\033[38;5;48m' YELLOW='\033[38;5;226m'; BLUE='\033[38;5;45m' MAGENTA='\033[38;5;198m' CYAN='\033[38;5;51m'; CURRENT_THEME="cyberpunk" ;; *) RED='\033[38;2;255;45;142m' GREEN='\033[38;2;0;242;254m' YELLOW='\033[38;2;255;215;0m'; BLUE='\033[38;2;90;130;255m' MAGENTA='\033[38;2;176;88;255m' CYAN='\033[38;2;0;242;254m'; CURRENT_THEME="dynamic_rainbow_liquid_glass" ;; esac
+RED='\033[1;37m' GREEN='\033[1;37m' YELLOW='\033[1;37m'; BLUE='\033[0;37m' MAGENTA='\033[1;37m' CYAN='\033[1;37m'; CURRENT_THEME="retro_terminal" ;; the_whitest_white|whitest_white|whitest|white|"The Whitest White"|"The Whitest White Theme"|"The Whitest White MP Mix Manager") RED='\033[38;2;0;0;0m'; GREEN='\033[38;2;0;0;0m'; YELLOW='\033[38;2;0;0;0m'; BLUE='\033[38;2;0;0;0m'; MAGENTA='\033[38;2;0;0;0m'; CYAN='\033[38;2;0;0;0m'; CURRENT_THEME="the_whitest_white" ;; blood_moon|blood-moon|"blood moon"|crimson|crimson_eclipse|"crimson eclipse"|vampire|blood|blood_ruby|"blood ruby"|bloodmoon|"Blood Moon"|"Blood Moon [Crimson Eclipse]"|"Blood Moon MP Mix Manager") RED='\033[38;2;255;32;64m'; GREEN='\033[38;2;255;90;95m'; YELLOW='\033[38;2;255;154;162m'; BLUE='\033[38;2;180;0;32m'; MAGENTA='\033[38;2;220;20;60m'; CYAN='\033[38;2;255;68;85m'; CURRENT_THEME="blood_moon" ;; ms_windows_95_gui|ms_windows_95|"ms windows 95 gui"|"ms windows 95 gui (nostalgia theme)"|nostalgia|nostalgia_theme|win95|windows_95|windows95|"MS Windows 95 GUI"|"MS Windows 95 GUI (Nostalgia Theme)"|"MS Windows 95"|"Windows 95"|"Win95") RED='\033[38;2;128;0;0m'; GREEN='\033[38;2;0;90;0m'; YELLOW='\033[38;2;107;90;0m'; BLUE='\033[38;2;0;0;128m'; MAGENTA='\033[38;2;128;0;128m'; CYAN='\033[38;2;0;80;80m'; CURRENT_THEME="ms_windows_95_gui" ;; apple_macos_x_classic|macos_x_classic|"apple macos x classic"|"apple macos x classic liquid glass"|"apple macos x classic liquid glass (m)"|golden_gate|"golden gate"|"Apple MacOS X Classic Liquid Glass (M)") RED='\033[38;2;176;32;40m'; GREEN='\033[38;2;20;122;58m'; YELLOW='\033[38;2;120;78;0m'; BLUE='\033[38;2;0;79;158m'; MAGENTA='\033[38;2;18;104;204m'; CYAN='\033[38;2;0;96;148m'; CURRENT_THEME="apple_macos_x_classic" ;; dracula|dreamworlds_neon) RED='\033[38;5;212m' GREEN='\033[38;5;84m' YELLOW='\033[38;5;228m'; BLUE='\033[38;5;62m' MAGENTA='\033[38;5;141m' CYAN='\033[38;5;117m'; CURRENT_THEME="dracula" ;; nord|ice_cold) RED='\033[38;5;167m' GREEN='\033[38;5;108m' YELLOW='\033[38;5;221m'; BLUE='\033[38;5;110m' MAGENTA='\033[38;5;139m' CYAN='\033[38;5;117m'; CURRENT_THEME="nord" ;; matrix|phosphor) RED='\033[38;5;124m' GREEN='\033[38;5;46m' YELLOW='\033[38;5;190m'; BLUE='\033[38;5;29m' MAGENTA='\033[38;5;35m' CYAN='\033[38;5;120m'; CURRENT_THEME="matrix" ;; solarized) RED='\033[38;5;166m' GREEN='\033[38;5;64m' YELLOW='\033[38;5;136m'; BLUE='\033[38;5;33m' MAGENTA='\033[38;5;125m' CYAN='\033[38;5;37m'; CURRENT_THEME="solarized" ;; tokyo) RED='\033[38;5;203m' GREEN='\033[38;5;114m' YELLOW='\033[38;5;222m'; BLUE='\033[38;5;111m' MAGENTA='\033[38;5;176m' CYAN='\033[38;5;73m'; CURRENT_THEME="tokyo" ;; monokai) RED='\033[38;5;197m' GREEN='\033[38;5;148m' YELLOW='\033[38;5;220m'; BLUE='\033[38;5;141m' MAGENTA='\033[38;5;208m' CYAN='\033[38;5;81m'; CURRENT_THEME="monokai" ;; gruvbox|retro_studio) RED='\033[38;5;167m' GREEN='\033[38;5;142m' YELLOW='\033[38;5;214m'; BLUE='\033[38;5;109m' MAGENTA='\033[38;5;175m' CYAN='\033[38;5;108m'; CURRENT_THEME="gruvbox" ;; emerald) RED='\033[38;5;204m' GREEN='\033[38;5;48m' YELLOW='\033[38;5;221m'; BLUE='\033[38;5;31m' MAGENTA='\033[38;5;78m' CYAN='\033[38;5;86m'; CURRENT_THEME="emerald" ;; classic) RED='\033[0;31m' GREEN='\033[0;32m' YELLOW='\033[0;33m'; BLUE='\033[0;34m' MAGENTA='\033[0;35m' CYAN='\033[0;36m'; CURRENT_THEME="classic" ;; cyberpunk|cyber_neon) RED='\033[38;5;196m' GREEN='\033[38;5;48m' YELLOW='\033[38;5;226m'; BLUE='\033[38;5;45m' MAGENTA='\033[38;5;198m' CYAN='\033[38;5;51m'; CURRENT_THEME="cyberpunk" ;; *) RED='\033[38;2;255;45;142m' GREEN='\033[38;2;0;242;254m' YELLOW='\033[38;2;255;215;0m'; BLUE='\033[38;2;90;130;255m' MAGENTA='\033[38;2;176;88;255m' CYAN='\033[38;2;0;242;254m'; CURRENT_THEME="dynamic_rainbow_liquid_glass" ;; esac
 # Bracketed menu numbers [ 0]. Each theme keeps its own hue. The shared
 # light-blue cyan is not reused, so changing theme always changes this colour.
 _menu_id="${theme_name}"
@@ -728,6 +728,7 @@ classic) _menu_id=classic ;;
 blood_moon|blood-moon|"blood moon"|crimson|crimson_eclipse|"crimson eclipse"|vampire|blood|blood_ruby|"blood ruby"|bloodmoon|"Blood Moon"|"Blood Moon [Crimson Eclipse]"|"Blood Moon MP Mix Manager") _menu_id=blood_moon ;;
 the_whitest_white|whitest_white|whitest|white|"The Whitest White"|"The Whitest White Theme"|"The Whitest White MP Mix Manager") _menu_id=the_whitest_white ;;
 ms_windows_95_gui|ms_windows_95|"ms windows 95 gui"|"ms windows 95 gui (nostalgia theme)"|nostalgia|nostalgia_theme|win95|windows_95|windows95|"MS Windows 95 GUI"|"MS Windows 95 GUI (Nostalgia Theme)"|"MS Windows 95"|"Windows 95"|"Win95") _menu_id=ms_windows_95_gui ;;
+apple_macos_x_classic|macos_x_classic|"apple macos x classic"|"apple macos x classic liquid glass"|"apple macos x classic liquid glass (m)"|golden_gate|"golden gate"|"Apple MacOS X Classic Liquid Glass (M)") _menu_id=apple_macos_x_classic ;;
 cyberpunk) _menu_id=cyberpunk ;; *) _menu_id=dynamic_rainbow_liquid_glass ;;
 esac
 case "$_menu_id" in
@@ -759,6 +760,7 @@ classic) _mr=99; _mg=86; _mb=35 ;;
 blood_moon) _mr=137; _mg=17; _mb=34 ;;
 the_whitest_white) _mr=0; _mg=0; _mb=0 ;;
 ms_windows_95_gui) _mr=0; _mg=0; _mb=128 ;;
+apple_macos_x_classic) _mr=0; _mg=79; _mb=158 ;;
 esac
 MENU_NUM="$(printf '\033[38;2;%s;%s;%sm' "$_mr" "$_mg" "$_mb")"
 MENU_NUM_R="$_mr"; MENU_NUM_G="$_mg"; MENU_NUM_B="$_mb"
@@ -803,6 +805,7 @@ classic) _ir=99; _ig=86; _ib=35 ;;
 blood_moon) _ir=142; _ig=0; _ib=25 ;;
 the_whitest_white) _ir=0; _ig=0; _ib=0 ;;
 ms_windows_95_gui) _ir=0; _ig=0; _ib=0 ;;
+apple_macos_x_classic) _ir=29; _ig=29; _ib=31 ;;
 *) _ir=80; _ig=67; _ib=95 ;;
 esac
 # MP Gui sits on the same glass as MP Liquid Player. The player's unselected
@@ -811,6 +814,9 @@ esac
 if [ "${MP_LIQUID_GLASS:-0}" = "1" ] || [ "${MP_GUI_SESSION:-0}" = "1" ]; then
     if [ "${_menu_id:-}" = "the_whitest_white" ]; then
         _ir=0; _ig=0; _ib=0
+    elif [ "${_menu_id:-}" = "apple_macos_x_classic" ]; then
+        # Golden Gate windows use graphite label ink on the light pane.
+        _ir=29; _ig=29; _ib=31
     else
         _ir=255; _ig=255; _ib=255
     fi
@@ -847,6 +853,7 @@ gruvbox) SEL_BAR_R=241; SEL_BAR_G=196; SEL_BAR_B=15 ;;
 classic) SEL_BAR_R=255; SEL_BAR_G=255; SEL_BAR_B=255 ;;
 blood_moon) SEL_BAR_R=255; SEL_BAR_G=32; SEL_BAR_B=64 ;;
 ms_windows_95_gui) SEL_BAR_R=0; SEL_BAR_G=0; SEL_BAR_B=128 ;;
+apple_macos_x_classic) SEL_BAR_R=26; SEL_BAR_G=100; SEL_BAR_B=196 ;;
 *) SEL_BAR_R=166; SEL_BAR_G=77; SEL_BAR_B=255 ;;
 esac
 SEL_BAR="$(printf '\033[48;2;%s;%s;%sm' "$SEL_BAR_R" "$SEL_BAR_G" "$SEL_BAR_B")"
@@ -893,6 +900,7 @@ emerald) THEME_BG_R=158; THEME_BG_G=201; THEME_BG_B=202 ;;
 classic) THEME_BG_R=199; THEME_BG_G=207; THEME_BG_B=221 ;;
 blood_moon) THEME_BG_R=204; THEME_BG_G=169; THEME_BG_B=188 ;;
 ms_windows_95_gui) THEME_BG_R=192; THEME_BG_G=192; THEME_BG_B=192 ;;
+apple_macos_x_classic) THEME_BG_R=228; THEME_BG_G=238; THEME_BG_B=248 ;;
 *) THEME_BG_R=186; THEME_BG_G=180; THEME_BG_B=220 ;;
 esac
 # Neutral console ink for the Selection: line and the EQ line. The menu rows
@@ -1361,7 +1369,7 @@ read_nav_key() {
     return 0
 }
 highlight_menu_line() {
-local key="$1" label="$2" extra="$3" color_idx="${4:-0}" _out_var="$5" box_width="${6:-74}" breath_factor="${7:-100}"; local c_mod=$(( (color_idx % 4 + 4) % 4 )); local base_r base_g base_b base_pr base_pg base_pb; local _glass=0; if [ "${MP_LIQUID_GLASS:-0}" = "1" ] || [ "${MP_GUI_SESSION:-0}" = "1" ]; then _glass=1; fi; if [ "$_glass" -eq 1 ]; then base_r="${SEL_BAR_R:-166}"; base_g="${SEL_BAR_G:-77}"; base_b="${SEL_BAR_B:-255}"; base_pr="$base_r"; base_pg="$base_g"; base_pb="$base_b"; elif [ "${CURRENT_THEME:-}" = "retro_terminal" ]; then base_r=255; base_g=255; base_b=255; base_pr=255; base_pg=255; base_pb=255; elif [ "${CURRENT_THEME:-}" = "cosmic_supernova" ]; then case "$c_mod" in 0) base_r=224; base_g=86; base_b=253; base_pr=224; base_pg=86; base_pb=253 ;; 1) base_r=0; base_g=245; base_b=212; base_pr=0; base_pg=245; base_pb=212 ;; 2) base_r=254; base_g=228; base_b=64; base_pr=254; base_pg=228; base_pb=64 ;; 3) base_r=94; base_g=96; base_b=206; base_pr=140; base_pg=160; base_pb=255 ;; esac; elif [ "${CURRENT_THEME:-}" = "dynamic_rainbow_liquid_glass" ] && [ -n "${_RAINBOW_NAV_R0:-}" ]; then case "$c_mod" in 0) base_r="${_RAINBOW_NAV_R0}"; base_g="${_RAINBOW_NAV_G0}"; base_b="${_RAINBOW_NAV_B0}"; base_pr="$base_r"; base_pg="$base_g"; base_pb="$base_b" ;; 1) base_r="${_RAINBOW_NAV_R1}"; base_g="${_RAINBOW_NAV_G1}"; base_b="${_RAINBOW_NAV_B1}"; base_pr="$base_r"; base_pg="$base_g"; base_pb="$base_b" ;; 2) base_r="${_RAINBOW_NAV_R2}"; base_g="${_RAINBOW_NAV_G2}"; base_b="${_RAINBOW_NAV_B2}"; base_pr="$base_r"; base_pg="$base_g"; base_pb="$base_b" ;; 3) base_r="${_RAINBOW_NAV_R3}"; base_g="${_RAINBOW_NAV_G3}"; base_b="${_RAINBOW_NAV_B3}"; base_pr="${_RAINBOW_NAV_PR}"; base_pg="${_RAINBOW_NAV_PG}"; base_pb="${_RAINBOW_NAV_PB}" ;; esac; else case "$c_mod" in 0) base_r=247; base_g=37; base_b=133; base_pr=247; base_pg=37; base_pb=133 ;; 1) base_r=0; base_g=229; base_b=255; base_pr=0; base_pg=229; base_pb=255 ;; 2) base_r=255; base_g=140; base_b=0; base_pr=255; base_pg=140; base_pb=0 ;; 3) base_r=88; base_g=98; base_b=118; base_pr=160; base_pg=175; base_pb=205 ;; esac; fi; local bf="${breath_factor:-100}"; [ "$bf" -lt 15 ] && bf=15; [ "$bf" -gt 100 ] && bf=100; local r=$(( base_r * bf / 100 )) g=$(( base_g * bf / 100 )) b=$(( base_b * bf / 100 )) pr=$(( base_pr * bf / 100 )) pg=$(( base_pg * bf / 100 )) pb=$(( base_pb * bf / 100 )); local bg="\033[48;2;${r};${g};${b}m" ptr_col="\033[1;38;2;${pr};${pg};${pb}m" fg_key fg_lbl; fg_key="\033[1;38;2;255;255;255m"; fg_lbl="\033[1;38;2;255;255;255m"; local rst="\033[0m" ptr="${ptr_col} ▶ ❯${rst}"; printf -v formatted_key "[%2s]" "$key"; local line_content="${bg}${fg_key} ${formatted_key} ${fg_lbl}${label}${rst}"; local raw_len=$(( 1 + ${#formatted_key} + 1 + ${#label} )); local target_w=$(( box_width - 6 )); local pad_len=$(( target_w - raw_len )); [ "$pad_len" -lt 1 ] && pad_len=1; local pad_spaces; printf -v pad_spaces '%*s' "$pad_len" ''; local line_out="${ptr}${line_content}${pad_spaces} ${rst}\033[K"; if [ -n "$_out_var" ]; then printf -v "$_out_var" "%s" "$line_out"; else printf "%b\n" "$line_out"; fi
+local key="$1" label="$2" extra="$3" color_idx="${4:-0}" _out_var="$5" box_width="${6:-74}" breath_factor="${7:-100}"; local c_mod=$(( (color_idx % 4 + 4) % 4 )); local base_r base_g base_b base_pr base_pg base_pb; local _glass=0; if [ "${MP_LIQUID_GLASS:-0}" = "1" ] || [ "${MP_GUI_SESSION:-0}" = "1" ]; then _glass=1; fi; if [ "$_glass" -eq 1 ]; then base_r="${SEL_BAR_R:-166}"; base_g="${SEL_BAR_G:-77}"; base_b="${SEL_BAR_B:-255}"; base_pr="$base_r"; base_pg="$base_g"; base_pb="$base_b"; elif [ "${CURRENT_THEME:-}" = "retro_terminal" ]; then base_r=255; base_g=255; base_b=255; base_pr=255; base_pg=255; base_pb=255; elif [ "${CURRENT_THEME:-}" = "apple_macos_x_classic" ]; then base_r=26; base_g=100; base_b=196; base_pr=255; base_pg=255; base_pb=255; elif [ "${CURRENT_THEME:-}" = "cosmic_supernova" ]; then case "$c_mod" in 0) base_r=224; base_g=86; base_b=253; base_pr=224; base_pg=86; base_pb=253 ;; 1) base_r=0; base_g=245; base_b=212; base_pr=0; base_pg=245; base_pb=212 ;; 2) base_r=254; base_g=228; base_b=64; base_pr=254; base_pg=228; base_pb=64 ;; 3) base_r=94; base_g=96; base_b=206; base_pr=140; base_pg=160; base_pb=255 ;; esac; elif [ "${CURRENT_THEME:-}" = "dynamic_rainbow_liquid_glass" ] && [ -n "${_RAINBOW_NAV_R0:-}" ]; then case "$c_mod" in 0) base_r="${_RAINBOW_NAV_R0}"; base_g="${_RAINBOW_NAV_G0}"; base_b="${_RAINBOW_NAV_B0}"; base_pr="$base_r"; base_pg="$base_g"; base_pb="$base_b" ;; 1) base_r="${_RAINBOW_NAV_R1}"; base_g="${_RAINBOW_NAV_G1}"; base_b="${_RAINBOW_NAV_B1}"; base_pr="$base_r"; base_pg="$base_g"; base_pb="$base_b" ;; 2) base_r="${_RAINBOW_NAV_R2}"; base_g="${_RAINBOW_NAV_G2}"; base_b="${_RAINBOW_NAV_B2}"; base_pr="$base_r"; base_pg="$base_g"; base_pb="$base_b" ;; 3) base_r="${_RAINBOW_NAV_R3}"; base_g="${_RAINBOW_NAV_G3}"; base_b="${_RAINBOW_NAV_B3}"; base_pr="${_RAINBOW_NAV_PR}"; base_pg="${_RAINBOW_NAV_PG}"; base_pb="${_RAINBOW_NAV_PB}" ;; esac; else case "$c_mod" in 0) base_r=247; base_g=37; base_b=133; base_pr=247; base_pg=37; base_pb=133 ;; 1) base_r=0; base_g=229; base_b=255; base_pr=0; base_pg=229; base_pb=255 ;; 2) base_r=255; base_g=140; base_b=0; base_pr=255; base_pg=140; base_pb=0 ;; 3) base_r=88; base_g=98; base_b=118; base_pr=160; base_pg=175; base_pb=205 ;; esac; fi; local bf="${breath_factor:-100}"; [ "$bf" -lt 15 ] && bf=15; [ "$bf" -gt 100 ] && bf=100; local r=$(( base_r * bf / 100 )) g=$(( base_g * bf / 100 )) b=$(( base_b * bf / 100 )) pr=$(( base_pr * bf / 100 )) pg=$(( base_pg * bf / 100 )) pb=$(( base_pb * bf / 100 )); local bg="\033[48;2;${r};${g};${b}m" ptr_col="\033[1;38;2;${pr};${pg};${pb}m" fg_key fg_lbl; fg_key="\033[1;38;2;255;255;255m"; fg_lbl="\033[1;38;2;255;255;255m"; local rst="\033[0m" ptr="${ptr_col} ▶ ❯${rst}"; printf -v formatted_key "[%2s]" "$key"; local line_content="${bg}${fg_key} ${formatted_key} ${fg_lbl}${label}${rst}"; local raw_len=$(( 1 + ${#formatted_key} + 1 + ${#label} )); local target_w=$(( box_width - 6 )); local pad_len=$(( target_w - raw_len )); [ "$pad_len" -lt 1 ] && pad_len=1; local pad_spaces; printf -v pad_spaces '%*s' "$pad_len" ''; local line_out="${ptr}${line_content}${pad_spaces} ${rst}\033[K"; if [ -n "$_out_var" ]; then printf -v "$_out_var" "%s" "$line_out"; else printf "%b\n" "$line_out"; fi
 }
 
 _start_win_cursor_hider() {
@@ -2951,7 +2959,7 @@ CHAR:+|CHAR:=)
 if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --pitch-up &>/dev/null &
 ;; CHAR:-|CHAR:_) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --pitch-down &>/dev/null &
 ;; CHAR:0) if [ "$search_mode" -eq 1 ]; then search_query+="0"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local has_exact_0=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "0" ]; then has_exact_0=1; break; fi; done; if [ "$has_exact_0" -eq 1 ]; then cleanup_submenu_screen; clear; REPLY="0"; return 0; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --pitch-reset &>/dev/null &
-;; UP) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx - 1 + total_opts) % total_opts )) -1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_UP) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; DOWN) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx + 1) % total_opts )) 1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_DOWN) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; HOME) cur_idx=0; while [ "$cur_idx" -lt "$total_opts" ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx++)); done; typed_buffer="" ;; END) cur_idx=$(( total_opts - 1 )); while [ "$cur_idx" -ge 0 ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx--)); done; typed_buffer=""; ;; ENTER) cleanup_submenu_screen; clear; if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; elif [ -n "$typed_buffer" ]; then REPLY="$typed_buffer"; else IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; fi; return 0 ;; ESC) if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then search_mode=0; search_query=""; _MENU_FRAME_FRESH=0; continue; fi; cleanup_submenu_screen; clear; REPLY="ESC"; return 0 ;; BACKSPACE) if [ "$search_mode" -eq 1 ]; then search_query="${search_query%?}"; if [ -n "$search_query" ]; then _find_menu_search_match "$search_query" 0 1; fi; _MENU_FRAME_FRESH=0; continue; fi; typed_buffer="${typed_buffer%?}"; ;; CHAR:*) local ch="${key_action#CHAR:}"; if [ "$search_mode" -eq 1 ]; then search_query+="$ch"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; if [ "$ch" = "c" ] || [ "$ch" = "C" ]; then local has_exact_c=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "c" ] || [ "$o_key" = "C" ]; then has_exact_c=1; break; fi; done; if [ "$has_exact_c" -eq 0 ]; then cycle_menu_theme; typed_buffer=""; last_term_lines=0; _last_menu_frame=""; _MENU_FRAME_FRESH=0; continue; fi; fi; if [ "${_NAV_WIN_CON:-0}" -eq 1 ] && [[ "$ch" == "A" || "$ch" == "B" ]] && _nav_just_arrowed; then continue; fi; if [ -z "$typed_buffer" ] && { [ "$ch" = "b" ] || [ "$ch" = "B" ]; }; then local has_exact_b=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "b" ] || [ "$o_key" = "B" ]; then has_exact_b=1; break; fi; done; if [ "$has_exact_b" -eq 0 ]; then cleanup_submenu_screen; enter_manager_bash_terminal; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _nav_mouse_enable; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background; printf '\033[?25l\033[?12l\033[?7l'; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; last_term_lines=0; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "p" ] || [ "$ch" = "P" ]); then local has_exact_p=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "p" ] || [ "$o_key" = "P" ]; then has_exact_p=1; break; fi; done; if [ "$has_exact_p" -eq 0 ]; then cleanup_submenu_screen; manage_mp_audio_player; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background; printf '\033[?25l\033[?12l\033[?7l'; clear; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "f" ] || [ "$ch" = "F" ]) && [ "${MP_PLAYER_ACTIVE:-0}" -eq 1 ]; then local has_exact_f=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "f" ] || [ "$o_key" = "F" ]; then has_exact_f=1; break; fi; done; if [ "$has_exact_f" -eq 0 ]; then local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --open-file-manager &>/dev/null &
+;; UP) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx - 1 + total_opts) % total_opts )) -1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_UP) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; DOWN) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx + 1) % total_opts )) 1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_DOWN) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; HOME) cur_idx=0; while [ "$cur_idx" -lt "$total_opts" ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx++)); done; typed_buffer="" ;; END) cur_idx=$(( total_opts - 1 )); while [ "$cur_idx" -ge 0 ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx--)); done; typed_buffer=""; ;; ENTER) cleanup_submenu_screen; clear; if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; elif [ -n "$typed_buffer" ]; then REPLY="$typed_buffer"; else IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; fi; return 0 ;; ESC) if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then search_mode=0; search_query=""; _MENU_FRAME_FRESH=0; continue; fi; cleanup_submenu_screen; clear; REPLY="ESC"; return 0 ;; BACKSPACE) if [ "$search_mode" -eq 1 ]; then search_query="${search_query%?}"; if [ -n "$search_query" ]; then _find_menu_search_match "$search_query" 0 1; fi; _MENU_FRAME_FRESH=0; continue; fi; typed_buffer="${typed_buffer%?}"; ;; CHAR:*) local ch="${key_action#CHAR:}"; if [ "$search_mode" -eq 1 ]; then search_query+="$ch"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; if [ "$ch" = "c" ] || [ "$ch" = "C" ]; then local has_exact_c=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "c" ] || [ "$o_key" = "C" ]; then has_exact_c=1; break; fi; done; if [ "$has_exact_c" -eq 0 ]; then cycle_menu_theme; typed_buffer=""; last_term_lines=0; _last_menu_frame=""; _MENU_FRAME_FRESH=0; continue; fi; fi; if [ "${_NAV_WIN_CON:-0}" -eq 1 ] && [[ "$ch" == "A" || "$ch" == "B" ]] && _nav_just_arrowed; then continue; fi; if [ -z "$typed_buffer" ] && { [ "$ch" = "b" ] || [ "$ch" = "B" ]; }; then local has_exact_b=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "b" ] || [ "$o_key" = "B" ]; then has_exact_b=1; break; fi; done; if [ "$has_exact_b" -eq 0 ]; then cleanup_submenu_screen; enter_manager_bash_terminal; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _nav_mouse_enable; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background; printf '\033[?25l\033[?12l\033[?7l'; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; last_term_lines=0; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "p" ] || [ "$ch" = "P" ]); then local has_exact_p=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "p" ] || [ "$o_key" = "P" ]; then has_exact_p=1; break; fi; done; if [ "$has_exact_p" -eq 0 ]; then cleanup_submenu_screen; manage_mp_audio_player; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _CLI_THEME_BG_HEX=""; _CLI_ALT_SCREEN=0; _apply_cli_theme_background; printf '\033[?25l\033[?12l\033[?7l'; clear; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "f" ] || [ "$ch" = "F" ]) && [ "${MP_PLAYER_ACTIVE:-0}" -eq 1 ]; then local has_exact_f=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "f" ] || [ "$o_key" = "F" ]; then has_exact_f=1; break; fi; done; if [ "$has_exact_f" -eq 0 ]; then local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --open-file-manager &>/dev/null &
 continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "x" ] || [ "$ch" = "X" ]); then local has_exact_x=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "x" ] || [ "$o_key" = "X" ]; then has_exact_x=1; break; fi; done; if [ "$has_exact_x" -eq 0 ]; then launch_mp_liquid_mixer --quiet; _MENU_FRAME_FRESH=0; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "w" ] || [ "$ch" = "W" ]) && [ "${MP_GUI_SESSION:-0}" = "1" ]; then local has_exact_w=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "w" ] || [ "$o_key" = "W" ]; then has_exact_w=1; break; fi; done; if [ "$has_exact_w" -eq 0 ]; then mp_black_glass_open; _MENU_FRAME_FRESH=0; continue; fi; fi; typed_buffer+="$ch"; local m_idx=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "$typed_buffer" ] || [ "${o_key,,}" = "${typed_buffer,,}" ]; then cur_idx=$m_idx; break; fi; ((m_idx++)); done; if [ "$typed_buffer" = "q" ] || [ "$typed_buffer" = "Q" ]; then cleanup_submenu_screen; clear; REPLY="$typed_buffer"; return 0; fi ;; esac; done
 }
 load_theme() {
@@ -3414,6 +3422,104 @@ end repeat
 end repeat
 end tell" >/dev/null 2>&1 || true
 }
+# Git bash swallows OSC 11 once it has printed ?1049h, so a C press left every
+# pane in this window on the profile colour. Play DJ Mixes is native Python and
+# writes the same bytes to CONOUT$, which Windows Terminal applies. Do that
+# here. ?1049h goes out once: repeating it clears the screen.
+_wt_theme_python() {
+    local py="${MP_PY_BIN:-}"
+    case "$py" in
+        ''|*[Ww]indows[Aa]pps*) py="" ;;
+    esac
+    if [ -z "$py" ] && declare -F mp_python_bin >/dev/null 2>&1; then
+        py="$(mp_python_bin 2>/dev/null || true)"
+        case "$py" in
+            ''|*[Ww]indows[Aa]pps*|python3) py="" ;;
+        esac
+    fi
+    # load_theme() runs before MP_PY_BIN is assigned. The desktop shortcut's
+    # first paint still has to reach CONOUT$, so use the venv directly.
+    if [ -z "$py" ] && [ -n "${SCRIPT_DIR:-}" ] && [ -f "${SCRIPT_DIR}/venv/Scripts/python.exe" ]; then
+        py="${SCRIPT_DIR}/venv/Scripts/python.exe"
+    fi
+    if [ -z "$py" ] && [ -n "${SCRIPT_DIR:-}" ] && [ -x "${SCRIPT_DIR}/venv/bin/python3" ]; then
+        py="${SCRIPT_DIR}/venv/bin/python3"
+    fi
+    [ -n "$py" ] || return 1
+    printf '%s' "$py"
+}
+_wt_paint_theme_osc() {
+    local hex="$1" fhex="$2" seq="" py="" enter=0
+    if [ "${_CLI_ALT_SCREEN:-0}" != "1" ]; then
+        seq=$'\033[?1049h'
+        enter=1
+    fi
+    printf -v seq '%s\033]11;#%s\007\033]11;#%s\033\\' "$seq" "$hex" "$hex"
+    if [ -n "$fhex" ]; then
+        printf -v seq '%s\033]10;#%s\007\033]10;#%s\033\\' "$seq" "$fhex" "$fhex"
+    fi
+    py="$(_wt_theme_python 2>/dev/null || true)"
+    if [ -z "$py" ]; then
+        # No native writer. OSC alone still recolours this host. Printing
+        # ?1049h from bash is what stops the colour from changing.
+        printf '\033]11;#%s\007\033]11;#%s\033\\' "$hex" "$hex"
+        return
+    fi
+    # Stdin, not a temp path. Git bash's /tmp is an MSYS path the venv
+    # interpreter cannot open, and a failed open used to exit 0 so the
+    # colour was never sent and the alt-screen flag stuck on.
+    if printf '%s' "$seq" | "$py" -c '
+import sys, ctypes
+from ctypes import wintypes
+data = sys.stdin.buffer.read()
+if not data:
+    raise SystemExit(1)
+k = ctypes.WinDLL("kernel32", use_last_error=True)
+k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+k.CreateFileW.restype = wintypes.HANDLE
+k.WriteFile.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+k.WriteFile.restype = wintypes.BOOL
+k.CloseHandle.argtypes = [wintypes.HANDLE]
+h = k.CreateFileW("CONOUT$", 0x40000000, 1 | 2, None, 3, 0, None)
+if h in (0, None, -1, 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF):
+    raise SystemExit(1)
+n = wintypes.DWORD()
+ok = k.WriteFile(h, data, len(data), ctypes.byref(n), None)
+k.CloseHandle(h)
+if not ok or n.value != len(data):
+    raise SystemExit(1)
+' 2>/dev/null; then
+        if [ "$enter" = "1" ]; then
+            _CLI_ALT_SCREEN=1
+        fi
+    else
+        printf '\033]11;#%s\007\033]11;#%s\033\\' "$hex" "$hex"
+    fi
+}
+_wt_leave_alt_screen() {
+    _CLI_ALT_SCREEN=0
+    [ -n "${WT_SESSION:-}" ] && [ -t 1 ] || return 0
+    local py=""
+    py="$(_wt_theme_python 2>/dev/null || true)"
+    [ -n "$py" ] || return 0
+    "$py" -c '
+import ctypes
+from ctypes import wintypes
+k = ctypes.WinDLL("kernel32", use_last_error=True)
+k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+k.CreateFileW.restype = wintypes.HANDLE
+k.WriteFile.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+k.WriteFile.restype = wintypes.BOOL
+k.CloseHandle.argtypes = [wintypes.HANDLE]
+h = k.CreateFileW("CONOUT$", 0x40000000, 1 | 2, None, 3, 0, None)
+if h in (0, None, -1, 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF):
+    raise SystemExit(0)
+data = b"\033]111\007\033[?1049l"
+n = wintypes.DWORD()
+k.WriteFile(h, data, len(data), ctypes.byref(n), None)
+k.CloseHandle(h)
+' 2>/dev/null || true
+}
 _apply_cli_theme_background() {
     # The glass hosts draw their own pane. OSC 11 would paint over it.
     if [ "${MP_LIQUID_GLASS:-0}" = "1" ] || [ "${MP_GUI_SESSION:-0}" = "1" ]; then
@@ -3433,11 +3539,12 @@ _apply_cli_theme_background() {
     if [[ "$fr" =~ ^[0-9]+$ && "$fg" =~ ^[0-9]+$ && "$fb" =~ ^[0-9]+$ ]]; then
         printf -v fhex '%02x%02x%02x' "$fr" "$fg" "$fb"
     fi
-    if [ -t 1 ] || [ "${MP_CLI_THEME_BG_FORCE:-}" = "1" ]; then
-        # Windows Terminal keeps the profile colour for default cells on the
-        # primary buffer. OSC 11 changes the pane on the alternate screen,
-        # which is why C works in Play DJ Mixes and not on this menu. Enter
-        # that screen first, then paint. ?1049h is a no-op when already there.
+    if [ -n "${WT_SESSION:-}" ] && [ -t 1 ]; then
+        # Bash must not print ?1049h here. On Windows Terminal that sequence
+        # from Git bash stops OSC 11 reaching the pane, so C changes the menu
+        # ink and leaves every background where it was.
+        _wt_paint_theme_osc "$hex" "$fhex"
+    elif [ -t 1 ] || [ "${MP_CLI_THEME_BG_FORCE:-}" = "1" ]; then
         # BEL for xterm, VTE, Windows Terminal, iTerm. ST for Konsole and kitty.
         printf '\033[?1049h\033]11;#%s\007\033]11;#%s\033\\' "$hex" "$hex"
         if [ -n "$fhex" ]; then
@@ -3458,6 +3565,7 @@ _restore_cli_theme_background() {
     _CLI_THEME_BG_HEX=""
     [ -t 1 ] || return 0
     _restore_konsole_theme_scheme
+    _wt_leave_alt_screen
     printf '\033]111\007' 2>/dev/null || true
     _apply_windows_console_background 0 0 0 restore
     _apply_macos_terminal_background 0 0 0 restore
@@ -3496,6 +3604,7 @@ local -a _cycle=(
     into_darkness_void_out
     blood_moon
     ms_windows_95_gui
+    apple_macos_x_classic
 )
 local cur="${CURRENT_THEME:-}"
 case "$cur" in
@@ -3509,6 +3618,7 @@ case "$cur" in
     classic) cur="retro_terminal" ;;
     blood_moon|blood-moon|crimson|vampire) cur="blood_moon" ;;
     ms_windows_95_gui|ms_windows_95|windows_95|windows95|win95|nostalgia) cur="ms_windows_95_gui" ;;
+    apple_macos_x_classic|macos_x_classic|golden_gate) cur="apple_macos_x_classic" ;;
 esac
 local i n=${#_cycle[@]} next=0
 for ((i=0; i<n; i++)); do
@@ -3531,6 +3641,7 @@ case "$th" in
     retro_linux_memories)  tn="Retro_Linux_Memories_MP_Mix_Manager" ;;
     blood_moon)            tn="Blood_Moon_MP_Mix_Manager" ;;
     ms_windows_95_gui)     tn="MS_Windows_95_GUI_MP_Mix_Manager" ;;
+    apple_macos_x_classic) tn="Apple_MacOS_X_Classic_Liquid_Glass_M_MP_Mix_Manager" ;;
     the_whitest_white)     tn="The_Whitest_White_MP_Mix_Manager" ;;
     *) return 0 ;;
 esac
@@ -8800,7 +8911,7 @@ manage_themes() {
 # dark chip keeps that white readable on the light tints and the dark panes.
 local _tw=$'\033[1;48;2;20;20;28;38;2;255;255;255m'
 while true; do
-    local m1="" m2="" m3="" m4="" m5="" m6="" m7="" m8="" m9="" m10="" m11="" m12="" m13="" m14="" m15="" m16="" m17="" m18="" m19="" m20="" m21="" m22="" m23=""
+    local m1="" m2="" m3="" m4="" m5="" m6="" m7="" m8="" m9="" m10="" m11="" m12="" m13="" m14="" m15="" m16="" m17="" m18="" m19="" m20="" m21="" m22="" m23="" m24=""
     case "$CURRENT_THEME" in
         dreamworlds)                    m1=" ${_tw}★ ACTIVE${NC}" ;;
         dreamworlds_ultra)              m2=" ${_tw}★ ACTIVE (DEFAULT)${NC}" ;;
@@ -8825,6 +8936,7 @@ while true; do
         blood_moon)                     m21=" ${_tw}★ ACTIVE (BLOOD MOON)${NC}" ;;
         into_darkness_void_out)         m22=" ${_tw}★ ACTIVE (INTO DARKNESS)${NC}" ;;
         ms_windows_95_gui)              m23=" ${_tw}★ ACTIVE (WINDOWS 95)${NC}" ;;
+        apple_macos_x_classic)          m24=" ${_tw}★ ACTIVE (MAC OS X)${NC}" ;;
     esac
     local opts=(
         "1|MPlanetarian Dreamworlds|[Sweet Hot Pink, Electric Cyan, Lavender & Violet]${m1}"
@@ -8850,6 +8962,7 @@ while true; do
         "21|Blood Moon [Crimson Eclipse]|[Vivid Blood Crimson, Scarlet & Dark Ruby Wine Pane]${m21}"
         "22|Into Darkness (Void Out)|[Void-out black pane, white ink • MP Liquid Mixer default]${m22}"
         "23|MS Windows 95 GUI (Nostalgia Theme)|[Win95 Title-Bar Navy, Desktop Teal & Silver Window Face]${m23}"
+        "24|Apple MacOS X Classic Liquid Glass (M)|[Golden Gate Window • Aqua Gel Selection • Traffic Lights • Liquid-Glass Pinstripe]${m24}"
         "0|Return to Main Menu|(or Esc / q)"
     )
     run_interactive_submenu "Themes & Color Palette Switcher" "  ${_tw}Current Active Theme: ${CURRENT_THEME}${NC}\n" opts 0
@@ -8901,6 +9014,8 @@ while true; do
             save_theme "into_darkness_void_out"; echo -e "\n${_tw}✓ Theme switched to Into Darkness (Void Out)!${NC}"; sleep 0.8 ;;
         23|ms_windows_95_gui|ms_windows_95|windows_95|windows95|win95|nostalgia|nostalgia_theme|"ms windows 95 gui"|"MS Windows 95 GUI"|"MS Windows 95 GUI (Nostalgia Theme)"|"Windows 95"|"Win95")
             save_theme "ms_windows_95_gui"; echo -e "\n${_tw}✓ Theme switched to MS Windows 95 GUI (Nostalgia Theme)!${NC}"; sleep 0.8 ;;
+        24|apple_macos_x_classic|macos_x_classic|golden_gate|"golden gate"|"apple macos x classic"|"apple macos x classic liquid glass"|"Apple MacOS X Classic Liquid Glass (M)")
+            save_theme "apple_macos_x_classic"; echo -e "\n${_tw}✓ Theme switched to Apple MacOS X Classic Liquid Glass (M)!${NC}"; sleep 0.8 ;;
         0|[bB]|[qQ]|ESC) return 0 ;;
         *) echo -e "\n${RED}Invalid choice!${NC}"; sleep 1.2 ;;
     esac
@@ -11206,6 +11321,24 @@ _mp_console_icons() {
     text="${text//🪐/[PLANET]}"
     printf '%s' "$text"
 }
+# Title fill for Apple MacOS X Classic Liquid Glass (M).
+# Three traffic lights take six columns of the left pad. The title stays
+# graphite. The caller paints the Aqua frame around this fill.
+_macos_classic_title_fill() {
+    local pad_left="$1" title="$2" sp_right="$3" nc="$4"
+    local ink=$'\033[1;38;2;29;29;31m'
+    local lr=$'\033[38;2;255;95;87m' ly=$'\033[38;2;254;188;46m' lg=$'\033[38;2;40;202;64m'
+    local lights="${lr}●${nc} ${ly}●${nc} ${lg}●${nc} "
+    local light_cols=6 sp_left="" sp_rest=""
+    if [ "${pad_left:-0}" -ge "$light_cols" ]; then
+        local rest=$(( pad_left - light_cols ))
+        [ "$rest" -gt 0 ] && printf -v sp_rest '%*s' "$rest" ''
+        printf '%s' "${lights}${sp_rest}${ink}${title}${nc}${sp_right}"
+    else
+        [ "${pad_left:-0}" -gt 0 ] && printf -v sp_left '%*s' "$pad_left" ''
+        printf '%s' "${sp_left}${ink}${title}${nc}${sp_right}"
+    fi
+}
 render_main_header() {
 local cur_box_w="${1:-}" _hdr_cap; _set_menu_box_width _hdr_cap "${_TERM_COLS:-80}"; [[ -z "$cur_box_w" || "$cur_box_w" -gt "$_hdr_cap" ]] && cur_box_w="$_hdr_cap"; (( cur_box_w < 1 )) && cur_box_w=1;
 local inner_w=$(( cur_box_w - 2 )) text_w=$(( cur_box_w - 4 ))
@@ -11272,6 +11405,10 @@ elif [ -n "$_mode_plain" ]; then
     _mode_paint="${BOLD}${CYAN}"
 fi
 local _title_fill="${sp_left}${b_mag}${title}${NC}${sp_right}"
+# Golden Gate title bar: traffic lights on the left, graphite title, Aqua frame.
+if [ "${CURRENT_THEME:-}" = "apple_macos_x_classic" ]; then
+    _title_fill="$(_macos_classic_title_fill "$pad_left" "$title" "$sp_right" "$NC")"
+fi
 [ "$_mode_in_title" -eq 1 ] && _title_fill="${_title_fill} ${_mode_paint}${_mode_plain}${NC}"
 local hdr="  ${b_mag}╭${h_border}╮${NC}
   ${b_mag}│${NC} ${_title_fill} ${b_mag}│${NC}

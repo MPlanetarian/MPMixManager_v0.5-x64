@@ -500,6 +500,30 @@ THEMES: Dict[str, Dict[str, Any]] = {
         "badge_color": "#ffffff",
         "eq_bar": "#000080",
         "eq_peak": "#008080",
+    },
+    "apple_macos_x_classic": {
+        "id": "apple_macos_x_classic",
+        "name": "Apple MacOS X Classic Liquid Glass (M)",
+        # A Golden Gate window card on the Aqua desktop. The card is the lit
+        # pinstripe at 90%, which is the transparency this theme uses.
+        "bg": "#3d6ea8",
+        "card_bg": "rgba(228, 238, 248, 0.90)",
+        "card_border": "rgba(26, 100, 196, 0.45)",
+        "card_shadow": "0 18px 40px rgba(20, 40, 70, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.85)",
+        "text_main": "#1d1d1f",
+        "text_dim": "#6e6e73",
+        "accent_primary": "#1a64c4",
+        "accent_secondary": "#004f9e",
+        "accent_tertiary": "#8aa4be",
+        "accent_crimson": "#ff5f57",
+        "header_gradient": "linear-gradient(180deg, rgba(255,255,255,0.92) 0%, #d5e6f6 100%)",
+        "btn_gradient": "linear-gradient(180deg, #5aa2f0 0%, #1a64c4 55%, #0e4f9e 100%)",
+        "btn_shadow": "0 1px 0 rgba(255,255,255,0.65) inset, 0 6px 14px rgba(26, 100, 196, 0.35)",
+        "progress_fill": "linear-gradient(90deg, #004f9e, #1a64c4, #bee0ff)",
+        "badge_bg": "#1a64c4",
+        "badge_color": "#ffffff",
+        "eq_bar": "#1a64c4",
+        "eq_peak": "#bee0ff",
     }
 }
 
@@ -576,6 +600,13 @@ THEME_ALIASES: Dict[str, str] = {
     "windows 95": "ms_windows_95_gui",
     "win95": "ms_windows_95_gui",
     "nostalgia": "ms_windows_95_gui",
+    "apple_macos_x_classic": "apple_macos_x_classic",
+    "apple macos x classic": "apple_macos_x_classic",
+    "apple macos x classic liquid glass": "apple_macos_x_classic",
+    "apple macos x classic liquid glass (m)": "apple_macos_x_classic",
+    "macos_x_classic": "apple_macos_x_classic",
+    "golden_gate": "apple_macos_x_classic",
+    "golden gate": "apple_macos_x_classic",
 }
 
 CLI_THEME: Optional[str] = None

@@ -322,7 +322,21 @@ class GlassHost:
         return gx + m, gy + m, max(32, w - 2 * m), max(32, h - 2 * m - self._slider_strip())
 
     def _place_terminal(self):
-        x, y, iw, ih = self._well_rect()
+        rect = self._well_rect()
+        if rect == getattr(self, "_last_well", None):
+            return
+        self._last_well = rect
+        # Refit the buffer when the console's cell grid changes. A move keeps
+        # the same grid; refitting it rewrote the screen and blanked the menu.
+        # The old loop attached every half second for the whole session and
+        # stalled every key.
+        size = tuple(rect[2:4]) if len(rect) >= 4 else None
+        if size != getattr(self, "_console_fit_size", None):
+            self._console_fit_size = size
+            now = time.monotonic()
+            self._console_fit_until = now + 1.6
+            self._console_fit_at = 0.0
+        x, y, iw, ih = rect
         if self.gtk_window is not None:
             ix, iy, iiw, iih = int(x), int(y), int(iw), int(ih)
             self.gtk_window.move(ix, iy)
@@ -390,6 +404,13 @@ class GlassHost:
             from liquid_glass_slider import DEFAULT_OPACITY, GlassSlider
         except ImportError:
             from scripts.liquid_glass_slider import DEFAULT_OPACITY, GlassSlider
+        try:
+            from liquid_glass_slider import adopt_theme_window_opacity
+            from liquid_glass_opengl import read_player_theme as _theme_now
+        except ImportError:
+            from scripts.liquid_glass_slider import adopt_theme_window_opacity
+            from scripts.liquid_glass_opengl import read_player_theme as _theme_now
+        adopt_theme_window_opacity(self, _theme_now())
         opacity = float(getattr(self, "clear_opacity", DEFAULT_OPACITY) or DEFAULT_OPACITY)
         slider = GlassSlider(opacity=opacity, on_change=self._on_slider_change)
         if slider.attach(Gtk, Gdk, parent=self.gtk_window):
@@ -1016,7 +1037,6 @@ class GlassHost:
         down = dragging = False
         origin, press_screen, theme, theme_at = r.window_pos(), (0, 0), read_player_theme(), 0.0
         monotonic, sleep, draw, poll = time.monotonic, time.sleep, r.draw, r.poll
-        scroll_at = 0.0
         focus_at = 0.0
         try:
             u32.GetForegroundWindow.restype = ctypes.c_void_p
@@ -1031,16 +1051,30 @@ class GlassHost:
                     focus_at = now + 0.25
                     if not getattr(self, "_os_dragging", False):
                         try:
-                            if int(u32.GetForegroundWindow() or 0) == int(r.win32_window() or 0):
+                            glass = int(r.win32_window() or 0)
+                            if glass and int(u32.GetForegroundWindow() or 0) == glass:
                                 r.focus_window(self.child_xid)
+                                # A handoff that does not stick restacks the
+                                # layered console and the menu disappears.
+                                # Wait before trying again.
+                                if int(u32.GetForegroundWindow() or 0) == glass:
+                                    focus_at = now + 2.0
                         except Exception:
                             pass
-                if child_hwnd and now >= scroll_at:
+                if child_hwnd and now < getattr(self, "_console_fit_until", 0.0) and now >= getattr(self, "_console_fit_at", 0.0):
                     from windows_console_scroll import hide_process_console_scrollbar
                     hide_process_console_scrollbar(proc.pid, int(child_hwnd))
-                    scroll_at = now + 0.5
+                    self._console_fit_at = now + 0.15
                 if now - theme_at > 0.4:
-                    theme, theme_at = read_player_theme(), now
+                    new_theme = read_player_theme()
+                    theme_at = now
+                    if new_theme != theme:
+                        theme = new_theme
+                        try:
+                            from liquid_glass_slider import adopt_theme_window_opacity
+                        except ImportError:
+                            from scripts.liquid_glass_slider import adopt_theme_window_opacity
+                        adopt_theme_window_opacity(self, theme)
                 self._follow_child_ui_size()
                 self._sync_panels()
                 self._pump_windows_drag()
@@ -1152,6 +1186,11 @@ class GlassHost:
                 theme_at = now
                 if new_theme != theme:
                     theme = new_theme
+                    try:
+                        from liquid_glass_slider import adopt_theme_window_opacity
+                    except ImportError:
+                        from scripts.liquid_glass_slider import adopt_theme_window_opacity
+                    adopt_theme_window_opacity(self, theme)
                     if self.terminal is not None:
                         self._apply_glass_foreground(self.terminal, theme)
                     if getattr(self, "slider", None) is not None:
@@ -1336,9 +1375,20 @@ def ensure_random_visualizer_started() -> bool:
     try:
         if IS_WIN:
             try:
-                if subprocess.check_output(['powershell.exe', '-NoProfile', '-Command',
+                out = subprocess.check_output(['powershell.exe', '-NoProfile', '-Command',
                     'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*MP_Liquid_Visualizer*" -or $_.CommandLine -like "*mp_liquid_visualizer_vulkan*" } | Select-Object -ExpandProperty ProcessId'],
-                    stderr=subprocess.DEVNULL, text=True).strip():
+                    stderr=subprocess.DEVNULL, text=True).strip()
+                if out:
+                    # The desktop shortcut starts this process before the host.
+                    # Returning here used to skip the fresh-launch visible=True
+                    # write, so the companion stayed hidden and the button
+                    # looked dead. MP Gui must not un-hide the player's window.
+                    if not _host_is_manager():
+                        try:
+                            from liquid_player_visualizer import mark_player_visualizer_attached
+                            mark_player_visualizer_attached(visible=True)
+                        except Exception:
+                            pass
                     return False
             except Exception:
                 pass

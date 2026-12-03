@@ -26,7 +26,10 @@ import liquid_visualizer_session as vis_session
 import mp_liquid_visualizer_vulkan as vis_mod
 import MP_Audio_Player_Liquid_Glass_OpenGL as opengl_glass
 import MP_Audio_Player_Liquid_Glass as vulkan_glass
-import MP_Audio_Player_Liquid_Glass_macOS as macos_glass
+try:
+    import MP_Audio_Player_Liquid_Glass_macOS as macos_glass
+except ImportError:  # macOS host imports pty/termios, which Windows does not have.
+    macos_glass = None
 
 
 class TestAutoStartVisualizerOnLiquidPlayer(unittest.TestCase):
@@ -77,19 +80,42 @@ class TestAutoStartVisualizerOnLiquidPlayer(unittest.TestCase):
         The probe is scoped to this host's *own* companion. A bare pgrep for
         any visualizer used to answer "already running" for MP Gui just because
         a Liquid Player was open, so the GUI never spawned its own window.
+
+        On Windows the shortcut starts the companion first. Finding that
+        process must still mark the window visible, or a saved off state
+        leaves it hidden behind the player. The mark is mocked so this test
+        never writes the user's state file.
         """
-        with patch.object(opengl_glass, "_companion_already_running", return_value=True):
+        with patch("subprocess.check_output", return_value="4242\n"), \
+             patch("liquid_player_visualizer.mark_player_visualizer_attached") as mark, \
+             patch.object(opengl_glass, "_companion_already_running", return_value=True), \
+             patch.dict(os.environ, {"MP_GUI_SESSION": "", "MP_LIQUID_GLASS_MANAGER": ""}, clear=False):
             started = opengl_glass.ensure_random_visualizer_started()
         self.assertFalse(started)
         mock_popen.assert_not_called()
+        if sys.platform == "win32":
+            mark.assert_called_once()
+            self.assertIs(mark.call_args.kwargs.get("visible"), True)
+        else:
+            mark.assert_not_called()
 
         # The same probe drives the Vulkan and macOS hosts.
         for module in (vulkan_glass, macos_glass):
-            with patch.object(module, "_companion_already_running", return_value=True) \
-                    if hasattr(module, "_companion_already_running") else nullcontext():
+            if module is None:
+                continue
+            mock_popen.reset_mock()
+            with patch("subprocess.check_output", return_value="4242\n"), \
+                 patch("liquid_player_visualizer.mark_player_visualizer_attached") as mark, \
+                 patch.object(module, "_companion_already_running", return_value=True), \
+                 patch.dict(os.environ, {"MP_GUI_SESSION": "", "MP_LIQUID_GLASS_MANAGER": ""}, clear=False):
                 started = module.ensure_random_visualizer_started()
             self.assertFalse(started)
             mock_popen.assert_not_called()
+            if sys.platform == "win32" and module is vulkan_glass:
+                mark.assert_called_once()
+                self.assertIs(mark.call_args.kwargs.get("visible"), True)
+            else:
+                mark.assert_not_called()
 
     @patch("subprocess.Popen")
     def test_ensure_random_visualizer_spawns_when_not_running(self, mock_popen):
@@ -97,7 +123,10 @@ class TestAutoStartVisualizerOnLiquidPlayer(unittest.TestCase):
         mock_proc = MagicMock(pid=12345)
         mock_popen.return_value = mock_proc
 
-        with patch.object(opengl_glass, "_companion_already_running", return_value=False):
+        with patch.object(opengl_glass, "_companion_already_running", return_value=False), \
+             patch("subprocess.check_output", return_value=""), \
+             patch("liquid_player_visualizer.mark_player_visualizer_attached") as mark, \
+             patch.dict(os.environ, {"MP_GUI_SESSION": "", "MP_LIQUID_GLASS_MANAGER": ""}, clear=False):
             started = opengl_glass.ensure_random_visualizer_started()
         self.assertTrue(started)
         mock_popen.assert_called_once()
@@ -105,6 +134,39 @@ class TestAutoStartVisualizerOnLiquidPlayer(unittest.TestCase):
         cmd = args[0]
         self.assertIn("--preset", cmd)
         self.assertIn("random", cmd)
+        mark.assert_called()
+        self.assertIs(mark.call_args.kwargs.get("visible"), True)
+
+    def test_windows_running_companion_is_shown_without_a_second_process(self):
+        """A companion the shortcut already started must be shown, not duplicated."""
+        for module in (opengl_glass, vulkan_glass):
+            with self.subTest(host=module.__name__):
+                with patch.object(module.sys, "platform", "win32"), \
+                     patch.object(module, "IS_WIN", True, create=True), \
+                     patch("subprocess.check_output", return_value="4242\n"), \
+                     patch("subprocess.Popen") as popen, \
+                     patch("liquid_player_visualizer.mark_player_visualizer_attached") as mark, \
+                     patch.dict(os.environ, {"MP_GUI_SESSION": "", "MP_LIQUID_GLASS_MANAGER": ""}, clear=False):
+                    started = module.ensure_random_visualizer_started()
+                self.assertFalse(started)
+                popen.assert_not_called()
+                mark.assert_called_once()
+                self.assertIs(mark.call_args.kwargs.get("visible"), True)
+
+    def test_windows_manager_does_not_unhide_the_player_companion(self):
+        """MP Gui finding a visualizer already up must leave the player's flag alone."""
+        for module in (opengl_glass, vulkan_glass):
+            with self.subTest(host=module.__name__):
+                with patch.object(module.sys, "platform", "win32"), \
+                     patch.object(module, "IS_WIN", True, create=True), \
+                     patch("subprocess.check_output", return_value="4242\n"), \
+                     patch("subprocess.Popen") as popen, \
+                     patch("liquid_player_visualizer.mark_player_visualizer_attached") as mark, \
+                     patch.dict(os.environ, {"MP_GUI_SESSION": "1"}, clear=False):
+                    started = module.ensure_random_visualizer_started()
+                self.assertFalse(started)
+                popen.assert_not_called()
+                mark.assert_not_called()
 
     @unittest.skipUnless(HAS_DISPLAY, "GUI widgets need a display")
     def test_z_key_in_opengl_host_opens_a_visualizer_window(self):
@@ -142,7 +204,10 @@ class TestAutoStartVisualizerOnLiquidPlayer(unittest.TestCase):
 
     def test_spawn_new_visualizer_is_defined_for_every_liquid_host(self):
         """Both Linux hosts and the macOS host must expose the Z spawner."""
-        for module in (opengl_glass, vulkan_glass, macos_glass):
+        hosts = [opengl_glass, vulkan_glass]
+        if macos_glass is not None:
+            hosts.append(macos_glass)
+        for module in hosts:
             self.assertTrue(callable(getattr(module, "spawn_new_visualizer", None)),
                             f"{module.__name__} has no spawn_new_visualizer")
 

@@ -261,6 +261,11 @@ class LiquidGlassRendererMetal:
         if not self.poll():
             return None
 
+        try:
+            from liquid_glass_slider import adopt_theme_window_opacity
+        except ImportError:
+            from scripts.liquid_glass_slider import adopt_theme_window_opacity
+        adopt_theme_window_opacity(self, theme_name)
         colors, effective_opacity, factor = get_dynamic_theme_state(theme_name, opacity)
         fw, fh = self.width, self.height
         aspect = float(fw) / max(1.0, float(fh))

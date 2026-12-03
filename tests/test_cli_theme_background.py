@@ -176,9 +176,9 @@ class TestCliThemeBackground(unittest.TestCase):
         self.assertIn("\033]11;#bab4dc\033\\", chunks[0])
         self.assertIn("\033]11;#2d2d2d\007", chunks[1])
         self.assertIn("\033]11;#2d2d2d\033\\", chunks[1])
-        # The alternate screen has to be entered before OSC 11. Windows
-        # Terminal keeps the profile colour on the primary buffer, which is
-        # the main menu; Play DJ Mixes already lives on this screen.
+        # Piped output is the non-Windows-Terminal path: the alternate screen
+        # is entered before OSC 11. A real Windows Terminal tty does not use
+        # this printf; Git bash swallows OSC 11 after it prints ?1049h.
         for chunk in chunks:
             alt = chunk.find("\033[?1049h")
             osc = chunk.find("\033]11;")
@@ -254,9 +254,102 @@ class TestCliThemeBackground(unittest.TestCase):
         armed = '_nav_mouse_enable; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background;'
         self.assertEqual(text.count(armed), 2)
         self.assertIn(
-            'manage_mp_audio_player; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background;',
+            'manage_mp_audio_player; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _CLI_THEME_BG_HEX=""; _CLI_ALT_SCREEN=0; _apply_cli_theme_background;',
             text,
         )
+
+    def test_windows_terminal_does_not_print_1049h_from_bash(self):
+        """Git bash eats OSC 11 after it prints ?1049h, so the pane never moves.
+
+        Windows Terminal is painted by the venv interpreter writing to
+        CONOUT$. The alt-screen switch is part of that write, and only after
+        the write succeeds. A missing writer falls back to OSC 11 alone.
+        """
+        text = MGR_SH.read_text(encoding="utf-8")
+        apply = text.split("_apply_cli_theme_background() {", 1)[1]
+        apply = apply.split("\n_restore_cli_theme_background() {", 1)[0]
+        self.assertLess(
+            apply.find('_wt_paint_theme_osc "$hex" "$fhex"'),
+            apply.find("printf '\\033[?1049h"),
+        )
+        self.assertIn('[ -n "${WT_SESSION:-}" ] && [ -t 1 ]', apply)
+        paint = text.split("_wt_paint_theme_osc() {", 1)[1]
+        paint = paint.split("\n_wt_leave_alt_screen() {", 1)[0]
+        self.assertIn('CreateFileW("CONOUT$"', paint)
+        self.assertIn("sys.stdin.buffer.read()", paint)
+        self.assertNotIn("printf '\\033[?1049h", paint)
+        self.assertLess(paint.find("SystemExit(1)"), paint.find("_CLI_ALT_SCREEN=1"))
+        leave = text.split("_wt_leave_alt_screen() {", 1)[1]
+        leave = leave.split("\n_apply_cli_theme_background() {", 1)[0]
+        self.assertIn("?1049l", leave)
+
+    def test_missing_writer_sends_osc_without_marking_the_alt_screen(self):
+        script = f"""
+        set +e
+        eval "$(awk '/^_wt_theme_python\\(\\)/{{f=1}} f&&/^_apply_cli_theme_background\\(\\)/{{exit}} f{{print}}' "{MGR_SH}")"
+        unset MP_PY_BIN SCRIPT_DIR
+        unset -f mp_python_bin 2>/dev/null || true
+        _CLI_ALT_SCREEN=0
+        _wt_paint_theme_osc aabbcc ""
+        printf 'FLAG=%s\\n' "${{_CLI_ALT_SCREEN}}"
+        """
+        res = _bash(script)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("\033]11;#aabbcc\007", res.stdout)
+        self.assertNotIn("?1049h", res.stdout)
+        self.assertIn("FLAG=0", res.stdout)
+
+    def test_native_writer_sends_1049h_once_then_osc_only(self):
+        script = f"""
+        set +e
+        eval "$(awk '/^_wt_theme_python\\(\\)/{{f=1}} f&&/^_apply_cli_theme_background\\(\\)/{{exit}} f{{print}}' "{MGR_SH}")"
+        cap="${{TMPDIR:-/tmp}}/mp_osc_cap_$$.bin"
+        fake="${{TMPDIR:-/tmp}}/mp_osc_fake_$$.sh"
+        cat > "$fake" << 'EOF'
+#!/bin/sh
+cat > "$MP_CAPTURE_FILE"
+exit 0
+EOF
+        chmod +x "$fake"
+        export MP_CAPTURE_FILE="$cap" MP_PY_BIN="$fake"
+        unset SCRIPT_DIR
+        _CLI_ALT_SCREEN=0
+        _wt_paint_theme_osc aabbcc ddeeff
+        cp "$cap" "${{cap}}.1"
+        _wt_paint_theme_osc 112233 ""
+        cp "$cap" "${{cap}}.2"
+        printf 'FLAG=%s\\n' "${{_CLI_ALT_SCREEN}}"
+        printf 'CAP1=%s\\n' "$(od -An -tx1 "${{cap}}.1" | tr -d ' \\n')"
+        printf 'CAP2=%s\\n' "$(od -An -tx1 "${{cap}}.2" | tr -d ' \\n')"
+        rm -f "$cap" "${{cap}}.1" "${{cap}}.2" "$fake"
+        """
+        res = _bash(script)
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        self.assertIn("FLAG=1", res.stdout)
+        self.assertNotIn("]11;", res.stdout.split("FLAG=", 1)[0])
+        cap1 = next(line.split("=", 1)[1] for line in res.stdout.splitlines() if line.startswith("CAP1="))
+        cap2 = next(line.split("=", 1)[1] for line in res.stdout.splitlines() if line.startswith("CAP2="))
+        # ESC [ ? 1 0 4 9 h  is 1b 5b 3f 31 30 34 39 68
+        self.assertIn("1b5b3f3130343968", cap1)
+        self.assertIn("1b5d31313b23616162626363", cap1)
+        self.assertNotIn("1b5b3f3130343968", cap2)
+        self.assertIn("1b5d31313b23313132323333", cap2)
+
+    def test_failed_writer_does_not_stick_the_alt_screen(self):
+        script = f"""
+        set +e
+        eval "$(awk '/^_wt_theme_python\\(\\)/{{f=1}} f&&/^_apply_cli_theme_background\\(\\)/{{exit}} f{{print}}' "{MGR_SH}")"
+        export MP_PY_BIN="/usr/bin/false"
+        unset SCRIPT_DIR
+        _CLI_ALT_SCREEN=0
+        _wt_paint_theme_osc aabbcc ""
+        printf '\\nFLAG=%s\\n' "${{_CLI_ALT_SCREEN}}"
+        """
+        res = _bash(script)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("\033]11;#aabbcc\007", res.stdout)
+        self.assertNotIn("?1049h", res.stdout)
+        self.assertIn("FLAG=0", res.stdout)
 
 
 if __name__ == "__main__":

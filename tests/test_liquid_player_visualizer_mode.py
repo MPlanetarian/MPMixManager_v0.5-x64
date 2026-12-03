@@ -141,6 +141,40 @@ class LiquidPlayerVisualizerModeTests(unittest.TestCase):
         self.assertFalse(ui.mp_visualizer_on)
         self.assertFalse(self.state.is_file())
 
+    def test_a_hidden_companion_starts_off_and_the_button_shows_it(self):
+        """active true with visible false is a hidden window, so the chip starts off.
+
+        The first press must write both flags true and ask for the companion.
+        A second press hides it again. The player's button must not blank
+        MP Gui's own flag.
+        """
+        self.state.write_text(json.dumps({
+            "active": True,
+            "visible": False,
+            "gui_visible": True,
+            "preset_id": 3,
+            "preset_key": "infinite_complexity",
+            "preset_name": "Infinite Complexity",
+        }), encoding="utf-8")
+        vis._CACHE.update(path="", mtime=None, state=None)
+        with patch.dict(os.environ, {"MP_LIQUID_GLASS": "1"}):
+            ui = self._ui(liquid=True)
+            self.assertFalse(ui.mp_visualizer_on)
+            with patch.object(ui, "_ensure_standalone_mp_visualizer",
+                              wraps=ui._ensure_standalone_mp_visualizer) as ensure:
+                ui._process_key(b"V")
+            self.assertTrue(ui.mp_visualizer_on)
+            ensure.assert_called_once()
+            saved = json.loads(self.state.read_text(encoding="utf-8"))
+            self.assertTrue(saved["active"])
+            self.assertIs(saved["visible"], True)
+            self.assertIs(saved["gui_visible"], True)
+            ui._process_key(b"V")
+            self.assertFalse(ui.mp_visualizer_on)
+            saved = json.loads(self.state.read_text(encoding="utf-8"))
+            self.assertIs(saved["visible"], False)
+            self.assertIs(saved["gui_visible"], True)
+
     def test_shift_v_toggles_the_visualizer_without_changing_volume(self):
         with patch.dict(os.environ, {"MP_LIQUID_GLASS": "1"}):
             ui = self._ui(liquid=True)
@@ -697,6 +731,38 @@ class LiquidPlayerVisualizerModeTests(unittest.TestCase):
         self.assertIn("--preset", args[0])
         self.assertIn("preset-four", args[0])
         self.assertTrue(kwargs["start_new_session"])
+
+    def test_missing_windows_companion_is_started_bonded(self):
+        """The Visualization button must be able to create the window on Windows."""
+        env = dict(os.environ)
+        env.pop("MP_LIQUID_VISUALIZER_STATE", None)
+        env["HOME"] = self.tmp.name
+        env["USERPROFILE"] = self.tmp.name
+        with patch.dict(os.environ, env, clear=True), \
+             patch.object(player.sys, "platform", "win32"), \
+             patch("liquid_visualizer_session.companion_visualizer_pids", return_value=[]), \
+             patch("MP_Audio_Player.subprocess.Popen") as popen:
+            ui = self._ui(liquid=True)
+            ui._ensure_standalone_mp_visualizer({"key": "preset-four"})
+        popen.assert_called_once()
+        kwargs = popen.call_args.kwargs
+        self.assertEqual(kwargs["env"].get("MP_VISUALIZER_COMPANION"), "1")
+        self.assertNotIn("MP_VISUALIZER_DETACHED", kwargs["env"])
+        self.assertEqual(kwargs.get("creationflags"), 0x00000208)
+        self.assertNotIn("start_new_session", kwargs)
+
+    def test_windows_does_not_spawn_a_second_companion(self):
+        env = dict(os.environ)
+        env.pop("MP_LIQUID_VISUALIZER_STATE", None)
+        env["HOME"] = self.tmp.name
+        env["USERPROFILE"] = self.tmp.name
+        with patch.dict(os.environ, env, clear=True), \
+             patch.object(player.sys, "platform", "win32"), \
+             patch("liquid_visualizer_session.companion_visualizer_pids", return_value=[1]), \
+             patch("MP_Audio_Player.subprocess.Popen") as popen:
+            ui = self._ui(liquid=True)
+            ui._ensure_standalone_mp_visualizer({"key": "preset-four"})
+        popen.assert_not_called()
 
     def test_linux_liquid_uses_the_separate_visualizer_window(self):
         with patch("liquid_glass_opengl.sys.platform", "linux"):

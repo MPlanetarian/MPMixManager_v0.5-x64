@@ -81,6 +81,7 @@ THEMES: dict[str, tuple[str, str, str, str, str, str, str, str, str, str, str]] 
     "retro_linux_memories": ("Retro Linux Memories", "Classic Retro Linux GTK Dark Slate, VeraCrypt Blue Selection & Beveled Steel", "#15539e", "#5b86bb", "#f0ad4e", "#545453", "#ffffff", "#919190", "#5cb85c", "#d9534f", "#f0ad4e"),
     "blood_moon": ("Blood Moon [Crimson Eclipse]", "Vivid Blood Crimson, Scarlet & Dark Ruby on Dark Wine Pane", "#ff2040", "#ff5a5f", "#b40020", "#991a2e", "#ffeaed", "#8c404d", "#ff5a5f", "#ff2040", "#ff5a5f"),
     "ms_windows_95_gui": ("MS Windows 95 GUI (Nostalgia Theme)", "Win95 Title-Bar Navy, Desktop Teal & Silver Window Face", "#000080", "#008080", "#c0c0c0", "#808080", "#000000", "#404040", "#008000", "#800000", "#808000"),
+    "apple_macos_x_classic": ("Apple MacOS X Classic Liquid Glass (M)", "Golden Gate Window, Aqua Gel, Traffic Lights & Graphite Ink", "#1a64c4", "#004f9e", "#8aa4be", "#5a6e84", "#1d1d1f", "#6e6e73", "#147a3a", "#ff5f57", "#febc2e"),
 }
 
 THEME_ALIASES: dict[str, str] = {
@@ -122,6 +123,12 @@ THEME_ALIASES: dict[str, str] = {
     "windows 95": "ms_windows_95_gui",
     "win95": "ms_windows_95_gui",
     "nostalgia": "ms_windows_95_gui",
+    "apple_macos_x_classic": "apple_macos_x_classic",
+    "apple macos x classic": "apple_macos_x_classic",
+    "apple macos x classic liquid glass (m)": "apple_macos_x_classic",
+    "macos_x_classic": "apple_macos_x_classic",
+    "golden_gate": "apple_macos_x_classic",
+    "golden gate": "apple_macos_x_classic",
 }
 
 class ThemeColors:

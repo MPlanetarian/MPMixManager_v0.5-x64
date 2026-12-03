@@ -446,6 +446,8 @@ THEME_TEXT = {
     # MS Windows 95 GUI: black WindowText on the silver window face, matching
     # the manager's menu ink.
     "ms_windows_95_gui": (0, 0, 0),
+    # Apple label graphite on the Golden Gate pinstripe.
+    "apple_macos_x_classic": (29, 29, 31),
     # The Whitest White paints a white console pane, so its body ink has to be
     # black. It was missing from this table, which meant theme_text_rgb fell
     # through to the pink default and drew pink rows on a white pane.
@@ -1020,7 +1022,12 @@ class LiquidGlassRendererOpenGL:
         fragment at the theme's own alpha. Windows writes the slider into the
         fragment, because that is the alpha DWM composites.
         """
-        from liquid_glass_slider import bezel_premultiplied, fragment_glass_opacity
+        from liquid_glass_slider import (
+            adopt_theme_window_opacity,
+            bezel_premultiplied,
+            fragment_glass_opacity,
+        )
+        adopt_theme_window_opacity(self, theme_name)
         colors, effective_opacity, factor = get_dynamic_theme_state(theme_name, opacity)
         slider = max(0.0, min(1.0, float(getattr(self, "clear_opacity", 0.70) or 0.0)))
         if is_windows():

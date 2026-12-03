@@ -79,6 +79,8 @@ fragment float4 liquid_glass_fragment(
 
     // Retro Linux Memories' highlight is the flat charcoal #2d2d2d.
     float darkGlass = 1.0 - step(0.02, length(hi - float3(0.1765)));
+    // Aqua gel #1A64C4. Golden Gate window: pinstripe, toolbar, traffic lights.
+    float goldenGate = 1.0 - step(0.02, length(hi - float3(0.1020, 0.3922, 0.7686)));
 
     // Caustics & still water body
     float caust = hash21(floor(frag * 0.12) + u.res.z * 0.05);
@@ -92,6 +94,19 @@ fragment float4 liquid_glass_fragment(
     water = mix(water, panelCol, panel * 0.45);
     float3 darkWater = mix(float3(0.1765), accent, 0.05);
     water = mix(water, darkWater, darkGlass);
+    if (goldenGate > 0.5) {
+        float stripe = sin(frag.y * 0.85 + (caust - 0.5) * 1.6);
+        stripe = smoothstep(-0.2, 0.9, stripe);
+        float3 pin = float3(0.8941, 0.9333, 0.9725);
+        float3 pinDeep = float3(0.7608, 0.8627, 0.9647);
+        float3 macWater = mix(pin, pinDeep, stripe * 0.62);
+        float grain = hash21(floor(frag * 0.5));
+        macWater += (grain - 0.5) * 0.018;
+        macWater += float3(0.62, 0.82, 1.0) * caustFine * 0.08;
+        float3 macPanel = mix(float3(0.8471, 0.9020, 0.9569), hi, 0.12);
+        macWater = mix(macWater, macPanel, panel * 0.62);
+        water = macWater;
+    }
     water += mix(float3(1.0), theme, 0.45) * panelLip * 0.22 * mix(1.0, 0.35, darkGlass);
 
     // Outer rim refraction & sloped glass highlights
@@ -106,6 +121,34 @@ fragment float4 liquid_glass_fragment(
     float2 lp = (m - uv) * float2(max(u.res.w, 0.5), 1.0);
     float spec = pow(max(0.0, 1.0 - length(lp) * 1.8), 8.0);
     col += float3(1.0) * spec * 0.28 * large * mix(1.0, 0.25, darkGlass);
+
+    if (goldenGate > 0.5) {
+        float sheen = 1.0 - smoothstep(16.0, 48.0, frag.y);
+        col = mix(col, float3(0.9725, 0.9882, 1.0), sheen * 0.40);
+        float rule = exp(-pow((frag.y - 42.0) / 0.85, 2.0));
+        col = mix(col, float3(0.5451, 0.6353, 0.7451), rule * 0.50);
+        col = mix(col, float3(0.6200, 0.7000, 0.7800), large * 0.58);
+        col = mix(col, float3(0.9300, 0.9600, 0.9900), hair * 0.72);
+        float lampR = max(5.5, u.res.y * 0.0085);
+        float lampGap = lampR * 2.65;
+        float2 lamp0 = float2(max(18.0, u.bezel.y * 0.38), max(15.0, lampR + 7.0));
+        float2 catch = float2(-lampR * 0.28, -lampR * 0.32);
+        float2 c0 = lamp0;
+        float2 c1 = lamp0 + float2(lampGap, 0.0);
+        float2 c2 = lamp0 + float2(lampGap * 2.0, 0.0);
+        float d0 = length(frag - c0);
+        float d1 = length(frag - c1);
+        float d2 = length(frag - c2);
+        float disc0 = smoothstep(lampR + 0.7, lampR - 1.2, d0);
+        float disc1 = smoothstep(lampR + 0.7, lampR - 1.2, d1);
+        float disc2 = smoothstep(lampR + 0.7, lampR - 1.2, d2);
+        float3 gel0 = mix(float3(0.70, 0.26, 0.24), float3(1.0), smoothstep(lampR * 0.85, 0.0, length((frag - c0) - catch)) * 0.65);
+        float3 gel1 = mix(float3(0.72, 0.53, 0.13), float3(1.0), smoothstep(lampR * 0.85, 0.0, length((frag - c1) - catch)) * 0.65);
+        float3 gel2 = mix(float3(0.11, 0.55, 0.18), float3(1.0), smoothstep(lampR * 0.85, 0.0, length((frag - c2) - catch)) * 0.65);
+        col = mix(col, gel0, disc0);
+        col = mix(col, gel1, disc1);
+        col = mix(col, gel2, disc2);
+    }
 
     // Close button badge (top right)
     if (u.bezel.w > 0.5) {

@@ -130,6 +130,10 @@ if "!VISUALIZER_COMPANION!"=="1" if exist "%VIS_PY%" (
     if "!VIS_RUNNING!"=="0" (
         set "VIS_BACKEND=opengl"
         if /i "!BACKEND!"=="vulkan" set "VIS_BACKEND=vulkan"
+        rem A fresh player shows its background. Write visible=true before the
+        rem child starts, or a saved off state opens the window hidden and the
+        rem Visualization button looks dead. A failure must not abort the launch.
+        "%PYTHON_BIN%" -c "import sys; sys.path.insert(0, r'%BASE_DIR%\scripts'); from liquid_player_visualizer import mark_player_visualizer_attached; mark_player_visualizer_attached(visible=True)" >nul 2>&1
         set "MP_VISUALIZER_COMPANION=1"
         start "" "%PYTHONW_BIN%" "%VIS_PY%" --preset random --backend !VIS_BACKEND!
         set "MP_VISUALIZER_COMPANION="

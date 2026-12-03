@@ -55,6 +55,9 @@ THEME_COLORS: Dict[str, Tuple[RGB, RGB, RGB]] = {
     # 3D window face. The glass mixes down to the pale blue-grey water field;
     # the console paints the silver face directly (see _EXPLICIT_FIELDS).
     "ms_windows_95_gui": ((0, 0, 128), (0, 128, 128), (192, 192, 192)),
+    # Golden Gate window: Aqua gel, liquid-glass specular, and the lit
+    # pinstripe. The console paints that pinstripe directly.
+    "apple_macos_x_classic": ((26, 100, 196), (186, 220, 255), (228, 238, 248)),
 }
 
 # "The Whitest White" existed as a .theme file and a btop palette but was never
@@ -84,6 +87,7 @@ THEME_LABELS: Dict[str, str] = {
     "blood_moon": "Blood Moon [Crimson Eclipse]",
     "the_whitest_white": "The Whitest White",
     "ms_windows_95_gui": "MS Windows 95 GUI (Nostalgia Theme)",
+    "apple_macos_x_classic": "Apple MacOS X Classic Liquid Glass (M)",
 }
 
 # Friendly names, historical spellings and the labels the manager writes into
@@ -213,6 +217,17 @@ THEME_ALIASES: Dict[str, str] = {
     "nostalgia": "ms_windows_95_gui",
     "nostalgia theme": "ms_windows_95_gui",
     "windows_95_nostalgia": "ms_windows_95_gui",
+    # Apple MacOS X Classic Liquid Glass (M) — Golden Gate window
+    "apple_macos_x_classic": "apple_macos_x_classic",
+    "apple macos x classic": "apple_macos_x_classic",
+    "apple macos x classic liquid glass": "apple_macos_x_classic",
+    "apple macos x classic liquid glass (m)": "apple_macos_x_classic",
+    "macos_x_classic": "apple_macos_x_classic",
+    "macos x classic": "apple_macos_x_classic",
+    "golden_gate": "apple_macos_x_classic",
+    "golden gate": "apple_macos_x_classic",
+    "golden gate desktop": "apple_macos_x_classic",
+    "aqua_golden_gate": "apple_macos_x_classic",
 }
 
 DEFAULT_THEME = "dreamworlds_ultra"
@@ -249,6 +264,7 @@ _CONSOLE_THEME_IDS: Tuple[str, ...] = (
     "classic",
     "the_whitest_white",
     "ms_windows_95_gui",
+    "apple_macos_x_classic",
 )
 
 
@@ -378,6 +394,9 @@ _DARK_FIELDS: Dict[str, RGB] = {
 # glass keeps the blue-grey still-water field the same palette produces.
 _EXPLICIT_FIELDS: Dict[str, RGB] = {
     "ms_windows_95_gui": (192, 192, 192),           # Win95 Window / ButtonFace
+    # Golden Gate / Classic Aqua window face: the lit pinstripe, not the
+    # shared still-water mix the other pale themes use.
+    "apple_macos_x_classic": (228, 238, 248),
 }
 THEME_BACKGROUNDS: Dict[str, RGB] = {
     name: (
@@ -426,6 +445,7 @@ def cycle_order() -> List[str]:
         "into_darkness_void_out",
         "blood_moon",
         "ms_windows_95_gui",
+        "apple_macos_x_classic",
     ]
     return [tid for tid in preferred if tid in THEME_COLORS]
 

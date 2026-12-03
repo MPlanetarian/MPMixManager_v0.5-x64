@@ -52,6 +52,7 @@ TRACKLIST_THEMES=(
     "retro_terminal"
     "retro_linux_memories"
     "ms_windows_95_gui"
+    "apple_macos_x_classic"
 )
 
 set_theme_colors() {
@@ -222,6 +223,17 @@ set_theme_colors() {
             WHITE='\033[38;2;0;0;0m'
             CURRENT_THEME="ms_windows_95_gui"
             THEME_DISPLAY_NAME="MS Windows 95 GUI (Nostalgia Theme)"
+            ;;
+        apple_macos_x_classic|macos_x_classic|golden_gate|"golden gate"|"apple macos x classic"|"apple macos x classic liquid glass"|"apple macos x classic liquid glass (m)")
+            RED='\033[38;2;176;32;40m'
+            GREEN='\033[38;2;20;122;58m'
+            YELLOW='\033[38;2;120;78;0m'
+            BLUE='\033[38;2;0;79;158m'
+            MAGENTA='\033[38;2;18;104;204m'
+            CYAN='\033[38;2;0;96;148m'
+            WHITE='\033[38;2;29;29;31m'
+            CURRENT_THEME="apple_macos_x_classic"
+            THEME_DISPLAY_NAME="Apple MacOS X Classic Liquid Glass (M)"
             ;;
         dracula)
             RED='\033[38;5;212m'

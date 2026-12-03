@@ -308,6 +308,19 @@ def show_welcome_message(wait_for_input=True):
         CYAN = MINT = PURPLE = BLUE = WHITE = GOLD = BLACK
         DIM = BLACK
     elif _active_theme_name().strip().lower().replace(" ", "_") in (
+        "apple_macos_x_classic", "macos_x_classic", "golden_gate",
+        "apple_macos_x_classic_liquid_glass",
+        "apple_macos_x_classic_liquid_glass_(m)",
+    ):
+        # Pale Aqua pane: graphite body, Aqua headings, traffic-light gold.
+        CYAN = "\033[38;2;18;104;204m"
+        MINT = "\033[38;2;20;122;58m"
+        PURPLE = "\033[38;2;0;79;158m"
+        BLUE = "\033[38;2;26;100;196m"
+        WHITE = "\033[38;2;29;29;31m"
+        GOLD = "\033[38;2;120;78;0m"
+        DIM = "\033[38;2;29;29;31m"
+    elif _active_theme_name().strip().lower().replace(" ", "_") in (
         "ms_windows_95_gui", "ms_windows_95", "windows_95", "win95", "nostalgia",
     ):
         # Win95 silver pane: the classic navy TitleBar ink for the headings and

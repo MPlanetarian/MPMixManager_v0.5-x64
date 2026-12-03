@@ -15,6 +15,7 @@ from windows_glass_drag import (
     HEADER_DRAG_PX,
     HTCAPTION,
     HTCLIENT,
+    WM_NCLBUTTONDBLCLK,
     WM_NCLBUTTONDOWN,
     WM_NCHITTEST,
     WM_SYSCOMMAND,
@@ -111,14 +112,45 @@ class TestGlassMessages(unittest.TestCase):
         drag._alt_down = lambda: True
         self.assertEqual(drag._dispatch(1, WM_NCHITTEST, 0, pack_point(500, 500)), HTCAPTION)
 
-    def test_caption_press_moves_and_the_second_press_maximizes(self):
+    def test_caption_press_waits_to_drag_and_a_double_click_maximizes(self):
+        """The first press must not enter the modal move, or the double-click is lost."""
         drag = _drag()
         point = pack_point(500, 220)
         self.assertEqual(drag._dispatch(1, WM_NCLBUTTONDOWN, HTCAPTION, point), 0)
-        drag._start_system_move.assert_called_once_with(1)
-        self.assertEqual(drag._dispatch(1, WM_NCLBUTTONDOWN, HTCAPTION, point), 0)
-        drag._start_system_move.assert_called_once()
+        drag._start_system_move.assert_not_called()
+        drag.host.toggle_maximize.assert_not_called()
+        self.assertEqual(drag._dispatch(1, WM_NCLBUTTONDBLCLK, HTCAPTION, point), 0)
         drag.host.toggle_maximize.assert_called_once()
+        drag._start_system_move.assert_not_called()
+
+    def test_a_second_caption_press_still_maximizes(self):
+        drag = _drag()
+        point = pack_point(500, 220)
+        self.assertEqual(drag._dispatch(1, WM_NCLBUTTONDOWN, HTCAPTION, point), 0)
+        self.assertEqual(drag._dispatch(1, WM_NCLBUTTONDOWN, HTCAPTION, point), 0)
+        drag.host.toggle_maximize.assert_called_once()
+        drag._start_system_move.assert_not_called()
+
+    def test_caption_drag_starts_only_after_the_pointer_moves(self):
+        drag = _drag()
+        point = pack_point(500, 220)
+        drag._dispatch(1, WM_NCLBUTTONDOWN, HTCAPTION, point)
+        drag._button_down = lambda: True
+        drag._cursor_pos = lambda: (501, 221)
+        drag._pump_pending_move()
+        drag._start_system_move.assert_not_called()
+        drag._cursor_pos = lambda: (520, 230)
+        drag._pump_pending_move()
+        drag._start_system_move.assert_called_once_with(1)
+
+    def test_releasing_the_caption_does_not_drag(self):
+        drag = _drag()
+        drag._dispatch(1, WM_NCLBUTTONDOWN, HTCAPTION, pack_point(500, 220))
+        drag._button_down = lambda: False
+        drag._cursor_pos = lambda: (540, 260)
+        drag._pump_pending_move()
+        drag._start_system_move.assert_not_called()
+        self.assertEqual(drag._pending_move_hwnd, 0)
 
     def test_maximized_caption_does_not_move_until_the_second_press_restores(self):
         drag = _drag()
@@ -145,6 +177,22 @@ class TestGlassMessages(unittest.TestCase):
         drag._call_old.return_value = 41
         self.assertEqual(drag._dispatch(1, WM_WINDOWPOSCHANGED, 0, 0), 41)
         drag._follow.assert_called_once()
+
+    def test_activation_does_not_replace_an_unmoved_console(self):
+        drag = _drag()
+        drag.glass_hwnd = 7
+        drag.host.child_xid = 9
+        drag.host.renderer.window_pos.return_value = (10, 20)
+        drag.host.renderer.window_size.return_value = (800, 600)
+        drag._window_rect = lambda hwnd: (10, 20, 800, 600)
+        drag._follow()
+        drag.host._place_terminal.assert_called_once_with(force=True)
+        drag.host._place_terminal.reset_mock()
+        drag._follow()
+        drag.host._place_terminal.assert_not_called()
+        drag.host.renderer.window_pos.return_value = (40, 50)
+        drag._follow()
+        drag.host._place_terminal.assert_called_once_with(force=True)
 
 
 class TestConsoleFallbackDrag(unittest.TestCase):

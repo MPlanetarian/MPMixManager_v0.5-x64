@@ -13,6 +13,9 @@ import time
 SB_BOTH = 3
 WS_HSCROLL = 0x00100000
 WS_VSCROLL = 0x00200000
+# A fit rewrites the screen buffer. Doing it again before the console has
+# settled clears the menu and stalls the next key. This is the gap.
+CONSOLE_FIT_GAP = 0.75
 SWP_NOMOVE = 0x0002
 SWP_NOSIZE = 0x0001
 SWP_NOZORDER = 0x0004
@@ -76,14 +79,26 @@ def _fit_buffer(kernel32, handle, buf_w: int, buf_h: int, left: int, top: int, r
     return True
 
 
+def console_fit_due(previous, visible, now: float, not_before: float) -> bool:
+    """True when the console buffer should be fitted again.
+
+    Fitting on every frame rewrote the buffer while the menu was painting, so
+    the window went blank and the next key stalled. A stable size is left
+    alone. A real change waits out ``CONSOLE_FIT_GAP`` so a fit that itself
+    shifts the reported size cannot run again on the next frame.
+    """
+    if visible is None or visible == previous:
+        return False
+    if previous is not None and float(now) < float(not_before):
+        return False
+    return True
+
+
 def _hide_scrollbar_style(user32, hwnd: int) -> None:
     import ctypes
 
     if not hwnd:
         return
-    user32.ShowScrollBar.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
-    user32.ShowScrollBar.restype = ctypes.c_int
-    user32.ShowScrollBar(int(hwnd), SB_BOTH, 0)
     get_long = getattr(user32, "GetWindowLongPtrW", None) or user32.GetWindowLongW
     set_long = getattr(user32, "SetWindowLongPtrW", None) or user32.SetWindowLongW
     get_long.restype = ctypes.c_ssize_t
@@ -91,6 +106,16 @@ def _hide_scrollbar_style(user32, hwnd: int) -> None:
     set_long.restype = ctypes.c_ssize_t
     set_long.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
     style = int(get_long(int(hwnd), -16) or 0)
+    # ShowScrollBar forces a non-client repaint. On the layered color-key
+    # console that repaint blanks the menu, so it runs only while the bar
+    # style is still set.
+    if style and not (style & (WS_HSCROLL | WS_VSCROLL)):
+        return
+    user32.ShowScrollBar.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+    user32.ShowScrollBar.restype = ctypes.c_int
+    user32.ShowScrollBar(int(hwnd), SB_BOTH, 0)
+    if not style:
+        return
     cleared = style & ~WS_HSCROLL & ~WS_VSCROLL
     if cleared == style:
         return
@@ -475,13 +500,12 @@ def read_console_grid(pid: int, hwnd: int = 0):
 
 
 def cached_console_grid(holder, pid: int, hwnd: int = 0):
-    """The child console grid, read at most twice a second.
+    """The child console grid, read once per console position.
 
-    Attaching to the console on every glass frame would stall the loop.
-    A miss is remembered briefly too, so a console that is not ready yet
-    is not queried on every frame. Each window keeps its own cache. A new
-    console window is read again, because the first miss often happens
-    before that window exists.
+    Attaching to the console on a timer stalls the player's read and printf,
+    and the menu stops answering. A measured grid is kept until the well
+    moves. A miss is remembered briefly, so a console that is not ready yet
+    is not queried on every frame. Each window keeps its own cache.
     """
     if sys.platform != "win32":
         return None
@@ -493,10 +517,16 @@ def cached_console_grid(holder, pid: int, hwnd: int = 0):
     if pid <= 0:
         return None
     now = time.monotonic()
-    key = (pid, hwnd)
+    # The well is part of the key so a resize reads again. A measured grid
+    # stays until then: attaching on a timer stalls the player's read/printf
+    # and is what made the window stop answering.
+    well = getattr(holder, "_last_well", None)
+    key = (pid, hwnd, well)
     cached = getattr(holder, "_console_grid_cache", None)
-    if cached is not None and cached[0] == key and now < cached[1]:
-        return cached[2]
+    if cached is not None and cached[0] == key:
+        expires, grid = cached[1], cached[2]
+        if grid is not None or now < expires:
+            return grid
     try:
         grid = read_console_grid(pid, hwnd)
     except Exception:

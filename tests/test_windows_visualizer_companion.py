@@ -26,6 +26,19 @@ class WindowsVisualizerCompanionTest(unittest.TestCase):
             text = (ROOT / "scripts" / name).read_text(encoding="utf-8", errors="replace")
             self.assertIn("$_.Name -like 'python*'", text, name)
 
+    def test_the_player_launcher_shows_the_companion_before_it_starts(self):
+        """The Windows shortcut must mark the window visible before GLFW opens it.
+
+        The Linux launcher already does this. MP Gui must not: its launch
+        would otherwise un-hide a background the player had turned off.
+        """
+        text = (ROOT / "scripts" / "launch_liquid_glass.bat").read_text(encoding="utf-8")
+        mark = text.index("mark_player_visualizer_attached(visible=True)")
+        start = text.index('start "" "%PYTHONW_BIN%" "%VIS_PY%"')
+        self.assertLess(mark, start)
+        gui = (ROOT / "scripts" / "launch_mp_gui.bat").read_text(encoding="utf-8")
+        self.assertNotIn("mark_player_visualizer_attached(visible=True)", gui)
+
     def test_windows_host_publishes_geometry(self):
         host = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
             encoding="utf-8", errors="replace"

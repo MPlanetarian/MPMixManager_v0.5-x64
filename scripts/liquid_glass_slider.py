@@ -102,6 +102,72 @@ def fragment_glass_opacity(slider: float, factor: float = 1.0) -> float:
     return published_window_opacity(slider, factor)
 
 
+# Opening opacity for a theme that names one. Absent themes keep whatever
+# the host already uses (0.70 on the renderer, 0.80 on the OpenGL host).
+# 0.90 is 90% opaque: the bar still runs to fully solid at the right end.
+_THEME_WINDOW_OPACITY = {
+    "apple_macos_x_classic": 0.90,
+}
+
+
+def theme_window_opacity(theme_name) -> float | None:
+    """Opening opacity for this theme, or None when the host default stands."""
+    try:
+        from mp_theme_palette import normalize_theme_name
+    except ImportError:
+        from scripts.mp_theme_palette import normalize_theme_name
+    if not theme_name:
+        return None
+    return _THEME_WINDOW_OPACITY.get(normalize_theme_name(theme_name))
+
+
+def _assign_window_opacity(obj, opacity: float) -> None:
+    opacity = float(opacity)
+    if hasattr(obj, "clear_opacity"):
+        obj.clear_opacity = opacity
+    if hasattr(obj, "slider_val"):
+        obj.slider_val = opacity
+    if hasattr(obj, "_last_dyn_opacity"):
+        obj._last_dyn_opacity = None
+
+
+def adopt_theme_window_opacity(target, theme_name) -> bool:
+    """Apply a theme's opening opacity once each time that theme is selected.
+
+    A drag after that keeps the value the user chose. Selecting the theme
+    again returns to its opening opacity. Themes with no entry do not move
+    the slider. The renderer class default stays 0.70.
+    """
+    try:
+        from mp_theme_palette import normalize_theme_name
+    except ImportError:
+        from scripts.mp_theme_palette import normalize_theme_name
+    key = normalize_theme_name(theme_name) if theme_name else ""
+    if getattr(target, "_opacity_theme", None) == key:
+        return False
+    if getattr(target, "_slider_dragging", False):
+        return False
+    renderer = getattr(target, "renderer", None)
+    if renderer is not None and getattr(renderer, "_slider_dragging", False):
+        return False
+    target._opacity_theme = key
+    opacity = _THEME_WINDOW_OPACITY.get(key)
+    if renderer is not None and renderer is not target:
+        renderer._opacity_theme = key
+    if opacity is None:
+        return False
+    _assign_window_opacity(target, opacity)
+    if renderer is not None and renderer is not target:
+        _assign_window_opacity(renderer, opacity)
+    slider = getattr(target, "slider", None)
+    if slider is not None and hasattr(slider, "set_opacity"):
+        try:
+            slider.set_opacity(opacity, notify=False)
+        except Exception:
+            pass
+    return True
+
+
 def published_window_opacity(base: float, factor: float = 1.0) -> float:
     """Window opacity for a slider value and a theme's oscillation factor.
 

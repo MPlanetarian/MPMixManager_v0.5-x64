@@ -1159,6 +1159,11 @@ class LiquidGlassRenderer:
                 self.sync_player_visualizer_opacity(True)
                 return self._render(capture, visualizer=visualizer)
         self.sync_player_visualizer_opacity(False)
+        try:
+            from liquid_glass_slider import adopt_theme_window_opacity
+        except ImportError:
+            from scripts.liquid_glass_slider import adopt_theme_window_opacity
+        adopt_theme_window_opacity(self, theme_name)
         colors, effective_opacity, factor = get_dynamic_theme_state(theme_name, opacity)
         if is_windows():
             from liquid_glass_slider import fragment_glass_opacity

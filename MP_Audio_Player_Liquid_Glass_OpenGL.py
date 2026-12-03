@@ -1061,16 +1061,22 @@ class GlassHost:
 
         The console only updates its own idea of the window a frame or two
         after ``SetWindowPos``, and a fit issued in that gap would size the
-        buffer to the *old* rectangle and then look consistent. So a well
+        buffer to the *old* rectangle and then look consistent. So a size
         change starts a short settle window: the fit is repeated every 150 ms
         until the console's window and its buffer agree on the new rectangle.
+        A move does not, because the cell grid is unchanged and rewriting the
+        buffer blanks the menu.
         """
         if sys.platform != "win32" or not self.child_xid:
             return
         now = time.monotonic()
         well = getattr(self, "_last_well", None)
-        if well != getattr(self, "_console_fit_well", None):
-            # A new well: remember it and open the settle window.
+        size = tuple(well[2:4]) if well is not None and len(well) >= 4 else None
+        if size != getattr(self, "_console_fit_size", None):
+            # A new size opens the settle window. A move keeps the same
+            # cell grid, and refitting on every moved pixel rewrote the
+            # buffer and blanked the menu.
+            self._console_fit_size = size
             self._console_fit_well = well
             self._console_fit_until = now + 1.6
             self._console_fit_at = 0.0
@@ -1842,8 +1848,15 @@ class GlassHost:
                     focus_at = now + 0.25
                     if not getattr(self, "_os_dragging", False):
                         try:
-                            if int(user32.GetForegroundWindow() or 0) == int(self.renderer.win32_window() or 0):
+                            glass = int(self.renderer.win32_window() or 0)
+                            if glass and int(user32.GetForegroundWindow() or 0) == glass:
                                 self.renderer.focus_window(self.child_xid)
+                                # A handoff that does not stick used to run
+                                # again every quarter second. Each try restacks
+                                # the layered console, the menu disappears, and
+                                # keys stop landing. Wait before the next try.
+                                if int(user32.GetForegroundWindow() or 0) == glass:
+                                    focus_at = now + 2.0
                         except Exception:
                             pass
                 if now - theme_at > 0.4:
@@ -1858,6 +1871,11 @@ class GlassHost:
                 self.renderer.draw(theme)
                 down, dragging, origin, press_screen = self._track_drag(down, dragging, origin, press_screen)
                 self._place_terminal(force=dragging, sync_panels=False)
+                # Retries the buffer fit while a resize settles. place()
+                # returns as soon as the well is unchanged, so without this
+                # the settle window never got a second look and a restore
+                # left the menu scrolled out of the window.
+                self._fit_console_to_well()
                 if not self.renderer.poll():
                     break
                 time.sleep(0.008)
@@ -2296,6 +2314,16 @@ def ensure_random_visualizer_started() -> bool:
                     creationflags=0x08000000,
                 ).strip()
                 if out:
+                    # The desktop shortcut starts this process before the host.
+                    # Returning here used to skip the fresh-launch visible=True
+                    # write, so the companion stayed hidden and the button
+                    # looked dead. MP Gui must not un-hide the player's window.
+                    if not _host_is_manager():
+                        try:
+                            from liquid_player_visualizer import mark_player_visualizer_attached
+                            mark_player_visualizer_attached(visible=True)
+                        except Exception:
+                            pass
                     return False
             except Exception:
                 pass
