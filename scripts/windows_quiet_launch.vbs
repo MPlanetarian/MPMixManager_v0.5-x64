@@ -29,12 +29,13 @@ Next
 
 shell.CurrentDirectory = root
 shell.Environment("PROCESS")("MP_QUIET_LAUNCH") = "1"
+shell.Environment("PROCESS")("MP_APP_USER_MODEL_ID") = AppIdFor(role)
 
 If role = "manager" Then
     ps = shell.ExpandEnvironmentStrings("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe")
     ' Style 0 is hidden. manager.ps1 then opens Windows Terminal, or one
     ' console when Terminal is not installed. That is the single window.
-    cmd = "cmd.exe /c set MP_QUIET_LAUNCH=1&& " & Quote(ps) & " -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " & Quote(root & "\manager.ps1") & extra
+    cmd = "cmd.exe /c set MP_QUIET_LAUNCH=1&& set MP_APP_USER_MODEL_ID=" & AppIdFor(role) & "&& " & Quote(ps) & " -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " & Quote(root & "\manager.ps1") & extra
     shell.Run cmd, 0, False
     WScript.Quit 0
 End If
@@ -57,8 +58,25 @@ If Not fso.FileExists(bat) Then
 End If
 
 ' Style 0 is hidden. The bat finds Python and starts pythonw, then exits.
-cmd = "cmd.exe /c set MP_QUIET_LAUNCH=1&& call " & Quote(bat) & extra
+cmd = "cmd.exe /c set MP_QUIET_LAUNCH=1&& set MP_APP_USER_MODEL_ID=" & AppIdFor(role) & "&& call " & Quote(bat) & extra
 shell.Run cmd, 0, False
+
+Function AppIdFor(roleName)
+    Select Case LCase(roleName)
+        Case "gui"
+            AppIdFor = "MPlanetarian.MPMixManager.Gui"
+        Case "player", "liquid"
+            AppIdFor = "MPlanetarian.MPMixManager.LiquidPlayer"
+        Case "visualizer"
+            AppIdFor = "MPlanetarian.MPMixManager.Visualizer"
+        Case "mixer"
+            AppIdFor = "MPlanetarian.MPMixManager.Mixer"
+        Case "manager"
+            AppIdFor = "MPlanetarian.MPMixManager.Manager"
+        Case Else
+            AppIdFor = "MPlanetarian.MPMixManager.LiquidPlayer"
+    End Select
+End Function
 
 Function Quote(value)
     Quote = """" & Replace(value, """", """""") & """"

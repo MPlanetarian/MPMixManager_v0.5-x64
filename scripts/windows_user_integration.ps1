@@ -190,6 +190,29 @@ function New-MpShortcut {
     }
 }
 
+function Set-MpShortcutAppId {
+    param(
+        [string]$Path,
+        [string]$Name,
+        [string]$InstallRoot
+    )
+    # The taskbar pairs a window with a shortcut by this id, and then draws
+    # the shortcut icon. Only the five desktop apps are passed in. The tray
+    # and the web companion stay on their own icons.
+    $python = Join-Path $InstallRoot "venv\Scripts\pythonw.exe"
+    if (-not (Test-Path -LiteralPath $python)) {
+        $python = Join-Path $InstallRoot "venv\Scripts\python.exe"
+    }
+    $scripts = Join-Path $InstallRoot "scripts"
+    if (-not (Test-Path -LiteralPath $python)) { return }
+    if (-not (Test-Path -LiteralPath (Join-Path $scripts "windows_taskbar_icon.py"))) { return }
+    $code = 'import sys; sys.path.insert(0, sys.argv[1]); from windows_taskbar_icon import app_id_for_shortcut, stamp_shortcut; app_id = app_id_for_shortcut(sys.argv[3]); stamp_shortcut(sys.argv[2], app_id) if app_id else None'
+    try {
+        & $python -c $code $scripts $Path $Name | Out-Null
+    } catch {
+    }
+}
+
 function Get-MpDesktopIconsHidden {
     $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
     try {
@@ -605,6 +628,7 @@ function Install-MpUserShortcuts {
         foreach ($dir in @($desktop, $menu)) {
             $linkPath = Join-Path $dir ($item.Name + ".lnk")
             New-MpShortcut -Path $linkPath -Target $item.Target -Arguments $item.Arguments -WorkDir $InstallRoot -Description $item.Comment -Icon $icon
+            Set-MpShortcutAppId -Path $linkPath -Name $item.Name -InstallRoot $InstallRoot
             if ($dir -eq $desktop) { $written += $linkPath }
         }
     }

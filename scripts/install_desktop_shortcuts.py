@@ -804,6 +804,29 @@ def _windows_shortcut_icon(icon: Path | None) -> Path | None:
     return None
 
 
+def _stamp_windows_shortcut_identity(path, name: str) -> None:
+    """Pair a Windows shortcut with its taskbar button.
+
+    A missing file or a stand-in that the shell cannot open is left alone.
+    """
+    if not path or not Path(path).is_file():
+        return
+    try:
+        try:
+            from windows_taskbar_icon import app_id_for_shortcut, stamp_shortcut
+        except ImportError:
+            from scripts.windows_taskbar_icon import app_id_for_shortcut, stamp_shortcut
+    except ImportError:
+        return
+    app_id = app_id_for_shortcut(name)
+    if not app_id:
+        return
+    try:
+        stamp_shortcut(path, app_id)
+    except Exception:
+        return
+
+
 def write_powershell_lnk(lnk: Path, target: Path, arguments: str, workdir: Path, description: str, icon: Path | None) -> bool:
     powershell = _powershell()
     if not powershell:
@@ -1117,6 +1140,7 @@ def install_desktop_shortcuts(
                     path = directory / f"{name}.lnk"
                     writer = link_writer or write_powershell_lnk
                     writer(path, target, arguments, root, spec["comment"], icon)
+                    _stamp_windows_shortcut_identity(path, name)
                 written.append(desktop / f"{name}.lnk")
             else:
                 content = linux_desktop_entry(name, spec, root)

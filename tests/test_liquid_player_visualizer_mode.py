@@ -744,12 +744,48 @@ class LiquidPlayerVisualizerModeTests(unittest.TestCase):
              patch("MP_Audio_Player.subprocess.Popen") as popen:
             ui = self._ui(liquid=True)
             ui._ensure_standalone_mp_visualizer({"key": "preset-four"})
-        popen.assert_called_once()
-        kwargs = popen.call_args.kwargs
+        visualizer_calls = [
+            call for call in popen.call_args_list
+            if call.args and any("MP_Liquid_Visualizer.py" in str(part) for part in call.args[0])
+        ]
+        self.assertEqual(len(visualizer_calls), 1)
+        kwargs = visualizer_calls[0].kwargs
         self.assertEqual(kwargs["env"].get("MP_VISUALIZER_COMPANION"), "1")
         self.assertNotIn("MP_VISUALIZER_DETACHED", kwargs["env"])
         self.assertEqual(kwargs.get("creationflags"), 0x00000208)
         self.assertNotIn("start_new_session", kwargs)
+        self.assertEqual(visualizer_calls[0].args[0][0], player._visualizer_interpreter())
+
+    def test_windows_z_opens_a_windowed_visualizer(self):
+        """Z from the player terminal must not start a console python.exe."""
+        import liquid_visualizer_session as session
+
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            exe = folder / "python.exe"
+            windowed = folder / "pythonw.exe"
+            exe.write_bytes(b"")
+            windowed.write_bytes(b"")
+            (folder / "MP_Liquid_Visualizer.py").write_text("", encoding="utf-8")
+            with patch.object(player.sys, "executable", str(exe)), \
+                 patch.object(player.sys, "platform", "win32"), \
+                 patch.object(session.sys, "platform", "win32"), \
+                 patch.dict(os.environ, {"GDK_BACKEND": "x11", "MP_LIQUID_GLASS": "1",
+                                         "MP_VISUALIZER_COMPANION": "1"}, clear=False), \
+                 patch.object(session, "visualizer_window_count", return_value=2), \
+                 patch("MP_Audio_Player.subprocess.Popen") as popen:
+                popen.return_value = MagicMock(pid=5)
+                self.assertTrue(player.launch_liquid_visualizer(base_dir=folder))
+            argv = popen.call_args.args[0]
+            kwargs = popen.call_args.kwargs
+            self.assertEqual(argv[0], str(windowed))
+            self.assertEqual(kwargs.get("creationflags"), 0x00000208)
+            env = kwargs["env"]
+            self.assertEqual(env.get("MP_VISUALIZER_DETACHED"), "1")
+            self.assertEqual(env.get("MP_VISUALIZER_CASCADE_INDEX"), "2")
+            self.assertNotIn("MP_VISUALIZER_COMPANION", env)
+            self.assertNotIn("GDK_BACKEND", env)
+            self.assertNotIn("MP_LIQUID_GLASS", env)
 
     def test_windows_does_not_spawn_a_second_companion(self):
         env = dict(os.environ)
@@ -762,7 +798,11 @@ class LiquidPlayerVisualizerModeTests(unittest.TestCase):
              patch("MP_Audio_Player.subprocess.Popen") as popen:
             ui = self._ui(liquid=True)
             ui._ensure_standalone_mp_visualizer({"key": "preset-four"})
-        popen.assert_not_called()
+        visualizer_calls = [
+            call for call in popen.call_args_list
+            if call.args and any("MP_Liquid_Visualizer.py" in str(part) for part in call.args[0])
+        ]
+        self.assertEqual(visualizer_calls, [])
 
     def test_linux_liquid_uses_the_separate_visualizer_window(self):
         with patch("liquid_glass_opengl.sys.platform", "linux"):

@@ -5572,6 +5572,15 @@ class WindowsConsoleInputRecord(ctypes.Structure):
         ("MouseEvent", _WinMouseEvent),
     ]
 
+class _WinPoint(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+class _WinRect(ctypes.Structure):
+    _fields_ = [
+        ("left", ctypes.c_long), ("top", ctypes.c_long),
+        ("right", ctypes.c_long), ("bottom", ctypes.c_long),
+    ]
+
 _WIN_MOUSE_RECORD_BYTES = 20
 _WIN_KEY_EVENT = 1
 _WIN_MOUSE_EVENT = 2
@@ -5584,6 +5593,8 @@ _WIN_SHIFT_PRESSED = 0x0010
 _WIN_MOUSE_MOVED = 0x0001
 _WIN_MOUSE_DOUBLE = 0x0002
 _WIN_MOUSE_WHEELED = 0x0004
+_WIN_VK_LBUTTON = 0x01
+_WIN_VK_SHIFT = 0x10
 
 
 def windows_mouse_to_sgr(x, y, button_state, event_flags, control_key=0, left=0, top=0):
@@ -5647,6 +5658,16 @@ def _win_visible_origin():
     return 0, 0
 
 
+def _win_mouse_mode(mode) -> int:
+    """Console mode that reports clicks. Quick Edit is off.
+
+    ENABLE_EXTENDED_FLAGS has to be set in the same call that clears Quick
+    Edit, or conhost ignores the clear. Every other bit, including virtual
+    terminal input, is left as it was.
+    """
+    return (int(mode) | _WIN_ENABLE_MOUSE_INPUT | _WIN_ENABLE_EXTENDED_FLAGS) & ~_WIN_ENABLE_QUICK_EDIT
+
+
 def _win_arm_mouse_input():
     """Enable console mouse clicks and turn Quick Edit off for this player.
 
@@ -5682,8 +5703,7 @@ def _win_arm_mouse_input():
         mode = wintypes.DWORD()
         if not kernel.GetConsoleMode(handle, ctypes.byref(mode)):
             return None
-        armed = (mode.value | _WIN_ENABLE_MOUSE_INPUT | _WIN_ENABLE_EXTENDED_FLAGS) & ~_WIN_ENABLE_QUICK_EDIT
-        if not kernel.SetConsoleMode(handle, armed):
+        if not kernel.SetConsoleMode(handle, _win_mouse_mode(mode.value)):
             return None
         return {
             "kernel32": kernel,
@@ -5703,6 +5723,179 @@ def _win_restore_mouse_input(state):
         state["kernel32"].SetConsoleMode(state["handle"], state["mode"])
     except Exception:
         pass
+
+
+def _win_ensure_mouse_input(state):
+    """Put mouse clicks back if a later console restyle cleared them.
+
+    The glass host reveals the console and hides its scrollbar after the
+    input loop has already armed mouse input. Those style changes put Quick
+    Edit back, and the click is then swallowed while the keyboard still
+    works. A failed first arm is retried here.
+    """
+    if not state:
+        return _win_arm_mouse_input()
+    try:
+        from ctypes import wintypes
+        kernel = state["kernel32"]
+        handle = state["handle"]
+        mode = wintypes.DWORD()
+        if not kernel.GetConsoleMode(handle, ctypes.byref(mode)):
+            return state
+        current = int(mode.value)
+        wanted = _win_mouse_mode(current)
+        if current != wanted:
+            kernel.SetConsoleMode(handle, wanted)
+    except Exception:
+        pass
+    return state
+
+
+def console_cell_at(px, py, left, top, width, height, cols, rows):
+    """Map a screen pixel onto a 1-based cell of the visible console.
+
+    ``left`` and ``top`` are the client origin in the same pixel space as
+    ``px`` and ``py``. The cell is already window-relative, so the buffer's
+    srWindow origin is not added. None means the point is outside the client,
+    which is where the glass bezel and the opacity slider sit.
+    """
+    cols = int(cols)
+    rows = int(rows)
+    width = int(width)
+    height = int(height)
+    if cols < 1 or rows < 1 or width < 1 or height < 1:
+        return None
+    dx = int(px) - int(left)
+    dy = int(py) - int(top)
+    if dx < 0 or dy < 0 or dx >= width or dy >= height:
+        return None
+    col = min(cols, int(dx * cols / width) + 1)
+    row = min(rows, int(dy * rows / height) + 1)
+    if col < 1 or row < 1:
+        return None
+    return col, row
+
+
+def glass_pointer_step(down, cell, was_down, was_cell, shift=False):
+    """One edge of a polled pointer, as the SGR tuple the player already handles.
+
+    A press is the down edge. Motion is reported only when the cell changes
+    while the button is held. A release uses the last cell inside the window,
+    so a drag that slides onto the bezel still ends. Shift is button bit 4.
+    A press that is not on a cell is ignored.
+    """
+    bit = 4 if shift else 0
+    down = bool(down)
+    was_down = bool(was_down)
+    if down and not was_down:
+        if not cell:
+            return []
+        col, row = cell
+        return [(bit, int(col), int(row), b"M")]
+    if down and was_down:
+        if not cell or cell == was_cell:
+            return []
+        col, row = cell
+        return [(32 | bit, int(col), int(row), b"M")]
+    if was_down and not down:
+        last = was_cell if was_cell else cell
+        if not last:
+            return []
+        col, row = last
+        return [(bit, int(col), int(row), b"m")]
+    return []
+
+
+def glass_pointer_events(down, cell, pointer, shift=False):
+    """Fold one poll into ``pointer``. The first poll only records the button.
+
+    A button already held when the console appears is not a click. The
+    returned list is what the input loop dispatches. An empty list is still
+    a result, so the caller must not also dispatch drained mouse records.
+    """
+    if not pointer.get("seen"):
+        pointer["seen"] = True
+        pointer["down"] = bool(down)
+        pointer["cell"] = cell
+        return []
+    events = glass_pointer_step(
+        down, cell, pointer.get("down"), pointer.get("cell"), shift=shift,
+    )
+    pointer["down"] = bool(down)
+    if cell is not None:
+        pointer["cell"] = cell
+    elif not down:
+        pointer["cell"] = None
+    return events
+
+
+_WIN_POINTER_API = None
+
+
+def _win_pointer_api():
+    """user32 and kernel32 with pointer signatures, separate from ctypes.windll."""
+    global _WIN_POINTER_API
+    if _WIN_POINTER_API is not None or sys.platform != "win32":
+        return _WIN_POINTER_API
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    user.GetCursorPos.argtypes = [ctypes.POINTER(_WinPoint)]
+    user.GetCursorPos.restype = ctypes.c_int
+    user.GetClientRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(_WinRect)]
+    user.GetClientRect.restype = ctypes.c_int
+    user.ClientToScreen.argtypes = [ctypes.c_void_p, ctypes.POINTER(_WinPoint)]
+    user.ClientToScreen.restype = ctypes.c_int
+    user.GetAsyncKeyState.argtypes = [ctypes.c_int]
+    user.GetAsyncKeyState.restype = ctypes.c_short
+    kernel.GetConsoleWindow.argtypes = []
+    kernel.GetConsoleWindow.restype = ctypes.c_void_p
+    _WIN_POINTER_API = (user, kernel)
+    return _WIN_POINTER_API
+
+
+def _win_glass_pointer_events(pointer):
+    """Poll the cursor while this is the layered Liquid Player console.
+
+    That console is a color-key window. Conhost often never queues a mouse
+    record for it, so Favorites, Visualization and Bass Boost saw no click.
+    None means this is not that window, or its HWND cannot be measured, and
+    the caller keeps the drained records. A list is authoritative, including
+    an empty one, so a queued record and this poll cannot both toggle a chip.
+    """
+    if os.environ.get("MP_LIQUID_GLASS") != "1" or sys.platform != "win32":
+        return None
+    try:
+        api = _win_pointer_api()
+        if not api or pointer is None:
+            return None
+        user, kernel = api
+        hwnd = kernel.GetConsoleWindow()
+        if not hwnd:
+            return None
+        rect = _WinRect()
+        if not user.GetClientRect(hwnd, ctypes.byref(rect)):
+            return None
+        origin = _WinPoint(0, 0)
+        if not user.ClientToScreen(hwnd, ctypes.byref(origin)):
+            return None
+        width = int(rect.right) - int(rect.left)
+        height = int(rect.bottom) - int(rect.top)
+        cols, rows = _win_visible_size()
+        if width < 1 or height < 1 or cols < 20 or rows < 5:
+            return None
+        cursor = _WinPoint()
+        if not user.GetCursorPos(ctypes.byref(cursor)):
+            return None
+        down = bool(user.GetAsyncKeyState(_WIN_VK_LBUTTON) & 0x8000)
+        shift = bool(user.GetAsyncKeyState(_WIN_VK_SHIFT) & 0x8000)
+        cell = console_cell_at(
+            int(cursor.x), int(cursor.y),
+            int(origin.x), int(origin.y),
+            width, height, cols, rows,
+        )
+        return glass_pointer_events(down, cell, pointer, shift=shift)
+    except Exception:
+        return None
 
 
 def _win_drain_mouse(state, limit=256):
@@ -8917,6 +9110,59 @@ def _liquid_visualizer_size_label() -> str:
     return "700x700"
 
 
+def _visualizer_interpreter() -> str:
+    """pythonw on Windows. python.exe from the player terminal opens a console."""
+    try:
+        try:
+            from liquid_visualizer_session import windowless_python
+        except ImportError:
+            from scripts.liquid_visualizer_session import windowless_python
+        return windowless_python(sys.executable)
+    except Exception:
+        return sys.executable
+
+
+def _free_visualizer_env() -> dict:
+    """Environment for a window the user asked for with Z.
+
+    The player terminal carries the glass host's variables. Handing those to
+    the visualizer either hides the new window behind the player or stops
+    GLFW from creating a context. A Z window is detached and stepped aside
+    from the ones already open.
+    """
+    drop = {
+        "GDK_BACKEND",
+        "PYOPENGL_PLATFORM",
+        "MP_LIQUID_GLASS",
+        "MP_LIQUID_GLASS_BACKEND",
+        "MP_VISUALIZER_COMPANION",
+        "MP_VISUALIZER_DETACHED",
+        "MP_VISUALIZER_MATCH_GUI",
+        "MP_VISUALIZER_CASCADE_INDEX",
+    }
+    env = {key: value for key, value in os.environ.items() if key not in drop}
+    env["MP_VISUALIZER_DETACHED"] = "1"
+    open_windows = 0
+    limit = 16
+    try:
+        try:
+            from liquid_visualizer_session import (
+                MAX_VISUALIZER_WINDOWS,
+                visualizer_window_count,
+            )
+        except ImportError:
+            from scripts.liquid_visualizer_session import (
+                MAX_VISUALIZER_WINDOWS,
+                visualizer_window_count,
+            )
+        limit = int(MAX_VISUALIZER_WINDOWS)
+        open_windows = int(visualizer_window_count(exclude_pid=os.getpid()) or 0)
+    except Exception:
+        open_windows = 0
+    env["MP_VISUALIZER_CASCADE_INDEX"] = str(min(max(0, open_windows), max(1, limit) - 1))
+    return env
+
+
 def launch_liquid_visualizer(
     base_dir: Optional[Path] = None,
     preset: Optional[str] = None,
@@ -8939,7 +9185,7 @@ def launch_liquid_visualizer(
     if not script_path:
         return False
 
-    cmd = [sys.executable, str(script_path)]
+    cmd = [_visualizer_interpreter(), str(script_path)]
     if preset:
         cmd.extend(["--preset", str(preset)])
 
@@ -8950,7 +9196,7 @@ def launch_liquid_visualizer(
         pass
     log_file = log_dir / "liquid_visualizer.log"
 
-    extra_kwargs = {}
+    extra_kwargs = {"env": _free_visualizer_env()}
     if sys.platform == "win32":
         extra_kwargs["creationflags"] = 0x00000008 | 0x00000200
     else:
@@ -10767,7 +11013,7 @@ class TerminalPlayerUI:
                 popen_kw = {"env": child_env, "creationflags": 0x00000208}
             with (config_dir / "liquid_visualizer.log").open("a", encoding="utf-8") as log:
                 subprocess.Popen(
-                    [sys.executable, str(script), "--preset", str(preset.get("key") or "random")],
+                    [_visualizer_interpreter(), str(script), "--preset", str(preset.get("key") or "random")],
                     cwd=str(root), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                     **popen_kw,
                 )
@@ -11729,24 +11975,29 @@ class TerminalPlayerUI:
         )
 
     def _publish_liquid_ui_size(self) -> None:
-        """Tell the Liquid Glass window the size this player actually applied."""
+        """Tell the Liquid Glass window the size this player actually applied.
+
+        The Windows host's child pid is the venv redirector, which is this
+        process's parent. The same size is written for that pid so the glass
+        edge follows the fields.
+        """
         if os.environ.get("MP_LIQUID_GLASS") != "1":
             return
         try:
-            from liquid_ui_size import publish_ui_size
+            from liquid_ui_size import publish_player_ui_size
         except ImportError:
-            from scripts.liquid_ui_size import publish_ui_size
-        publish_ui_size(CONFIG_DIR, os.getpid(), self.ui_size_mode)
+            from scripts.liquid_ui_size import publish_player_ui_size
+        publish_player_ui_size(CONFIG_DIR, self.ui_size_mode)
 
     def _clear_liquid_ui_size(self) -> None:
         try:
-            from liquid_ui_size import clear_ui_size
+            from liquid_ui_size import clear_player_ui_size
         except ImportError:
             try:
-                from scripts.liquid_ui_size import clear_ui_size
+                from scripts.liquid_ui_size import clear_player_ui_size
             except ImportError:
                 return
-        clear_ui_size(CONFIG_DIR, os.getpid())
+        clear_player_ui_size(CONFIG_DIR)
 
     def _cleanup_terminal(self):
         self._clear_liquid_ui_size()
@@ -11855,22 +12106,32 @@ class TerminalPlayerUI:
             import msvcrt
             km = {b"H": b"\x1b[A", b"P": b"\x1b[B", b"M": b"\x1b[C", b"K": b"\x1b[D", b"G": b"\x1b[H", b"O": b"\x1b[F", b"I": b"\x1b[5~", b"Q": b"\x1b[6~", b"S": b"\x1b[3~"}
             mouse = _win_arm_mouse_input()
+            pointer = {"seen": False, "down": False, "cell": None}
             try:
                 while self.running:
                     try:
                         saw_key = True
                         events = ()
+                        mouse = _win_ensure_mouse_input(mouse)
                         if mouse is not None:
                             events, saw_key = _win_drain_mouse(mouse)
-                            for event in events:
-                                self._on_mouse_sgr(*event)
-                                if not self.running:
-                                    break
+                        # The layered glass console often queues nothing. A list
+                        # from the cursor poll replaces those records so a chip
+                        # cannot toggle twice. None keeps the drained records.
+                        polled = _win_glass_pointer_events(pointer)
+                        if polled is not None:
+                            events = polled
+                        for event in events:
+                            self._on_mouse_sgr(*event)
+                            if not self.running:
+                                break
                         if self.running and saw_key and msvcrt.kbhit():
                             ch = msvcrt.getch()
                             self._process_key(km.get(msvcrt.getch(), b"") if ch in (b"\x00", b"\xe0") else ch)
                         elif not events:
-                            time.sleep(0.02)
+                            # The glass poll only sees the button while it is
+                            # down, so that path samples a little faster.
+                            time.sleep(0.01 if polled is not None else 0.02)
                     except Exception: time.sleep(0.02)
             finally:
                 _win_restore_mouse_input(mouse)

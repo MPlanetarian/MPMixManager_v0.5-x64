@@ -43,15 +43,28 @@ fetch_live_weather() {
     if ! is_online; then
         return 1
     fi
-    local loc_encoded
-    if command -v python3 >/dev/null 2>&1; then
-        loc_encoded=$(python3 -c "import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1]))" "$WEATHER_LOCATION" 2>/dev/null || echo "$WEATHER_LOCATION")
-    else
+    local loc_encoded="" py=""
+    # On Windows, python3 is the Store alias. It exits before encoding, and
+    # the old fallback then left the space in the URL, so curl returned nothing.
+    case "${MP_PYTHON:-}" in
+        ''|*[Ww]indows[Aa]pps*) ;;
+        *) [ -f "${MP_PYTHON}" ] && py="$MP_PYTHON" ;;
+    esac
+    if [ -z "$py" ] && [ -f "${SCRIPT_DIR}/venv/Scripts/python.exe" ]; then
+        py="${SCRIPT_DIR}/venv/Scripts/python.exe"
+    elif [ -z "$py" ] && [ -f "${SCRIPT_DIR}/venv/bin/python3" ]; then
+        py="${SCRIPT_DIR}/venv/bin/python3"
+    fi
+    if [ -n "$py" ]; then
+        loc_encoded=$("$py" -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$WEATHER_LOCATION" 2>/dev/null || true)
+    fi
+    if [ -z "$loc_encoded" ] || [[ "$loc_encoded" == *" "* ]]; then
         loc_encoded="${WEATHER_LOCATION// /+}"
+        loc_encoded="${loc_encoded//,/%2C}"
     fi
 
     local live_data
-    live_data=$(curl -s -f --connect-timeout 1.0 -m 1.5 "wttr.in/${loc_encoded}?format=%c+%t+(%C)+•+Wind:+%w+•+Humidity:+%h" 2>/dev/null)
+    live_data=$(curl -s -f --connect-timeout 3 -m 8 "wttr.in/${loc_encoded}?format=%c+%t+(%C)+•+Wind:+%w+•+Humidity:+%h" 2>/dev/null)
     
     # Filter out empty or HTML error pages
     if [ -n "$live_data" ] && [[ "$live_data" != *"<html"* ]] && [[ "$live_data" != *"Unknown location"* ]] && [[ "$live_data" != *"502"* ]]; then

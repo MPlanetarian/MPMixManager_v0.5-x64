@@ -642,6 +642,11 @@ class LiquidMixer(GlassHost):
         from gi.repository import Gdk as Gdk, Pango, PangoCairo
         self.Gdk, self.Gtk, self.Pango, self.PangoCairo = Gdk, Gtk, Pango, PangoCairo
 
+        try:
+            from windows_taskbar_icon import claim_current_app
+        except ImportError:
+            from scripts.windows_taskbar_icon import claim_current_app
+        claim_current_app()
         window = Gtk.Window()
         window.set_title(self.TITLE)
         # The taskbar pairs the window with the MP Liquid Mixer shortcut by
@@ -720,6 +725,11 @@ class LiquidMixer(GlassHost):
         self.fixed.connect("scroll-event", self._on_scroll)
         window.add(self.fixed)
         window.show_all()
+        try:
+            from windows_taskbar_icon import apply_process_windows
+        except ImportError:
+            from scripts.windows_taskbar_icon import apply_process_windows
+        apply_process_windows()
 
         if self.start_fullscreen:
             window.fullscreen()

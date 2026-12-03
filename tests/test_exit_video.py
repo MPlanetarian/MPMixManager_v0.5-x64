@@ -456,3 +456,110 @@ class TestClosingTheLastWindowStopsTheAudio(unittest.TestCase):
         # The daemon answers `stop` by retiring itself; the pid sweep is a
         # backstop for a wedged or older daemon.
         self.assertIn("_playback_engine_pids()", body)
+
+
+class TestClosingLiquidPlayerLeavesTheManagersMix(unittest.TestCase):
+    """The CLI manager and its Audio Player share the liquid window's daemon.
+
+    Closing the last glass window used to send ``stop`` whenever no other
+    glass window was open. That also stopped the mix the Mix Manager CLI was
+    playing. The owner is read before the embedded player is signalled.
+    """
+
+    def _glass_tree(self):
+        host = 10
+        child = 20
+        daemon = 30
+        return host, [
+            (host, 1, r"C:\Python\pythonw.exe X:\MPMixManager_v0.5-x64\MP_Audio_Player_Liquid_Glass_OpenGL.py"),
+            (child, host, r"C:\Python\python.exe X:\MPMixManager_v0.5-x64\MP_Audio_Player.py --interactive"),
+            (daemon, child, r"C:\Python\python.exe X:\MPMixManager_v0.5-x64\MP_Audio_Player.py --daemon"),
+        ]
+
+    def _open(self, rows, host):
+        import liquid_visualizer_session as session
+        with patch.object(session, "audio_owner_process_table", return_value=rows):
+            return session.mix_manager_audio_still_open(host)
+
+    def test_a_liquid_only_desktop_still_stops(self):
+        host, rows = self._glass_tree()
+        self.assertFalse(self._open(rows, host))
+
+    def test_an_open_mix_manager_cli_keeps_the_mix(self):
+        host, rows = self._glass_tree()
+        rows.append((
+            40, 7,
+            r'"C:\Program Files\Git\bin\bash.exe" "X:\MPMixManager_v0.5-x64\Mix_Archive_Manager.sh"',
+        ))
+        self.assertTrue(self._open(rows, host))
+
+    def test_windows_terminal_launch_counts_as_the_cli(self):
+        host, rows = self._glass_tree()
+        rows.append((
+            70, 4,
+            'WindowsTerminal.exe --title "MP Mix Archive Manager" '
+            '"C:\\Program Files\\Git\\bin\\bash.exe" -c '
+            '"cd \'/x/MPMixManager_v0.5-x64\' && ./Mix_Archive_Manager.sh"',
+        ))
+        self.assertTrue(self._open(rows, host))
+
+    def test_a_standalone_audio_player_keeps_the_mix(self):
+        host, rows = self._glass_tree()
+        rows.append((
+            50, 8,
+            r"C:\Python\python.exe X:\MPMixManager_v0.5-x64\MP_Audio_Player.py --interactive",
+        ))
+        self.assertTrue(self._open(rows, host))
+
+    def test_the_glass_hosts_own_manager_child_does_not_count(self):
+        host, rows = self._glass_tree()
+        rows.append((
+            60, host,
+            r'"C:\Program Files\Git\bin\bash.exe" "X:\MPMixManager_v0.5-x64\Mix_Archive_Manager.sh"',
+        ))
+        self.assertFalse(self._open(rows, host))
+
+    def test_an_editor_with_the_script_open_does_not_count(self):
+        host, rows = self._glass_tree()
+        rows.append((61, 7, r"C:\Program Files\Vim\vim.exe X:\MPMixManager_v0.5-x64\Mix_Archive_Manager.sh"))
+        self.assertFalse(self._open(rows, host))
+
+    def test_an_unreadable_process_list_still_stops(self):
+        import liquid_visualizer_session as session
+
+        def broken():
+            raise OSError("process table unavailable")
+
+        with patch.object(session, "audio_owner_process_table", side_effect=broken):
+            self.assertFalse(session.mix_manager_audio_still_open(10))
+
+    def test_the_windows_probe_stays_windowless(self):
+        source = (ROOT / "scripts" / "liquid_visualizer_session.py").read_text(encoding="utf-8")
+        body = source.split("def _windows_audio_owner_rows", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn("_quiet_kwargs()", body)
+        self.assertIn("powershell*", body)
+        self.assertIn("Mix_Archive_Manager.sh", body)
+
+    def test_every_host_reads_the_owner_before_it_signals_the_child(self):
+        for name in HOSTS:
+            text = (ROOT / name).read_text(encoding="utf-8")
+            with self.subTest(host=name):
+                self.assertIn("mix_manager_audio_still_open()", text, name)
+                self.assertIn("if not self._keep_manager_audio:", text, name)
+                stop = text.index("stop_player_audio()")
+                gate = text.rfind("if not self._keep_manager_audio:", 0, stop)
+                self.assertGreater(gate, text.index("video.finish()"), name)
+                if name == "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py":
+                    body = text.split("finally:", 1)[1].split("_play_exit_video_after_close()", 1)[0]
+                    self.assertLess(
+                        body.index("mix_manager_audio_still_open()"),
+                        body.index("os.kill(self.child_pid, signal.SIGTERM)"),
+                        name,
+                    )
+                else:
+                    fn = text.split("def _close_then_exit_video", 1)[1].split("\n    def ", 1)[0]
+                    self.assertLess(
+                        fn.index("mix_manager_audio_still_open()"),
+                        fn.index("self.close("),
+                        name,
+                    )

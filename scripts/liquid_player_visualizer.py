@@ -2097,6 +2097,11 @@ class LiquidVisualizerOpenGLRenderer(MonitorSpanMixin, RandomPresetMixin, Player
 
     # -- lifecycle --------------------------------------------------------
     def open(self):
+        try:
+            from windows_taskbar_icon import claim_current_app
+        except ImportError:
+            from scripts.windows_taskbar_icon import claim_current_app
+        claim_current_app()
         from mp_liquid_visualizer_vulkan import load_glfw_dll
         glfw = load_glfw_dll()
         self._glfw = glfw
@@ -2195,6 +2200,11 @@ class LiquidVisualizerOpenGLRenderer(MonitorSpanMixin, RandomPresetMixin, Player
                 "libglfw3 mesa-utils libgl1-mesa-dri) and check X11/XWayland."
             )
         self._window = window
+        try:
+            from windows_taskbar_icon import apply_process_windows
+        except ImportError:
+            from scripts.windows_taskbar_icon import apply_process_windows
+        apply_process_windows()
         # Keep the map state in step with the hint that opened it, so the
         # first visibility poll does not try to hide an already hidden window.
         self._companion_visible = bool(start_visible)

@@ -204,6 +204,175 @@ class TestWindowsPlayerHosts(unittest.TestCase):
         self.assertEqual(host_gl.mode, "NORMAL")
 
 
+class TestWindowsGlassEdgeFollowsM(unittest.TestCase):
+    """M resizes the glass edge, not only the text the player draws.
+
+    The host stores the pid of the venv python.exe it spawned. That executable
+    is a redirector: it stays alive and starts the real interpreter, and the
+    player publishes from that interpreter.
+    """
+
+    def _host(self, module, mode="NORMAL", child_pid=424201):
+        host = module.GlassHost.__new__(module.GlassHost)
+        host.mode = mode
+        host.child_pid = child_pid
+        host._ui_size_interpreter_pid = 0
+        host.set_mode = MagicMock()
+        host._follow_gui_window_shape = MagicMock()
+        return host
+
+    def test_redirector_file_resizes_without_a_process_snapshot(self):
+        flag_dir = Path.home() / ".config" / "mix-manager"
+        flag_dir.mkdir(parents=True, exist_ok=True)
+        parent = flag_dir / "liquid_ui_size.424201"
+        child = flag_dir / "liquid_ui_size.424202"
+        parent.unlink(missing_ok=True)
+        child.unlink(missing_ok=True)
+        try:
+            parent.write_text("MINI\n", encoding="utf-8")
+            for module in (MP_Audio_Player_Liquid_Glass_OpenGL, MP_Audio_Player_Liquid_Glass):
+                host = self._host(module)
+                with patch("liquid_ui_size.interpreter_child_pids") as kids:
+                    host._follow_child_ui_size()
+                kids.assert_not_called()
+                host.set_mode.assert_called_once_with("MINI")
+        finally:
+            parent.unlink(missing_ok=True)
+            child.unlink(missing_ok=True)
+
+    def test_interpreter_child_file_resizes_vertical_mini_and_micro(self):
+        flag_dir = Path.home() / ".config" / "mix-manager"
+        flag_dir.mkdir(parents=True, exist_ok=True)
+        child = flag_dir / "liquid_ui_size.424202"
+        child.unlink(missing_ok=True)
+        try:
+            for module in (MP_Audio_Player_Liquid_Glass_OpenGL, MP_Audio_Player_Liquid_Glass):
+                child.write_text("VERTICAL\n", encoding="utf-8")
+                host = self._host(module)
+                with patch("liquid_ui_size.interpreter_child_pids", return_value=[424202]) as kids:
+                    host._follow_child_ui_size()
+                    kids.assert_called_once_with(424201)
+                    host.set_mode.assert_called_once_with("VERTICAL")
+                    host.mode = "VERTICAL"
+                    host.set_mode.reset_mock()
+                    for mode in ("MINI", "MICRO", "NORMAL"):
+                        child.write_text(mode + "\n", encoding="utf-8")
+                        host._follow_child_ui_size()
+                        host.set_mode.assert_called_once_with(mode)
+                        host.mode = mode
+                        host.set_mode.reset_mock()
+                    host._follow_child_ui_size()
+                kids.assert_called_once()
+                host.set_mode.assert_not_called()
+                host.mode = "MANAGER"
+                child.write_text("MICRO\n", encoding="utf-8")
+                host._follow_child_ui_size()
+                host.set_mode.assert_not_called()
+                host._follow_gui_window_shape.assert_called_once()
+                host.mode = "TRACKLIST"
+                host._follow_gui_window_shape.reset_mock()
+                host._follow_child_ui_size()
+                host.set_mode.assert_not_called()
+                host._follow_gui_window_shape.assert_not_called()
+        finally:
+            child.unlink(missing_ok=True)
+
+    def test_embedded_windows_player_publishes_and_clears_the_redirector_pid(self):
+        import tempfile
+
+        scanner = MagicMock()
+        scanner.get_mixes.return_value = []
+        ui = MP_Audio_Player.TerminalPlayerUI(
+            engine=None, scanner=scanner, is_remote=True, ui_size_mode="MICRO",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp)
+            with patch.object(MP_Audio_Player, "CONFIG_DIR", config), \
+                    patch.dict(os.environ, {
+                        "MP_LIQUID_GLASS": "1",
+                        "MP_LIQUID_GLASS_PLATFORM": "win32",
+                    }):
+                ui._publish_liquid_ui_size()
+                own = config / f"liquid_ui_size.{os.getpid()}"
+                parent = config / f"liquid_ui_size.{os.getppid()}"
+                self.assertEqual(own.read_text(encoding="utf-8").strip(), "MICRO")
+                if os.getppid() not in (0, os.getpid()):
+                    self.assertEqual(parent.read_text(encoding="utf-8").strip(), "MICRO")
+                ui._clear_liquid_ui_size()
+                self.assertFalse(own.exists())
+                self.assertFalse(parent.exists())
+            with patch.object(MP_Audio_Player, "CONFIG_DIR", config), \
+                    patch.dict(os.environ, {
+                        "MP_LIQUID_GLASS": "1",
+                        "MP_LIQUID_GLASS_PLATFORM": "",
+                    }):
+                ui.ui_size_mode = "MINI"
+                ui._publish_liquid_ui_size()
+                self.assertEqual(
+                    (config / f"liquid_ui_size.{os.getpid()}").read_text(encoding="utf-8").strip(),
+                    "MINI",
+                )
+                self.assertFalse((config / f"liquid_ui_size.{os.getppid()}").exists())
+                ui._clear_liquid_ui_size()
+
+    def test_venv_redirector_child_is_the_pid_the_host_reads(self):
+        """The process the host spawned is not the process that writes the size."""
+        import tempfile
+        import time
+
+        from liquid_ui_size import interpreter_child_pids, publish_ui_size, read_host_ui_size
+
+        if sys.platform != "win32":
+            self.assertEqual(interpreter_child_pids(os.getpid()), [])
+            return
+        with tempfile.TemporaryDirectory() as tmp:
+            pid_path = Path(tmp) / "pid.txt"
+            size_dir = Path(tmp) / "cfg"
+            code = (
+                "import os, pathlib, time\n"
+                f"pathlib.Path({str(pid_path)!r}).write_text(str(os.getpid()))\n"
+                "time.sleep(8)\n"
+            )
+            proc = subprocess.Popen(
+                [sys.executable, "-c", code],
+                creationflags=0x08000000,
+            )
+            real = 0
+            try:
+                deadline = time.time() + 5
+                while time.time() < deadline:
+                    if pid_path.is_file():
+                        text = pid_path.read_text(encoding="utf-8").strip()
+                        if text.isdigit():
+                            real = int(text)
+                            break
+                    time.sleep(0.05)
+                self.assertGreater(real, 0)
+                if real != proc.pid:
+                    children = interpreter_child_pids(proc.pid)
+                    self.assertIn(real, children)
+                    publish_ui_size(size_dir, real, "VERTICAL")
+                    mode, remembered = read_host_ui_size(size_dir, proc.pid)
+                    self.assertEqual(mode, "VERTICAL")
+                    self.assertEqual(remembered, real)
+                    again, remembered_again = read_host_ui_size(size_dir, proc.pid, remembered)
+                    self.assertEqual((again, remembered_again), ("VERTICAL", real))
+                else:
+                    publish_ui_size(size_dir, proc.pid, "VERTICAL")
+                    mode, _remembered = read_host_ui_size(size_dir, proc.pid)
+                    self.assertEqual(mode, "VERTICAL")
+            finally:
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                    creationflags=0x08000000,
+                    capture_output=True,
+                )
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+
+
 class TestAudioPlayerWindowsIntegration(unittest.TestCase):
     """Verifies MP_Audio_Player.py and launcher scripts support Windows 10 & 11."""
 

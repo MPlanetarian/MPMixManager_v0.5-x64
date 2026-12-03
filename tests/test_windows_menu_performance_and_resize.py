@@ -44,6 +44,103 @@ class WindowsMenuPerformanceAndResizeTest(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(res.stdout.strip(), "KEY=RESIZE")
 
+    def test_maximize_publishes_the_grid_before_the_buffer_call(self):
+        """A double-click maximize must not wait on SetConsoleScreenBufferSize.
+
+        Windows Terminal resizes its own buffer. Calling that API while the
+        host is maximizing can stall the size helper for several seconds, and
+        the menu reflows only after the helper rewrites console_size. The file
+        has to be published first, and the call skipped under Windows Terminal.
+        """
+        source = MANAGER.read_text(encoding="utf-8", errors="replace")
+        hider = source.split("cat <<'PY' > \"$hider_py\"", 1)[1].split("\nPY\n", 1)[0]
+        write_at = hider.index("os.replace(tmp, size_path)")
+        set_at = hider.index("SetConsoleScreenBufferSize(h,")
+        self.assertLess(write_at, set_at)
+        self.assertIn('if not os.environ.get("WT_SESSION"):', hider)
+        self.assertIn("time.sleep(0.05)", hider)
+        self.assertNotIn("time.sleep(0.15)", hider)
+
+    def test_winch_uses_stty_while_the_helper_file_is_still_old(self):
+        """SIGWINCH plus a new ioctl size reflows before console_size changes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            res = _bash(
+                f"""
+                export HOME="{tmp}"
+                mkdir -p "$HOME/.config/mix-manager"
+                printf '40 120\\n' > "$HOME/.config/mix-manager/console_size"
+                source ./Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
+                _WIN_CURSOR_HIDER_PID=""
+                OS_TYPE="windows"
+                UNAME_S="MINGW64_NT-10.0"
+                _TERM_LINES=40
+                _TERM_COLS=120
+                _TERM_RESIZED=1
+                STTY_SIZE="60 200"
+                stty() {{
+                    if [ "${{1:-}}" = "size" ]; then
+                        printf '%s\\n' "$STTY_SIZE"
+                    fi
+                    return 0
+                }}
+                if _resize_pending; then echo PENDING=1; else echo PENDING=0; fi
+                update_terminal_geometry 0
+                echo "STTY=${{_TERM_LINES}}x${{_TERM_COLS}} FLAG=${{_TERM_RESIZED}}"
+                # The helper file is the grid once it actually moves, even
+                # when the ioctl is still the previous size.
+                printf '70 220\\n' > "$HOME/.config/mix-manager/console_size"
+                _TERM_RESIZED=0
+                STTY_SIZE="60 200"
+                update_terminal_geometry 0
+                echo "FILE=${{_TERM_LINES}}x${{_TERM_COLS}} FLAG=${{_TERM_RESIZED}}"
+                # A WINCH whose ioctl still matches must stay pending so a
+                # later poll can see the file. Forcing the settle clears it.
+                _TERM_RESIZED=1
+                STTY_SIZE="70 220"
+                rc=0
+                update_terminal_geometry 0 || rc=$?
+                echo "HOLD=$rc FLAG=${{_TERM_RESIZED}} GEO=${{_TERM_LINES}}x${{_TERM_COLS}}"
+                update_terminal_geometry 1
+                echo "FORCE=${{_TERM_RESIZED}}"
+                """
+            )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("PENDING=1", res.stdout)
+        self.assertIn("STTY=60x200 FLAG=0", res.stdout)
+        self.assertIn("FILE=70x220 FLAG=0", res.stdout)
+        self.assertIn("HOLD=1 FLAG=1 GEO=70x220", res.stdout)
+        self.assertIn("FORCE=0", res.stdout)
+
+    def test_winch_then_tick_without_a_helper_file(self):
+        """The Linux resize contract: WINCH, RESIZE, settle, then TICK."""
+        with tempfile.TemporaryDirectory() as tmp:
+            res = _bash(
+                f"""
+                export HOME="{tmp}"
+                mkdir -p "$HOME/.config/mix-manager"
+                source ./Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
+                _WIN_CURSOR_HIDER_PID=""
+                exec 0< <(sleep 30)
+                update_terminal_geometry 1
+                k=""
+                read_nav_key k
+                [ "$k" = "TICK" ] || {{ echo "IDLE=$k"; exit 3; }}
+                _on_winch
+                [ "$_TERM_RESIZED" -eq 1 ] || exit 4
+                k=""
+                read_nav_key k
+                [ "$k" = "RESIZE" ] || {{ echo "WINCH=$k"; exit 5; }}
+                update_terminal_geometry 1
+                _TERM_RESIZED=0
+                k=""
+                read_nav_key k
+                [ "$k" = "TICK" ] || {{ echo "AFTER=$k"; exit 7; }}
+                echo SUCCESS
+                """
+            )
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        self.assertIn("SUCCESS", res.stdout)
+
     def test_mpris_and_proc_mounts_fast_path_on_windows(self):
         """Linux-only MPRIS and /proc/mounts scans must fast-path on Windows."""
         res = _bash(

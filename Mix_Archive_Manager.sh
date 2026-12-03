@@ -151,57 +151,73 @@ IFS=$' \t' read -r r c < "$f" 2>/dev/null || return 1
 printf -v "$_rows_var" '%s' "$r"
 printf -v "$_cols_var" '%s' "$c"
 }
+_commit_terminal_geometry() {
+    local _l="$1" _c="$2"
+    _TERM_LINES="$_l"
+    _TERM_COLS="$_c"
+    _TERM_RESIZED=0
+    # Update the terminal driver. LINES and COLUMNS stay shell-local.
+    if [[ "$OS_TYPE" == "windows" ]] || [[ "$UNAME_S" =~ (MINGW|MSYS|CYGWIN) ]]; then
+        stty cols "$_c" rows "$_l" 2>/dev/null || true
+    fi
+    LINES="$_l"
+    COLUMNS="$_c"
+    # Keep these in the shell only. An exported size freezes
+    # Python's shutil.get_terminal_size, so the player cannot resize.
+    export -n LINES COLUMNS 2>/dev/null || true
+}
 update_terminal_geometry() {
     local force="${1:-0}" win_l="" win_c=""
-    
-    # Try fetching real-time window dimensions from the native console helper
+    local have_win=0 sz="" stty_l="" stty_c="" new_l="" new_c=""
+
+    # The native helper is the grid the console is already showing, once
+    # its file has moved. A SIGWINCH often arrives first, while that file
+    # still names the old grid. Applying the stale file would clear the
+    # signal and leave the menu small until the helper unblocked.
     if _win_console_size win_l win_c; then
-        # Validate that returned values are sane numbers
         if [[ "$win_l" =~ ^[0-9]+$ && "$win_c" =~ ^[0-9]+$ && "$win_l" -ge 5 && "$win_c" -ge 15 ]]; then
-            if [[ "$force" -eq 1 || "${_TERM_RESIZED:-0}" -eq 1 || "$win_l" != "${_TERM_LINES:-}" || "$win_c" != "${_TERM_COLS:-}" ]]; then 
-                _TERM_LINES="$win_l" 
-                _TERM_COLS="$win_c" 
-                _TERM_RESIZED=0
-                
-                # Update the terminal driver. LINES and COLUMNS stay shell-local.
-                if [[ "$OS_TYPE" == "windows" ]] || [[ "$UNAME_S" =~ (MINGW|MSYS|CYGWIN) ]]; then
-                    stty cols "$win_c" rows "$win_l" 2>/dev/null || true
-                fi
-                LINES="$win_l"
-                COLUMNS="$win_c"
-                # Keep these in the shell only. An exported size freezes
-                # Python's shutil.get_terminal_size, so the player cannot resize.
-                export -n LINES COLUMNS 2>/dev/null || true
+            have_win=1
+            if [[ "$win_l" != "${_TERM_LINES:-}" || "$win_c" != "${_TERM_COLS:-}" ]]; then
+                _commit_terminal_geometry "$win_l" "$win_c"
                 return 0
             fi
-            return 1
         fi
     fi
 
-    # Fallback path if native console check fails or returns invalid bounds
-    if [[ "$force" -eq 1 || "${_TERM_RESIZED:-0}" -eq 1 || -z "${_TERM_LINES:-}" || -z "${_TERM_COLS:-}" ]]; then 
-        local new_l="" new_c="" sz
-        
-        if sz="$(stty size 2>/dev/null)" && [[ -n "$sz" ]]; then 
+    if [[ "$force" -eq 1 || "${_TERM_RESIZED:-0}" -eq 1 ]]; then
+        if sz="$(stty size 2>/dev/null)" && [[ -n "$sz" ]]; then
+            read -r stty_l stty_c <<< "$sz"
+        fi
+        if [[ "$stty_l" =~ ^[0-9]+$ && "$stty_c" =~ ^[0-9]+$ && "$stty_l" -ge 5 && "$stty_c" -ge 15 ]]; then
+            if [[ "$stty_l" != "${_TERM_LINES:-}" || "$stty_c" != "${_TERM_COLS:-}" ]]; then
+                _commit_terminal_geometry "$stty_l" "$stty_c"
+                return 0
+            fi
+        fi
+    fi
+
+    # A forced settle (the resize handler, or a WINCH with no helper file)
+    # must clear the flag even when the size did not change, or the next
+    # key stays RESIZE. A live helper that still matches the drawn grid
+    # does not: the file can be the pre-maximize size.
+    if [[ "$force" -eq 1 && "$have_win" -eq 1 ]]; then
+        _commit_terminal_geometry "$win_l" "$win_c"
+        return 0
+    fi
+    if [[ "${_TERM_RESIZED:-0}" -eq 1 && "$have_win" -eq 1 ]]; then
+        return 1
+    fi
+
+    if [[ "$force" -eq 1 || "${_TERM_RESIZED:-0}" -eq 1 || -z "${_TERM_LINES:-}" || -z "${_TERM_COLS:-}" ]]; then
+        if sz="$(stty size 2>/dev/null)" && [[ -n "$sz" ]]; then
             read -r new_l new_c <<< "$sz"
         fi
-        
-        # Fallback to current environment or safe minimums instead of arbitrary large defaults
         [[ "$new_l" =~ ^[0-9]+$ && "$new_l" -ge 5 ]] || new_l="${LINES:-$(tput lines 2>/dev/null || echo 24)}"
         [[ "$new_c" =~ ^[0-9]+$ && "$new_c" -ge 15 ]] || new_c="${COLUMNS:-$(tput cols 2>/dev/null || echo 80)}"
-        
-        _TERM_LINES="$new_l"
-        _TERM_COLS="$new_c"
-        _TERM_RESIZED=0
-        
-        LINES="$_TERM_LINES"
-        COLUMNS="$_TERM_COLS"
-        # Keep these in the shell only. An exported size freezes
-        # Python's shutil.get_terminal_size, so the player cannot resize.
-        export -n LINES COLUMNS 2>/dev/null || true
+        _commit_terminal_geometry "$new_l" "$new_c"
         return 0
-    fi 
-    
+    fi
+
     return 1
 }
 _set_menu_box_width() {
@@ -948,6 +964,13 @@ if _win_console_size win_l win_c; then
         _TERM_RESIZED=1
         return 0
     fi
+    # SIGWINCH can land before the helper rewrites console_size. The ioctl
+    # size is often already the maximized grid. A file that still matches
+    # the drawn menu must not swallow that signal; the geometry update
+    # decides whether the ioctl or the file has the new grid.
+    if [[ "${_TERM_RESIZED:-0}" -eq 1 ]]; then
+        return 0
+    fi
     return 1
 fi
 if [[ "${_TERM_RESIZED:-0}" -eq 1 ]]; then
@@ -1419,6 +1442,19 @@ def _native_path(p):
 info = CCI()
 csbi = CSBI()
 size_path = _native_path(os.environ.get("MP_WIN_SIZE_FILE") or "")
+_scripts = os.environ.get("MP_SCRIPTS_DIR") or ""
+if _scripts and _scripts not in sys.path:
+    sys.path.insert(0, _scripts)
+def _paint_manager_taskbar_icon():
+    # The menu runs inside Windows Terminal, whose own icon is what the
+    # taskbar shows until this window is given the shortcut image. The
+    # handle is kept for the life of this process.
+    try:
+        from windows_taskbar_icon import apply_manager_taskbar_icon
+        return bool(apply_manager_taskbar_icon())
+    except Exception:
+        return False
+_taskbar_icon_tries = 0
 if ctypes.sizeof(csbi) != 22:
     size_path = ""
 
@@ -1444,12 +1480,13 @@ def update_console():
         return
 
     dims = (rows, cols)
-    
-    # Execute buffer-size adjustment and file write ONLY when dimensions change
+
+    # Publish the visible grid as soon as it changes. The menu reflows from
+    # this file. Windows Terminal sizes its own buffer, and calling
+    # SetConsoleScreenBufferSize while it is maximizing can stall this
+    # process for several seconds, which held the menu at the old size.
     if dims != last_dims:
         last_dims = dims
-        k.SetConsoleScreenBufferSize(h, (rows << 16) | (cols & 0xFFFF))
-
         if size_path:
             tmp = f"{size_path}.{os.getpid()}"
             try:
@@ -1457,18 +1494,30 @@ def update_console():
                     fh.write(f"{rows} {cols}\n")
                 os.replace(tmp, size_path)
             except OSError:
-                pass # Skip cleanly on file locks instead of blocking with tight retries
+                pass
+        if not os.environ.get("WT_SESSION"):
+            k.SetConsoleScreenBufferSize(h, (rows << 16) | (cols & 0xFFFF))
 
 # Initial sync
 update_console()
+_paint_manager_taskbar_icon()
 
-# Main optimized loop (0.15s interval drastically cuts CPU/disk contention while remaining fluid)
+# A short poll so a maximize shows up on the next menu read. The file is
+# rewritten only when the window size changes.
 while True:
     update_console()
-    time.sleep(0.15)
+    # Windows Terminal can put its own icon back once the tab finishes
+    # opening. Paint again at about one second and two seconds, then stop.
+    if 0 <= _taskbar_icon_tries < 40:
+        _taskbar_icon_tries += 1
+        if _taskbar_icon_tries in (20, 40):
+            _paint_manager_taskbar_icon()
+        if _taskbar_icon_tries >= 40:
+            _taskbar_icon_tries = -1
+    time.sleep(0.05)
 PY
 
-MP_WIN_SIZE_FILE="$conf_dir/console_size" "$py" -u "$hider_py" &>/dev/null &
+MP_SCRIPTS_DIR="$SCRIPT_DIR/scripts" MP_WIN_SIZE_FILE="$conf_dir/console_size" "$py" -u "$hider_py" &>/dev/null &
 _WIN_CURSOR_HIDER_PID=$!
 # A new helper must be liveness-checked before the cache is trusted.
 _WIN_HIDER_CHECK_S=""
@@ -5775,7 +5824,52 @@ header_cache_signature() {
 printf -v "$1" '%s' "${_CACHED_STATS_CORE:-}|${_CACHED_CLOUD_STATUS:-}|${_CACHED_WEATHER_DISPLAY:-}|${_CACHED_PLANETS_DISPLAY:-}|${_CACHED_AUDIO_IFACE_DISPLAY:-}|${_CACHED_ALARM_CLOCK_STATUS:-}|${_CACHED_OS_UPDATE_STATUS:-}|${_CACHED_INTERNET_STATUS:-}|${_CACHED_TOP_5_BADGE:-}|${_CACHED_NOW_PLAYING:-}"
 }
 refresh_header_cache_worker() {
-local lock_dir="$HOME/.config/mix-manager"; local lock_file="$lock_dir/.header_refresh_stamp"; local now="${EPOCHSECONDS:-0}"; [ "$now" -eq 0 ] && now=$(date +%s 2>/dev/null || echo 0); [ -f "$lock_file" ] && [ $((now - $(cat "$lock_file"))) -lt 30 ] && return 0; mkdir -p "$lock_dir" 2>/dev/null; echo "$now" > "$lock_file"; _LAST_CLOUD_CHECK=0 _LAST_WEATHER_CHECK=0 _LAST_PLANETS_CHECK=0 _LAST_AUDIO_IFACE_CHECK=0; _LAST_OS_UPDATE_CHECK=0 _LAST_INTERNET_CHECK=0 _LAST_ALARM_STATUS_CHECK=0 _LAST_TOP_5_CHECK=0; (is_internet_connected; get_os_badge; get_os_update_status; save_header_cache; refresh_now_playing_lines; save_header_cache; get_active_audio_interface_display; get_alarm_clock_status_display; get_top_5_status_badge; get_current_weather; get_planets_above_horizon; save_header_cache; ensure_playlists_generated_dirs --all; show_stats --force; get_cloud_backup_badge; save_header_cache) 2>/dev/null
+local lock_dir="$HOME/.config/mix-manager"
+local lock_file="$lock_dir/.header_refresh_stamp"
+local now="${EPOCHSECONDS:-0}" stamp_age=999999 stamp_now=0
+[ "$now" -eq 0 ] && now=$(date +%s 2>/dev/null || echo 0)
+if [ -f "$lock_file" ]; then
+    stamp_now="$(tr -d ' \t\r\n' < "$lock_file" 2>/dev/null || echo 0)"
+    [[ "$stamp_now" =~ ^[0-9]+$ ]] || stamp_now=0
+    stamp_age=$((now - stamp_now))
+fi
+# The archive scan is the slow part. Weather, planets, latency, and the
+# alarm row are what the header is missing when that scan is skipped.
+_mp_refresh_header_rows() {
+    load_header_cache 2>/dev/null || true
+    _LAST_AUDIO_IFACE_CHECK=0
+    _LAST_WEATHER_CHECK=0
+    _LAST_PLANETS_CHECK=0
+    _LAST_ALARM_STATUS_CHECK=0
+    get_active_audio_interface_display >/dev/null || true
+    get_current_weather >/dev/null || true
+    get_planets_above_horizon >/dev/null || true
+    get_alarm_clock_status_display >/dev/null || true
+    save_header_cache
+}
+if [ "$stamp_age" -lt 30 ]; then
+    _mp_refresh_header_rows >/dev/null 2>&1
+    return 0
+fi
+mkdir -p "$lock_dir" 2>/dev/null
+echo "$now" > "$lock_file"
+(
+    _mp_refresh_header_rows
+    _LAST_OS_UPDATE_CHECK=0
+    _LAST_CLOUD_CHECK=0
+    _LAST_TOP_5_CHECK=0
+    _LAST_INTERNET_CHECK=0
+    is_internet_connected || true
+    get_os_badge >/dev/null || true
+    get_os_update_status >/dev/null || true
+    refresh_now_playing_lines >/dev/null || true
+    get_top_5_status_badge >/dev/null || true
+    save_header_cache
+    ensure_playlists_generated_dirs --all >/dev/null || true
+    show_stats --force >/dev/null || true
+    get_cloud_backup_badge >/dev/null || true
+    save_header_cache
+) >/dev/null 2>&1
 }
 _LAST_HDR_REFRESH_SPAWN=0
 maybe_spawn_header_refresh() {
@@ -9031,7 +9125,7 @@ while true; do
     esac
 done
 }
-_LAST_PERF_CHECK=0; _CACHED_PERF_DISPLAY=""
+: "${_LAST_PERF_CHECK:=0}"; : "${_CACHED_PERF_DISPLAY:=}"
 get_system_perf_stats() {
 local now="${EPOCHSECONDS:-0}"; [ "$now" -eq 0 ] && printf -v now '%(%s)T' -1 2>/dev/null; [ "${now:-0}" -eq 0 ] && now=$(date +%s 2>/dev/null || echo 0); local _perf_dir="${HOME}/.config/mix-manager"; local _perf_file="${_perf_dir}/perf_display.cache"; local _perf_stamp="${_perf_dir}/perf_display.stamp"; local _perf_last=0; if [ -f "$_perf_stamp" ]; then read -r _perf_last < "$_perf_stamp" 2>/dev/null || _perf_last=0; fi; [[ "${_perf_last:-}" =~ ^[0-9]+$ ]] || _perf_last=0
 # The line below carries baked colours, so a cache painted under another
@@ -9055,7 +9149,7 @@ _MENU_CURSOR_LOCK=0; get_system_perf_stats &>/dev/null || true
 ) &
 _PERF_REFRESH_PID=$!
 }
-_LAST_AUDIO_IFACE_CHECK=0; _CACHED_AUDIO_IFACE_DISPLAY=""
+: "${_LAST_AUDIO_IFACE_CHECK:=0}"; : "${_CACHED_AUDIO_IFACE_DISPLAY:=}"
 # MP Gui turns line wrap off, so Audio Interface | Latency | Engine is clipped
 # at the right edge. The menu reloads the header cache every second, and an
 # already-running manager can keep saving that one-line row. Split Latency
@@ -9103,12 +9197,34 @@ _reflow_audio_iface_display() {
     _CACHED_AUDIO_IFACE_DISPLAY+=$'\n'"$rest"
   fi
 }
-get_active_audio_interface_display() {
-local now="${EPOCHSECONDS:-0}"; [ "$now" -eq 0 ] && printf -v now '%(%s)T' -1 2>/dev/null; [ "${now:-0}" -eq 0 ] && now=$(date +%s 2>/dev/null || echo 0); if [ $((now - _LAST_AUDIO_IFACE_CHECK)) -lt 30 ] && [ -n "$_CACHED_AUDIO_IFACE_DISPLAY" ]; then _reflow_audio_iface_display; echo -e "$_CACHED_AUDIO_IFACE_DISPLAY"; return 0; fi; _LAST_AUDIO_IFACE_CHECK="$now"; local script_py="$SCRIPT_DIR/scripts/get_audio_interface.py"; [ ! -f "$script_py" ] && script_py="$PWD/scripts/get_audio_interface.py"; if [ -f "$script_py" ]; then local raw; raw=$(python3 "$script_py" 2>/dev/null); if [ -n "$raw" ]; then local iface latency sys_mode; IFS='|' read -r iface latency sys_mode <<< "$raw"; if [ -n "$iface" ]; then _CACHED_AUDIO_IFACE_DISPLAY="  ${BOLD}${CYAN}🎧 Audio Interface:${NC} ${WHITE}${iface}${NC}"$'\n'"  ${BOLD}${CYAN}⚡ Latency:${NC} \033[38;2;255;255;255m${latency:-Active}${NC}  ${BOLD}${BLUE}│${NC}  ${BOLD}${CYAN}🎛️ Engine:${NC} ${sys_mode:-Audio}"; echo -e "$_CACHED_AUDIO_IFACE_DISPLAY"; return 0; fi; fi; fi; return 1
+# Windows PATH has a python3 Store alias that is not an interpreter.
+# Header probes must use the manager's real Python, or the row stays blank.
+_mp_header_python() {
+    local py="${MP_PY_BIN:-${MP_PYTHON:-}}"
+    case "$py" in
+        ''|*[Ww]indows[Aa]pps*|python|python3) py="" ;;
+    esac
+    if [ -z "$py" ] && declare -F mp_python_bin >/dev/null 2>&1; then
+        py="$(mp_python_bin 2>/dev/null || true)"
+        py="${py//$'\r'/}"
+    fi
+    case "$py" in
+        ''|*[Ww]indows[Aa]pps*|python|python3) py="" ;;
+    esac
+    if [ -z "$py" ] && [ -f "${SCRIPT_DIR:-}/venv/Scripts/python.exe" ]; then
+        py="${SCRIPT_DIR}/venv/Scripts/python.exe"
+    elif [ -z "$py" ] && [ -f "${SCRIPT_DIR:-}/venv/bin/python3" ]; then
+        py="${SCRIPT_DIR}/venv/bin/python3"
+    fi
+    [ -n "$py" ] && [ -f "$py" ] || return 1
+    printf '%s\n' "$py"
 }
-_LAST_ALARM_STATUS_CHECK=0; _CACHED_ALARM_CLOCK_STATUS=""
+get_active_audio_interface_display() {
+local now="${EPOCHSECONDS:-0}"; [ "$now" -eq 0 ] && printf -v now '%(%s)T' -1 2>/dev/null; [ "${now:-0}" -eq 0 ] && now=$(date +%s 2>/dev/null || echo 0); if [ $((now - _LAST_AUDIO_IFACE_CHECK)) -lt 30 ] && [ -n "$_CACHED_AUDIO_IFACE_DISPLAY" ]; then _reflow_audio_iface_display; echo -e "$_CACHED_AUDIO_IFACE_DISPLAY"; return 0; fi; _LAST_AUDIO_IFACE_CHECK="$now"; local script_py="$SCRIPT_DIR/scripts/get_audio_interface.py"; [ ! -f "$script_py" ] && script_py="$PWD/scripts/get_audio_interface.py"; if [ -f "$script_py" ]; then local raw py=""; py="$(_mp_header_python 2>/dev/null || true)"; raw=""; [ -n "$py" ] && raw=$("$py" "$script_py" 2>/dev/null || true); if [ -n "$raw" ]; then local iface latency sys_mode; IFS='|' read -r iface latency sys_mode <<< "$raw"; if [ -n "$iface" ]; then _CACHED_AUDIO_IFACE_DISPLAY="  ${BOLD}${CYAN}🎧 Audio Interface:${NC} ${WHITE}${iface}${NC}"$'\n'"  ${BOLD}${CYAN}⚡ Latency:${NC} \033[38;2;255;255;255m${latency:-Active}${NC}  ${BOLD}${BLUE}│${NC}  ${BOLD}${CYAN}🎛️ Engine:${NC} ${sys_mode:-Audio}"; echo -e "$_CACHED_AUDIO_IFACE_DISPLAY"; return 0; fi; fi; fi; return 1
+}
+: "${_LAST_ALARM_STATUS_CHECK:=0}"; : "${_CACHED_ALARM_CLOCK_STATUS:=}"
 get_alarm_clock_status_display() {
-local now="${EPOCHSECONDS:-0}"; [ "$now" -eq 0 ] && printf -v now '%(%s)T' -1 2>/dev/null; [ "${now:-0}" -eq 0 ] && now=$(date +%s 2>/dev/null || echo 0); if [ $((now - _LAST_ALARM_STATUS_CHECK)) -lt 30 ] && [ -n "$_CACHED_ALARM_CLOCK_STATUS" ]; then echo -e "$_CACHED_ALARM_CLOCK_STATUS"; return 0; fi; _LAST_ALARM_STATUS_CHECK="$now"; local script_py="$SCRIPT_DIR/scripts/get_alarm_clock_status.py"; [ ! -f "$script_py" ] && script_py="$PWD/scripts/get_alarm_clock_status.py"; if [ -f "$script_py" ] && command -v python3 &>/dev/null; then _CACHED_ALARM_CLOCK_STATUS="$(python3 "$script_py" 2>/dev/null)"; elif [ -x "$SCRIPT_DIR/scripts/get_alarm_clock_status.sh" ]; then _CACHED_ALARM_CLOCK_STATUS="$("$SCRIPT_DIR/scripts/get_alarm_clock_status.sh" 2>/dev/null)"; fi; [ -n "$_CACHED_ALARM_CLOCK_STATUS" ] && echo -e "$_CACHED_ALARM_CLOCK_STATUS"
+local now="${EPOCHSECONDS:-0}"; [ "$now" -eq 0 ] && printf -v now '%(%s)T' -1 2>/dev/null; [ "${now:-0}" -eq 0 ] && now=$(date +%s 2>/dev/null || echo 0); if [ $((now - _LAST_ALARM_STATUS_CHECK)) -lt 30 ] && [ -n "$_CACHED_ALARM_CLOCK_STATUS" ]; then echo -e "$_CACHED_ALARM_CLOCK_STATUS"; return 0; fi; _LAST_ALARM_STATUS_CHECK="$now"; local script_py="$SCRIPT_DIR/scripts/get_alarm_clock_status.py"; [ ! -f "$script_py" ] && script_py="$PWD/scripts/get_alarm_clock_status.py"; local _apy="" _alarm_line=""; _apy="$(_mp_header_python 2>/dev/null || true)"; if [ -f "$script_py" ] && [ -n "$_apy" ]; then _alarm_line="$("$_apy" "$script_py" 2>/dev/null || true)"; [ -n "$_alarm_line" ] && _CACHED_ALARM_CLOCK_STATUS="$_alarm_line"; elif [ -x "$SCRIPT_DIR/scripts/get_alarm_clock_status.sh" ]; then _CACHED_ALARM_CLOCK_STATUS="$("$SCRIPT_DIR/scripts/get_alarm_clock_status.sh" 2>/dev/null)"; fi; [ -n "$_CACHED_ALARM_CLOCK_STATUS" ] && echo -e "$_CACHED_ALARM_CLOCK_STATUS"
 }
 _LAST_SPEC_TARGET=""; _CACHED_SPEC_SUMMARY=""
 get_playing_audio_spec_summary() {
@@ -9950,13 +10066,13 @@ local url="${1:-}" p="${DEFAULT_VIDEO_PLAYER:-vlc}"; [ -z "$url" ] && return 1; 
 else local b; for b in google-chrome firefox xdg-open open; do command -v "$b" &>/dev/null && { "$b" "$url" &>/dev/null & return 0; }; done; [ "${OS_TYPE:-}" = "windows" ] && cmd.exe /c start "" "$url" &>/dev/null &
 fi
 }
-_LAST_WEATHER_CHECK=0; _CACHED_WEATHER_DISPLAY=""
+: "${_LAST_WEATHER_CHECK:=0}"; : "${_CACHED_WEATHER_DISPLAY:=}"
 get_current_weather() {
-[[ "${WEATHER_ENABLED:-true}" != "true" || -z "${WEATHER_LOCATION:-}" ]] && return 0; local now="${EPOCHSECONDS:-${EPOCHSECONDS:-$(printf "%(%s)T" -1)}}"; if (( now - _LAST_WEATHER_CHECK < 60 )) && [ -n "$_CACHED_WEATHER_DISPLAY" ]; then printf '%b\n' "$_CACHED_WEATHER_DISPLAY"; return 0; fi; _LAST_WEATHER_CHECK="$now"; local w_sh="$SCRIPT_DIR/scripts/get_weather.sh" w_data; [ -x "$w_sh" ] || w_sh="$PWD/scripts/get_weather.sh"; if [ -x "$w_sh" ]; then w_data=$("$w_sh" get 2>/dev/null); if [ -n "$w_data" ]; then _CACHED_WEATHER_DISPLAY="  ${BOLD}${CYAN}🌤️  Weather:${NC} ${WHITE}${w_data}${NC}  ${DIM}(${WEATHER_LOCATION})${NC}"; elif ! is_internet_connected; then _CACHED_WEATHER_DISPLAY="  ${BOLD}${CYAN}🌤️  Weather:${NC} ${YELLOW}Offline (No Internet Connection)${NC}  ${DIM}(${WEATHER_LOCATION})${NC}"; else return 0; fi; printf '%b\n' "$_CACHED_WEATHER_DISPLAY"; fi
+[[ "${WEATHER_ENABLED:-true}" != "true" || -z "${WEATHER_LOCATION:-}" ]] && return 0; local now="${EPOCHSECONDS:-${EPOCHSECONDS:-$(printf "%(%s)T" -1)}}"; if (( now - _LAST_WEATHER_CHECK < 60 )) && [ -n "$_CACHED_WEATHER_DISPLAY" ]; then printf '%b\n' "$_CACHED_WEATHER_DISPLAY"; return 0; fi; _LAST_WEATHER_CHECK="$now"; local w_sh="$SCRIPT_DIR/scripts/get_weather.sh" w_data=""; [ -f "$w_sh" ] || w_sh="$PWD/scripts/get_weather.sh"; if [ -f "$w_sh" ]; then w_data=$(bash "$w_sh" get 2>/dev/null || true); if [ -n "$w_data" ]; then _CACHED_WEATHER_DISPLAY="  ${BOLD}${CYAN}🌤️  Weather:${NC} ${WHITE}${w_data}${NC}  ${DIM}(${WEATHER_LOCATION})${NC}"; elif ! is_internet_connected; then _CACHED_WEATHER_DISPLAY="  ${BOLD}${CYAN}🌤️  Weather:${NC} ${YELLOW}Offline (No Internet Connection)${NC}  ${DIM}(${WEATHER_LOCATION})${NC}"; else return 0; fi; printf '%b\n' "$_CACHED_WEATHER_DISPLAY"; fi
 }
-_LAST_PLANETS_CHECK=0; _CACHED_PLANETS_DISPLAY=""
+: "${_LAST_PLANETS_CHECK:=0}"; : "${_CACHED_PLANETS_DISPLAY:=}"
 get_planets_above_horizon() {
-[ "${PLANETS_ENABLED:-true}" != "true" ] && return 0; local now="${EPOCHSECONDS:-${EPOCHSECONDS:-$(printf "%(%s)T" -1)}}"; if (( now - _LAST_PLANETS_CHECK < 120 )) && [ -n "$_CACHED_PLANETS_DISPLAY" ]; then printf '%b\n' "$_CACHED_PLANETS_DISPLAY"; return 0; fi; _LAST_PLANETS_CHECK="$now"; local p_py="$SCRIPT_DIR/scripts/get_planets.py"; [ -f "$p_py" ] || p_py="$PWD/scripts/get_planets.py"; if [ -f "$p_py" ] && command -v python3 &>/dev/null; then _CACHED_PLANETS_DISPLAY=$(python3 "$p_py" --location "${WEATHER_LOCATION:-Swansea, UK}" 2>/dev/null); [ -n "$_CACHED_PLANETS_DISPLAY" ] && printf '%b\n' "$_CACHED_PLANETS_DISPLAY"; fi
+[ "${PLANETS_ENABLED:-true}" != "true" ] && return 0; local now="${EPOCHSECONDS:-${EPOCHSECONDS:-$(printf "%(%s)T" -1)}}"; if (( now - _LAST_PLANETS_CHECK < 120 )) && [ -n "$_CACHED_PLANETS_DISPLAY" ]; then printf '%b\n' "$_CACHED_PLANETS_DISPLAY"; return 0; fi; _LAST_PLANETS_CHECK="$now"; local p_py="$SCRIPT_DIR/scripts/get_planets.py" py="" line=""; [ -f "$p_py" ] || p_py="$PWD/scripts/get_planets.py"; py="$(_mp_header_python 2>/dev/null || true)"; if [ -f "$p_py" ] && [ -n "$py" ]; then line="$("$py" "$p_py" --location "${WEATHER_LOCATION:-Swansea, UK}" 2>/dev/null || true)"; [ -n "$line" ] && _CACHED_PLANETS_DISPLAY="$line"; fi; [ -n "${_CACHED_PLANETS_DISPLAY:-}" ] && printf '%b\n' "$_CACHED_PLANETS_DISPLAY"
 }
 manage_weather_menu() {
 local w_sh="$SCRIPT_DIR/scripts/get_weather.sh"; [ ! -f "$w_sh" ] && w_sh="$PWD/scripts/get_weather.sh"; local p_py="$SCRIPT_DIR/scripts/get_planets.py"; [ ! -f "$p_py" ] && p_py="$PWD/scripts/get_planets.py"; while :; do
@@ -9969,7 +10085,7 @@ local w_sh="$SCRIPT_DIR/scripts/get_weather.sh"; [ ! -f "$w_sh" ] && w_sh="$PWD/
     hdr+="  ${BOLD}Planets Banner Display:${NC}   ${p_badge}\n"
     hdr+="  ${BOLD}Configured Location:${NC}      ${CYAN}${WEATHER_LOCATION:-Not Set}${NC}\n"
     if [ -x "$w_sh" ]; then cw=$("$w_sh" get 2>/dev/null); [ -n "$cw" ] && hdr+="  ${BOLD}Current Conditions:${NC}       ${WHITE}${cw}${NC}\n"; fi
-    if [ -f "$p_py" ] && command -v python3 &>/dev/null; then cp=$(python3 "$p_py" --location "${WEATHER_LOCATION:-Swansea, UK}" 2>/dev/null); [ -n "$cp" ] && hdr+="  ${BOLD}Planets Above Horizon:${NC}    ${cp#*Planets: }\n"; fi
+    local _ppy=""; _ppy="$(_mp_header_python 2>/dev/null || true)"; if [ -f "$p_py" ] && [ -n "$_ppy" ]; then cp=$("$_ppy" "$p_py" --location "${WEATHER_LOCATION:-Swansea, UK}" 2>/dev/null || true); [ -n "$cp" ] && hdr+="  ${BOLD}Planets Above Horizon:${NC}    ${cp#*Planets: }\n"; fi
     hdr+="  ${BOLD}Config File:${NC}              ${DIM}${SCRIPT_DIR}/config.env${NC}\n"
     local opts=("1|Toggle Weather Banner Display|currently ${w_st}" "2|Toggle Planets Above Horizon Display|currently ${p_st}" "3|Change / Update Observer Location|currently ${WEATHER_LOCATION:-Swansea, UK}" "4|Force Refresh Weather Now|(Fetch live meteorological data)" "5|View Full Planetary Ephemeris|(All 7 Planets Altitude & Compass Heading)" "6|Remove / Clear Location|(Disables weather display)" "0|Return to Previous Menu|(or Esc / q)")
     run_interactive_submenu "METEOROLOGICAL & PLANETARY EPHEMERIS SETTINGS" "$hdr" opts 0
@@ -9978,7 +10094,7 @@ local w_sh="$SCRIPT_DIR/scripts/get_weather.sh"; [ ! -f "$w_sh" ] && w_sh="$PWD/
         2) [ "${PLANETS_ENABLED:-true}" = "true" ] && PLANETS_ENABLED="false" || PLANETS_ENABLED="true"; save_config_setting "PLANETS_ENABLED" "$PLANETS_ENABLED"; echo -e "\n${GREEN}✓ Planets display set to '$PLANETS_ENABLED'!${NC}"; sleep 1 ;;
         3) echo -e "\nCurrent Location: ${CYAN}${WEATHER_LOCATION:-Swansea, UK}${NC}"; read -r -p "Enter new location: " nl; if [ -n "$nl" ]; then WEATHER_LOCATION="$nl"; WEATHER_ENABLED="true"; save_config_setting "WEATHER_LOCATION" "$nl"; save_config_setting "WEATHER_ENABLED" "true"; [ -x "$w_sh" ] && "$w_sh" clear &>/dev/null; echo -e "\n${GREEN}✓ Observer location updated to '$nl'!${NC}"; sleep 1; fi ;;
         4) echo ""; [ -x "$w_sh" ] && "$w_sh" refresh; sleep 1.2 ;;
-        5) echo ""; [ -f "$p_py" ] && python3 "$p_py" --all --location "${WEATHER_LOCATION:-Swansea, UK}"; read -r -p $'\nPress Enter to return to settings...' ;;
+        5) echo ""; local _ppy=""; _ppy="$(_mp_header_python 2>/dev/null || true)"; [ -n "$_ppy" ] && [ -f "$p_py" ] && "$_ppy" "$p_py" --all --location "${WEATHER_LOCATION:-Swansea, UK}"; read -r -p $'\nPress Enter to return to settings...' ;;
         6) WEATHER_LOCATION=""; WEATHER_ENABLED="false"; save_config_setting "WEATHER_LOCATION" ""; save_config_setting "WEATHER_ENABLED" "false"; [ -x "$w_sh" ] && "$w_sh" clear &>/dev/null; echo -e "\n${YELLOW}✓ Observer location cleared.${NC}"; sleep 1.2 ;;
         0|[qQ]|[eE][xX][iI][tT]|ESC) return 0 ;;
         *) echo -e "\n${RED}Invalid choice!${NC}"; sleep 1 ;;
@@ -10188,7 +10304,7 @@ while true; do
     esac
 done
 }
-_CACHED_OS_BADGE=""
+: "${_CACHED_OS_BADGE:=}"
 get_os_badge() {
 [ -n "$_CACHED_OS_BADGE" ] && { echo -e "$_CACHED_OS_BADGE"; return 0; }; local m="$UNAME_M" r=""; case "$OS_TYPE" in macos) r="$(uname -r)"; _CACHED_OS_BADGE="${BOLD}${CYAN}🍏 macOS:${NC} $(sw_vers -productVersion 2>/dev/null || echo "$r") ($m)" ;; freebsd) r="$(uname -r)"; _CACHED_OS_BADGE="${BOLD}${RED}😈 FreeBSD:${NC} $r ($m)" ;; windows|wsl) local wv="" s="$UNAME_S"; [[ "$s" =~ NT-([0-9.]+) ]] && wv="${BASH_REMATCH[1]}"; [ -z "$wv" ] && wv="$(uname -r)"; [ "$OS_TYPE" = "wsl" ] && _CACHED_OS_BADGE="${BOLD}${CYAN}🪟 Windows (WSL2):${NC} $wv" || _CACHED_OS_BADGE="${BOLD}${CYAN}🪟 Windows:${NC} $wv" ;; *) r="$(uname -r)"; local d="" v=""; if [ -f /etc/os-release ]; then while IFS='=' read -r k val; do val="${val%\"}"; val="${val#\"}"; [ "$k" = "NAME" ] && d="$val"; [ "$k" = "VERSION" ] && v="$val"; done < /etc/os-release; fi; if [ -n "$d" ]; then [[ "${d,,}" =~ linux ]] && _CACHED_OS_BADGE="${BOLD}${CYAN}🐧 OS:${NC} $d $v (${BOLD}$r${NC})" || _CACHED_OS_BADGE="${BOLD}${CYAN}🐧 OS:${NC} $d Linux $v (${BOLD}$r${NC})"; else _CACHED_OS_BADGE="${BOLD}${CYAN}🐧 Kernel:${NC} $r"; fi ;; esac; echo -e "$_CACHED_OS_BADGE"
 }
@@ -10231,10 +10347,18 @@ _mp_run_windows_update_search() {
 _mp_start_windows_update_search() {
     _mp_windows_update_scan_allowed || return 1
     _mp_windows_update_search_running && return 0
-    local dir="$HOME/.config/mix-manager" pidfile="$dir/windows_update_search.pid" result="$dir/windows_update_status"
+    # One `local` marks every name local before any value is expanded, so
+    # pidfile="$dir/..." would be rooted at / if it shared dir's statement.
+    local dir="$HOME/.config/mix-manager"
+    local pidfile="$dir/windows_update_search.pid"
+    local result="$dir/windows_update_status"
     mkdir -p "$dir" 2>/dev/null || return 1
     (
-        local token="" tmp="$result.$$.tmp"
+        # The header worker is itself a subshell. Ignore HUP so Search()
+        # still finishes after that worker returns.
+        trap '' HUP
+        local token="" tmp=""
+        tmp="$result.$$.tmp"
         token="$(_mp_run_windows_update_search 2>/dev/null | tr -d '\r' | tail -n 1)"
         case "$token" in
             reboot|current|error|pending:[0-9]*) ;;
@@ -10340,7 +10464,7 @@ case "$OS_TYPE" in
 esac
 _LAST_OS_UPDATE_CHECK="$now"; _CACHED_OS_UPDATE_STATUS="$status"; echo -e "$status"
 }
-_LAST_CLOUD_CHECK=0; _CACHED_CLOUD_STATUS=""
+: "${_LAST_CLOUD_CHECK:=0}"; : "${_CACHED_CLOUD_STATUS:=}"
 get_cloud_backup_badge() {
 local now; printf -v now '%(%s)T' -1 2>/dev/null || now=$(date +%s 2>/dev/null || echo 0); [ $((now - _LAST_CLOUD_CHECK)) -lt 30 ] && [ -n "$_CACHED_CLOUD_STATUS" ] && { echo -e "$_CACHED_CLOUD_STATUS"; return 0; }; if ! is_internet_connected; then _CACHED_CLOUD_STATUS="${BOLD}${CYAN}☁️  Cloud Backup:${NC} ${BOLD}${YELLOW}Offline (No Internet Connection)${NC}  ${BOLD}${BLUE}│${NC}  ${DIM}Cloud sync paused (Option 9 when online)${NC}"; _LAST_CLOUD_CHECK="$now"; echo -e "$_CACHED_CLOUD_STATUS"; return 0; fi; local sf="$HOME/.config/mix-manager/cloud_backup_state.json" btime=0 bdate="" bprov=""; if [ -f "$sf" ]; then btime=$(grep -o '"timestamp": [0-9]*' "$sf" 2>/dev/null | head -1 | cut -d' ' -f2); bdate=$(grep -o '"date": "[^"]*"' "$sf" 2>/dev/null | head -1 | cut -d'"' -f4); bprov=$(grep -o '"provider": "[^"]*"' "$sf" 2>/dev/null | head -1 | cut -d'"' -f4); fi; if [ -z "$bdate" ]; then local llog; llog=$(ls -t {"$SCRIPT_DIR","${MIX_ARCHIVE_DIR:-}"}/BACKUP_LOGS/backup_*.log 2>/dev/null | head -1); if [ -n "$llog" ] && [ -f "$llog" ]; then btime=$(stat -c %Y "$llog" 2>/dev/null || stat -f %m "$llog" 2>/dev/null || echo 0); printf -v bdate '%(%Y-%m-%d %H:%M)T' "$btime" 2>/dev/null || bdate="Recently"; [[ "$llog" =~ backup_([a-z0-9]+)_ ]] && bprov="${BASH_REMATCH[1]^^}"; fi; fi; [ -z "$bprov" ] && bprov="Google Drive"; if [ -z "$bdate" ] || [ "${btime:-0}" -eq 0 ]; then _CACHED_CLOUD_STATUS="${BOLD}${CYAN}☁️  Cloud Backup:${NC} ${BOLD}${YELLOW}No backup recorded${NC} ${DIM}(Option 9 to sync)${NC}"; _LAST_CLOUD_CHECK="$now"; echo -e "$_CACHED_CLOUD_STATUS"; return 0; fi; local fdirs=(); while IFS= read -r fd; do [ -d "$fd" ] || continue; case "${fd,,}" in *googledrive*|*google-drive*|*rclone*) continue ;; esac; fdirs+=("$fd"); done < <(get_all_flac_output_dirs 2>/dev/null); local pending=0; if [ ${#fdirs[@]} -gt 0 ]; then
 pending=$(python3 - "$btime" "$(printf "%s\n" "${fdirs[@]}")" << 'PY' 2>/dev/null || echo 0
@@ -10829,7 +10953,7 @@ local t_ver rb py_rb="$SCRIPT_DIR/scripts/export_rekordbox_playlist.py"; t_ver="
 export_favorites_dj_set() {
 local py="$SCRIPT_DIR/scripts/MP_Fav_Playlist_Track_Exporter.py"; local sh="$SCRIPT_DIR/scripts/MP_Fav_Playlist_Track_Exporter.sh"; [ ! -f "$py" ] && py="$SCRIPT_DIR/MP_Fav_Playlist_Track_Exporter.py"; if [ -f "$sh" ]; then bash "$sh" "$@"; elif [ -f "$py" ]; then python3 "$py" "$@"; else echo -e "\n${RED}Error: MP_Fav_Playlist_Track_Exporter was not found in scripts/!${NC}\n"; press_enter; return 1; fi
 }
-_LAST_TOP_5_CHECK=0; _CACHED_TOP_5_BADGE=""
+: "${_LAST_TOP_5_CHECK:=0}"; : "${_CACHED_TOP_5_BADGE:=}"
 get_top_5_status_badge() {
 local now="$EPOCHSECONDS"; [ -z "$now" ] && printf -v now '%(%s)T' -1 2>/dev/null; if (( (now - _LAST_TOP_5_CHECK) < 30 )) && [ -n "$_CACHED_TOP_5_BADGE" ]; then echo -e "$_CACHED_TOP_5_BADGE"; return 0; fi; _LAST_TOP_5_CHECK="$now"; local p="$SCRIPT_DIR/scripts/top_5_tracks_manager.py"; [ -f "$p" ] || p="$SCRIPT_DIR/top_5_tracks_manager.py"; _CACHED_TOP_5_BADGE="$([ -f "$p" ] && python3 "$p" --badge 2>/dev/null || echo -e "${YELLOW}[Unlock Mystery / Ready]${NC}")"; echo -e "$_CACHED_TOP_5_BADGE"
 }
@@ -11651,7 +11775,7 @@ fi
 hdr+="
   ${_CACHED_OS_BADGE:-}  ${b_blue}│${NC}  ${b_cyan}🔄 OS Updates:${NC} ${_CACHED_OS_UPDATE_STATUS:-${DIM}checking...${NC}}  ${b_blue}│${NC}  ${b_cyan}🌐 Network:${NC} ${net}  ${b_blue}│${NC}  ${b_cyan}🐚 Shell:${NC} Bash ${BASH_VERSION%%(*}"
 if type mp_tty_audio_mode_active >/dev/null 2>&1 && mp_tty_audio_mode_active; then hdr+=$'\n  '"${BOLD}${GREEN}MP Mix Manager TTY Audio Mode${NC}  ${DIM}console player • desktop windows stay closed${NC}"; if [ "${MP_TTY_KIOSK:-0}" = "1" ]; then hdr+=$'\n  '"${DIM}This console is the TTY service. Ctrl+Alt+F2 is a login shell.${NC}"; fi; fi
-[[ -n "${_CACHED_CLOUD_STATUS:-}" ]]       && hdr+=$'\n  '"${_CACHED_CLOUD_STATUS}"; [[ -n "${_CACHED_PERF_DISPLAY:-}" ]]        && hdr+=$'\n'"${_CACHED_PERF_DISPLAY}"; _reflow_audio_iface_display; [[ -n "${_CACHED_AUDIO_IFACE_DISPLAY:-}" ]] && hdr+=$'\n'"${_CACHED_AUDIO_IFACE_DISPLAY}"; if (( _TERM_LINES >= 38 )); then [[ -n "${STARTUP_AUTOPLAY_NOTICE:-}" ]] && hdr+=$'\n  '"${BOLD}${GREEN}${STARTUP_AUTOPLAY_NOTICE}${NC}"; [[ -n "${STARTUP_SPEK_NOTICE:-}" ]]     && hdr+=$'\n  '"${BOLD}${GREEN}${STARTUP_SPEK_NOTICE}${NC}"; if [[ "${WEATHER_ENABLED:-true}" == "true" && -n "${WEATHER_LOCATION:-}" && -n "${_CACHED_WEATHER_DISPLAY:-}" ]]; then hdr+=$'\n'"${_CACHED_WEATHER_DISPLAY}"; fi; if [[ "${PLANETS_ENABLED:-true}" == "true" && -n "${_CACHED_PLANETS_DISPLAY:-}" ]]; then hdr+=$'\n'"${_CACHED_PLANETS_DISPLAY}"; fi; [[ -n "${_CACHED_ALARM_CLOCK_STATUS:-}" ]] && hdr+=$'\n'"${_CACHED_ALARM_CLOCK_STATUS}"; if ! is_mix_archive_configured; then
+[[ -n "${_CACHED_CLOUD_STATUS:-}" ]]       && hdr+=$'\n  '"${_CACHED_CLOUD_STATUS}"; [[ -n "${_CACHED_PERF_DISPLAY:-}" ]]        && hdr+=$'\n'"${_CACHED_PERF_DISPLAY}"; _reflow_audio_iface_display; [[ -n "${_CACHED_AUDIO_IFACE_DISPLAY:-}" ]] && hdr+=$'\n'"${_CACHED_AUDIO_IFACE_DISPLAY}"; if [[ "${WEATHER_ENABLED:-true}" == "true" && -n "${WEATHER_LOCATION:-}" && -n "${_CACHED_WEATHER_DISPLAY:-}" ]]; then hdr+=$'\n'"${_CACHED_WEATHER_DISPLAY}"; fi; if [[ "${PLANETS_ENABLED:-true}" == "true" && -n "${_CACHED_PLANETS_DISPLAY:-}" ]]; then hdr+=$'\n'"${_CACHED_PLANETS_DISPLAY}"; fi; [[ -n "${_CACHED_ALARM_CLOCK_STATUS:-}" ]] && hdr+=$'\n'"${_CACHED_ALARM_CLOCK_STATUS}"; if (( _TERM_LINES >= 38 )); then [[ -n "${STARTUP_AUTOPLAY_NOTICE:-}" ]] && hdr+=$'\n  '"${BOLD}${GREEN}${STARTUP_AUTOPLAY_NOTICE}${NC}"; [[ -n "${STARTUP_SPEK_NOTICE:-}" ]]     && hdr+=$'\n  '"${BOLD}${GREEN}${STARTUP_SPEK_NOTICE}${NC}"; if ! is_mix_archive_configured; then
 hdr+=$'\n\n  '"${BOLD}${RED}⚠️  Please be advised you have not configured your Mix Archive Folder,${NC}"$'\n  '"${BOLD}${RED}Please use Option 16 or 13 to Configure this now.${NC}"$'\n  '"${DIM}${YELLOW}(Currently using application root folder: ${SCRIPT_DIR}/MIX_ARCHIVE)${NC}"
 fi; local _mf_cnt=0 _mf_f="$HOME/.config/mix-manager/music_folders.json" _mf_line; if [ -f "$_mf_f" ]; then while IFS= read -r _mf_line; do [[ "$_mf_line" == *'"id":'* ]] && _mf_cnt=$((_mf_cnt + 1)); done < "$_mf_f"; fi; if [ "${_mf_cnt:-0}" -eq 0 ]; then
 hdr+=$'\n\n  '"${BOLD}${YELLOW}⚠️  Please be advised you have 0 MUSIC Folders configured.${NC}"$'\n  '"${BOLD}${YELLOW}Please use Option 2 to configure your music library folders now.${NC}"$'\n  '"${DIM}${YELLOW}(Support for local music libraries, external drives & network SMB shares)${NC}"

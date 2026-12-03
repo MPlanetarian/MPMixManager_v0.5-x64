@@ -22,6 +22,7 @@ if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
 from liquid_visualizer_session import (  # noqa: E402
+    mix_manager_audio_still_open,
     stop_companion_for_mode,
     stop_companion_playback,
     stop_companion_visualizer,
@@ -432,6 +433,11 @@ class MetalGlassHost:
         skipped, or reaches its timeout. Only the last MP Gui or MP Liquid
         Player window shows it.
         """
+        # Ask while the embedded player is still alive. close() signals that
+        # child, and a daemon it spawned is then reparented and looks ownerless.
+        self._keep_manager_audio = False
+        if not self.embed_check and self.mode in ("NORMAL", "MANAGER", "VERTICAL", "MINI", "MICRO"):
+            self._keep_manager_audio = mix_manager_audio_still_open()
         self.close(master_fd)
         # An embed check is a probe, not a close: it must never take a
         # companion the user is watching down with it.
@@ -449,12 +455,12 @@ class MetalGlassHost:
                 pass
             finally:
                 video.finish()
-            # The closing movie is silent, so once the last window is gone the
-            # mix has nothing left to play to. Stop it rather than leaving the
-            # audio running to an empty desktop. A second player window still
-            # open keeps playing, which is why this is gated on `last`.
+            # The closing movie is silent. The last glass window stops the mix
+            # when nothing else is left to play it. A second glass window, the
+            # Mix Manager CLI, or a standalone MP Audio Player keeps playing.
             if last:
-                stop_player_audio()
+                if not self._keep_manager_audio:
+                    stop_player_audio()
 
     def close(self, master_fd=None):
         if master_fd is not None:

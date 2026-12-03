@@ -332,6 +332,23 @@ def visualizer_pids() -> list[int]:
     return sorted({pid for pid in pids if pid != me})
 
 
+def windowless_python(executable: Optional[str] = None) -> str:
+    """The windowed interpreter, so a visualizer does not open a console.
+
+    The Liquid Player's terminal is ``python.exe``. A venv copy is a
+    redirector: ``DETACHED_PROCESS`` applies only to that stub, and the real
+    ``python.exe`` it starts still allocates a console whose title is
+    ``python.exe``. ``pythonw.exe`` beside it is the windowed interpreter the
+    visualizer shortcuts already use, and it can still open the GLFW window.
+    """
+    exe = executable or sys.executable
+    if sys.platform == "win32" and exe.lower().endswith("python.exe"):
+        candidate = exe[: -len("python.exe")] + "pythonw.exe"
+        if os.path.isfile(candidate):
+            return candidate
+    return exe
+
+
 def visualizer_window_count(exclude_pid: Optional[int] = None) -> int:
     """How many visualizer windows are open, ignoring ``exclude_pid``.
 
@@ -603,6 +620,195 @@ def stop_companion_playback() -> None:
     stop_player_audio()
 
 
+_MANAGER_SCRIPT = "Mix_Archive_Manager.sh"
+_SHELL_NAMES = {"bash", "sh", "zsh", "dash", "busybox", "ash"}
+
+
+def _command_argv0(cmd: str) -> str:
+    text = (cmd or "").strip().lstrip("\ufeff")
+    if not text:
+        return ""
+    if text[0] in "\"'":
+        quote = text[0]
+        end = text.find(quote, 1)
+        token = text[1:end] if end > 1 else text[1:]
+    else:
+        token = text.split(None, 1)[0]
+    return os.path.basename(token).lower()
+
+
+def _is_shell_name(argv0: str) -> bool:
+    name = (argv0 or "").lower()
+    if name.endswith(".exe"):
+        name = name[:-4]
+    return name in _SHELL_NAMES
+
+
+def _is_console_manager(cmd: str) -> bool:
+    """True when a shell is running the Mix Manager CLI."""
+    if _MANAGER_SCRIPT not in (cmd or ""):
+        return False
+    low = (cmd or "").lower()
+    if "liquid_glass" in low or "pgrep" in low or "pkill" in low:
+        return False
+    if "get-ciminstance" in low:
+        return False
+    if _is_shell_name(_command_argv0(cmd)):
+        return True
+    # Windows Terminal's process line names bash and the script together.
+    return "bash.exe" in low or "/bin/bash" in low or "\\bash.exe" in low
+
+
+def _is_standalone_audio_player(cmd: str) -> bool:
+    """True for an MP Audio Player process that is not a Liquid Glass host."""
+    low = (cmd or "").lower()
+    if "mp_audio_player.py" not in low or "liquid_glass" in low:
+        return False
+    return _command_argv0(cmd).startswith("python")
+
+
+def _windows_audio_owner_rows() -> list[tuple[int, int, str]]:
+    """Manager, audio-player and glass-host processes, with their parents.
+
+    The query names those programs, so it excludes powershell itself: the
+    command text contains the same words and would otherwise look like a
+    manager. ``CREATE_NO_WINDOW`` keeps the probe from opening a console
+    while a pythonw host is closing.
+    """
+    command = (
+        "Get-CimInstance Win32_Process | "
+        "Where-Object { $_.Name -notlike 'powershell*' -and $_.Name -notlike 'pwsh*' -and "
+        "$_.CommandLine -and ("
+        "$_.CommandLine -like '*Mix_Archive_Manager.sh*' -or "
+        "$_.CommandLine -like '*MP_Audio_Player.py*' -or "
+        "$_.CommandLine -like '*Liquid_Glass*') } | "
+        "Select-Object ProcessId,ParentProcessId,CommandLine | "
+        "ConvertTo-Json -Compress"
+    )
+    try:
+        out = subprocess.check_output(
+            ["powershell.exe", "-NoProfile", "-Command", command],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=8,
+            **_quiet_kwargs(),
+        )
+        rows = json.loads(out or "[]")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
+    if isinstance(rows, dict):
+        rows = [rows]
+    if not isinstance(rows, list):
+        return []
+    found: list[tuple[int, int, str]] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        try:
+            pid = int(row.get("ProcessId") or 0)
+            parent = int(row.get("ParentProcessId") or 0)
+        except (TypeError, ValueError):
+            continue
+        if pid <= 1:
+            continue
+        found.append((pid, parent, str(row.get("CommandLine") or "")))
+    return found
+
+
+def _ps_audio_owner_rows() -> list[tuple[int, int, str]]:
+    try:
+        out = subprocess.run(
+            ["ps", "-ax", "-o", "pid=,ppid=,command="],
+            capture_output=True, text=True, timeout=3, **_quiet_kwargs(),
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    found: list[tuple[int, int, str]] = []
+    for line in (out or "").splitlines():
+        parts = line.strip().split(None, 2)
+        if len(parts) < 3 or not parts[0].isdigit() or not parts[1].isdigit():
+            continue
+        found.append((int(parts[0]), int(parts[1]), parts[2]))
+    return found
+
+
+def audio_owner_process_table() -> list[tuple[int, int, str]]:
+    """(pid, parent pid, command line) for the playback-owner check."""
+    if sys.platform == "win32":
+        return _windows_audio_owner_rows()
+    proc = Path("/proc")
+    if proc.is_dir():
+        rows: list[tuple[int, int, str]] = []
+        try:
+            entries = list(proc.iterdir())
+        except OSError:
+            return rows
+        for entry in entries:
+            if not entry.name.isdigit():
+                continue
+            pid = int(entry.name)
+            cmd = _cmdline(pid)
+            if not cmd:
+                continue
+            rows.append((pid, _ppid(pid), cmd))
+        return rows
+    return _ps_audio_owner_rows()
+
+
+def _inside_closing_glass(pid: int, host_pid: int, by_pid: dict[int, tuple[int, str]]) -> bool:
+    """True when ``pid`` is the closing glass host or was started under it."""
+    seen: set[int] = set()
+    current = int(pid)
+    while current > 1 and current not in seen:
+        seen.add(current)
+        if current == host_pid:
+            return True
+        parent, cmd = by_pid.get(current, (0, ""))
+        if "Liquid_Glass" in cmd or "liquid_glass" in cmd:
+            return True
+        if parent == host_pid:
+            return True
+        if parent not in by_pid and parent != host_pid:
+            return False
+        current = parent
+    return False
+
+
+def mix_manager_audio_still_open(host_pid: Optional[int] = None) -> bool:
+    """True when closing this glass window would silence somebody else's mix.
+
+    The Liquid Player, the Mix Manager CLI and MP Audio Player share one
+    playback daemon. The glass used to send ``stop`` whenever it was the last
+    glass window, which also stopped the mix the manager was playing.
+
+    A console ``Mix_Archive_Manager.sh`` that is not this window's child, or
+    an ``MP_Audio_Player.py`` that this window did not start, still wants
+    that audio. The caller has to ask before it signals its own child: once
+    that child exits, a daemon it spawned is reparented and no longer shows
+    the glass as its owner.
+
+    A failure to read the process list answers False. Leaving a mix running
+    with no window left is the worse of the two outcomes, so an unknown
+    table still stops.
+    """
+    host = int(host_pid or 0) or os.getpid()
+    try:
+        rows = audio_owner_process_table()
+    except Exception:
+        return False
+    by_pid: dict[int, tuple[int, str]] = {}
+    for pid, parent, cmd in rows:
+        by_pid[int(pid)] = (int(parent), cmd or "")
+    for pid, _parent, cmd in rows:
+        if int(pid) <= 1 or int(pid) == host:
+            continue
+        if _inside_closing_glass(int(pid), host, by_pid):
+            continue
+        if _is_console_manager(cmd) or _is_standalone_audio_player(cmd):
+            return True
+    return False
+
+
 def stop_player_audio() -> None:
     """Silence the audio engine and clear the daemon, leaving windows alone.
 
@@ -611,6 +817,10 @@ def stop_player_audio() -> None:
     started it is gone. Closing the last MP Liquid Player therefore left the
     mix playing to an empty desktop. The exit movie is silent, so there is
     nothing to keep the audio device open for once the glass has gone.
+
+    The Mix Manager CLI and a standalone MP Audio Player use this same daemon.
+    Those callers skip this function when ``mix_manager_audio_still_open`` is
+    true. MP Gui still calls it on purpose, through ``stop_companion_playback``.
 
     ``stop`` is the daemon's own shutdown command: it saves the resume point,
     closes the stream and retires the process. The worker pids are signalled

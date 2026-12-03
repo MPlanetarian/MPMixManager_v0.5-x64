@@ -1113,5 +1113,53 @@ class TestTrayLiquidMixer(unittest.TestCase):
         self.assertIn('"launch_liquid_mixer"', source)
 
 
+class TestTrayVisualizerWindows(unittest.TestCase):
+    """Launch MP Visualizer from the Windows tray opens another window.
+
+    The old menu raised the titled window and returned, so a second click
+    never started a process. Sixteen is the same cap the visualizer process
+    already enforces. The cascade index is what keeps the new window from
+    sitting on top of the one already open.
+    """
+
+    def _start_role(self):
+        source = (ROOT / "scripts" / "windows_tray.ps1").read_text(encoding="utf-8")
+        return source.split("function Start-MpRole", 1)[1].split("\nfunction ", 1)[0]
+
+    def test_a_second_click_starts_another_visualizer(self):
+        source = (ROOT / "scripts" / "windows_tray.ps1").read_text(encoding="utf-8")
+        fn = self._start_role()
+        self.assertNotIn('$Role -eq "visualizer" -and (Show-MpWindow', source)
+        self.assertIn("$script:maxVisualizerWindows = 16", source)
+        self.assertIn("Get-MpVisualizerCount", fn)
+        self.assertIn("Show-MpVisualizerLimitBalloon", fn)
+        self.assertLess(
+            fn.index("Get-MpVisualizerCount"),
+            fn.index("$env:MP_VISUALIZER_CASCADE_INDEX"),
+        )
+        self.assertLess(
+            fn.index("$env:MP_VISUALIZER_CASCADE_INDEX = $cascade"),
+            fn.index("Start-Process -FilePath $wscript"),
+        )
+        self.assertIn(
+            "Remove-Item Env:MP_VISUALIZER_CASCADE_INDEX",
+            fn,
+        )
+        # The console manager and the mixer still raise the window already open.
+        self.assertIn('$Role -eq "manager" -and (Show-MpWindow', fn)
+        self.assertIn('$Role -eq "mixer" -and (Show-MpWindow', fn)
+
+    def test_the_count_is_one_python_window(self):
+        source = (ROOT / "scripts" / "windows_tray.ps1").read_text(encoding="utf-8")
+        fn = source.split("function Get-MpVisualizerCount", 1)[1].split(
+            "\nfunction ", 1
+        )[0]
+        self.assertIn('"*python*"', fn)
+        self.assertIn('"*launch_liquid_visualizer*"', fn)
+        self.assertIn('"*MP_Liquid_Visualizer.py*"', fn)
+        self.assertIn('"*mp_liquid_visualizer_vulkan.py*"', fn)
+        self.assertLess(fn.index('"*launch_liquid_visualizer*"'), fn.index("$count++"))
+
+
 if __name__ == "__main__":
     unittest.main()

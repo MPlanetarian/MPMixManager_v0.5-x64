@@ -3,6 +3,7 @@
 
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -19,6 +20,26 @@ from scripts import mp_liquid_visualizer_vulkan as vis  # noqa: E402
 class WindowCounterTests(unittest.TestCase):
     def test_the_limit_is_sixteen(self):
         self.assertEqual(session.MAX_VISUALIZER_WINDOWS, 16)
+
+    def test_windowless_python_uses_the_sibling_pythonw(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            exe = folder / "python.exe"
+            windowed = folder / "pythonw.exe"
+            exe.write_bytes(b"")
+            windowed.write_bytes(b"")
+            with patch.object(session.sys, "platform", "win32"):
+                self.assertEqual(session.windowless_python(str(exe)), str(windowed))
+                self.assertEqual(session.windowless_python(str(windowed)), str(windowed))
+                self.assertEqual(
+                    session.windowless_python(str(exe.with_name("python3"))),
+                    str(exe.with_name("python3")),
+                )
+            windowed.unlink()
+            with patch.object(session.sys, "platform", "win32"):
+                self.assertEqual(session.windowless_python(str(exe)), str(exe))
+            with patch.object(session.sys, "platform", "linux"):
+                self.assertEqual(session.windowless_python(str(windowed)), str(windowed))
 
     def test_count_excludes_the_calling_process(self):
         with patch.object(session, "visualizer_pids", return_value=[100, 200, 300]):

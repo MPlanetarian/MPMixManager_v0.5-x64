@@ -62,10 +62,12 @@ def _slider_fragment_source(glsl: str) -> bytes:
 from desktop_launch_screen import window_launch_origin  # noqa: E402
 from liquid_glass_font import default_liquid_glass_font  # noqa: E402
 from liquid_visualizer_session import (  # noqa: E402
+    mix_manager_audio_still_open,
     stop_companion_for_mode,
     stop_companion_playback,
     stop_companion_visualizer,
     stop_player_audio,
+    windowless_python,
 )
 try:  # The four-window cap ships beside the host; a lone copy still runs.
     from mp_instance_limit import host_allowed, notify_limit  # noqa: E402
@@ -1414,17 +1416,29 @@ class GlassHost:
         self._apply_gui_window_shape(shape)
 
     def _follow_child_ui_size(self):
-        """Apply the size the player published. M typed into search does not publish a new size."""
+        """Apply the size the player published. M typed into search does not publish a new size.
+
+        On Windows ``child_pid`` is the venv python.exe redirector. The player
+        runs in the interpreter that redirector started, and that is the pid
+        on the size file. Reading the interpreter as well is what lets
+        Vertical, Mini, and Micro change the glass edge.
+        """
         if self.mode == "MANAGER":
             self._follow_gui_window_shape()
             return
         if self.mode == "TRACKLIST":
             return
-        reader = getattr(self, "_read_ui_size", None)
-        if reader is None:
-            from liquid_ui_size import read_ui_size as reader
-            self._read_ui_size = reader
-        mode = reader(CONFIG_DIR, int(getattr(self, "child_pid", 0) or 0))
+        try:
+            from liquid_ui_size import read_host_ui_size
+        except ImportError:
+            from scripts.liquid_ui_size import read_host_ui_size
+        mode, remembered = read_host_ui_size(
+            CONFIG_DIR,
+            int(getattr(self, "child_pid", 0) or 0),
+            int(getattr(self, "_ui_size_interpreter_pid", 0) or 0),
+        )
+        if remembered:
+            self._ui_size_interpreter_pid = int(remembered)
         if mode and mode != self.mode:
             self.set_mode(mode)
 
@@ -1734,6 +1748,11 @@ class GlassHost:
         Player window is counted first: one of several open windows closes
         silently and the movie waits for the last one.
         """
+        # Ask while the embedded player is still alive. close() signals that
+        # child, and a daemon it spawned is then reparented and looks ownerless.
+        self._keep_manager_audio = False
+        if not self.embed_check and self.mode in ("NORMAL", "MANAGER", "VERTICAL", "MINI", "MICRO"):
+            self._keep_manager_audio = mix_manager_audio_still_open()
         self.close()
         # An embed check is a probe, not a close: it must never take a
         # companion the user is watching down with it.
@@ -1751,12 +1770,12 @@ class GlassHost:
                 pass
             finally:
                 video.finish()
-            # The closing movie is silent, so once the last window is gone the
-            # mix has nothing left to play to. Stop it rather than leaving the
-            # audio running to an empty desktop. A second player window still
-            # open keeps playing, which is why this is gated on `last`.
+            # The closing movie is silent. The last glass window stops the mix
+            # when nothing else is left to play it. A second glass window, the
+            # Mix Manager CLI, or a standalone MP Audio Player keeps playing.
             if last:
-                stop_player_audio()
+                if not self._keep_manager_audio:
+                    stop_player_audio()
 
     def _run_windows(self):
         self.renderer.open()
@@ -1870,6 +1889,9 @@ class GlassHost:
                     theme, theme_at = read_player_theme(), now
                 if self._poll_due("_ui_size_poll_at", 0.10, now):
                     self._follow_child_ui_size()
+                # The size callback reports the frame Windows actually applied.
+                # Ask again while that is still the previous size.
+                self._sync_player_window()
                 if self._poll_due("_geom_publish_at", 0.10, now):
                     self._publish_player_window_geometry()
                 self._sync_panels()
@@ -2267,7 +2289,7 @@ def spawn_new_visualizer() -> bool:
         with open(CONFIG_DIR / "liquid_visualizer.log", "a") as f:
             f.write(f"\n--- spawn_new_visualizer: {vis_script.name} ---\n")
             f.flush()
-            subprocess.Popen([sys.executable, str(vis_script), "--preset", "random", "--backend", "opengl"], cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=f, stderr=f, **extra_kw)
+            subprocess.Popen([windowless_python(), str(vis_script), "--preset", "random", "--backend", "opengl"], cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=f, stderr=f, **extra_kw)
         return True
     except Exception as exc:
         try:
@@ -2360,7 +2382,7 @@ def ensure_random_visualizer_started() -> bool:
         # Windows included. Without this env the companion never bonds.
         extra_kw["env"] = _visualizer_env(companion=True)
         with open(CONFIG_DIR / "liquid_visualizer.log", "a") as f:
-            subprocess.Popen([sys.executable, str(vis_script), "--preset", "random", "--backend", "opengl"], cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=f, stderr=f, **extra_kw)
+            subprocess.Popen([windowless_python(), str(vis_script), "--preset", "random", "--backend", "opengl"], cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=f, stderr=f, **extra_kw)
         return True
     except Exception:
         return False

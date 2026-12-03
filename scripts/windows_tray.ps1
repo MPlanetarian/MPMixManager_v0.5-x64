@@ -186,6 +186,9 @@ function Test-MpSuiteRunning {
 # matches the launch cap in scripts\mp_instance_limit.py; the .bat launchers
 # and the Liquid Glass hosts enforce the same number.
 $script:maxCappedInstances = 4
+# The visualizer allows sixteen windows. The tray used to raise the one
+# already open, so Launch MP Visualizer could start only a single window.
+$script:maxVisualizerWindows = 16
 
 function Get-MpRoleCount {
     param([string]$Role)
@@ -211,6 +214,23 @@ function Test-MpRoleAtLimit {
     return (Get-MpRoleCount -Role $Role) -ge $script:maxCappedInstances
 }
 
+function Get-MpVisualizerCount {
+    # One python process per window. The venv pythonw redirector shares its
+    # child's command line and is already dropped by Get-MpCommandLines, so
+    # it is not counted again. A launcher that merely names the script is not
+    # a window.
+    $count = 0
+    foreach ($row in @(Get-MpCommandLines)) {
+        $command = [string]$row.CommandLine
+        if ($command -notlike "*python*") { continue }
+        if ($command -like "*launch_liquid_visualizer*") { continue }
+        if ($command -like "*MP_Liquid_Visualizer.py*" -or $command -like "*mp_liquid_visualizer_vulkan.py*" -or $command -like "*mp_liquid_visualizer_metal.py*") {
+            $count++
+        }
+    }
+    return $count
+}
+
 function Show-MpLimitBalloon {
     param([string]$Role)
     $label = if ($Role -eq "gui") { "MP Gui" } else { "MP Liquid Player" }
@@ -221,6 +241,17 @@ function Show-MpLimitBalloon {
         }
     }
     Write-MpTrayLog "$label launch refused: $($script:maxCappedInstances) instances already open"
+}
+
+function Show-MpVisualizerLimitBalloon {
+    $limit = $script:maxVisualizerWindows
+    if ($notify) {
+        try {
+            $notify.ShowBalloonTip(6000, "MP Mix Manager", "MP Visualizer is already open $limit times. Close a window first.", [System.Windows.Forms.ToolTipIcon]::Warning)
+        } catch {
+        }
+    }
+    Write-MpTrayLog "MP Visualizer launch refused: $limit instances already open"
 }
 
 function Get-MpBash {
@@ -485,10 +516,22 @@ function Start-MpRole {
         return
     }
     if ($Role -eq "manager" -and (Show-MpWindow -TitlePart $titles[$Role])) { return }
-    if ($Role -eq "visualizer" -and (Show-MpWindow -TitlePart $titles[$Role])) { return }
     # The Windows mixer has no single-instance lock yet, so a second click
     # raises the window that is already open instead of starting another.
     if ($Role -eq "mixer" -and (Show-MpWindow -TitlePart $titles[$Role])) { return }
+    # Each click opens another visualizer until sixteen are up. The index
+    # steps the new window aside; without it every window used the same
+    # rectangle and only the newest one could be seen.
+    $cascade = $null
+    if ($Role -eq "visualizer") {
+        $open = Get-MpVisualizerCount
+        if ($open -ge $script:maxVisualizerWindows) {
+            Show-MpWindow -TitlePart $titles[$Role] | Out-Null
+            Show-MpVisualizerLimitBalloon
+            return
+        }
+        $cascade = [string]$open
+    }
     $target = $null
     switch ($Role) {
         "gui" {
@@ -517,10 +560,19 @@ function Start-MpRole {
         # terminal that stays up until the app window is ready.
         $quiet = Join-Path $Root "scripts\windows_quiet_launch.vbs"
         $wscript = Join-Path $env:SystemRoot "System32\wscript.exe"
-        if ((Test-Path -LiteralPath $quiet) -and (Test-Path -LiteralPath $wscript)) {
-            Start-Process -FilePath $wscript -ArgumentList "//nologo `"$quiet`" $Role" -WorkingDirectory $Root | Out-Null
-        } else {
-            Start-Process -FilePath $target -WorkingDirectory $Root | Out-Null
+        if ($null -ne $cascade) {
+            $env:MP_VISUALIZER_CASCADE_INDEX = $cascade
+        }
+        try {
+            if ((Test-Path -LiteralPath $quiet) -and (Test-Path -LiteralPath $wscript)) {
+                Start-Process -FilePath $wscript -ArgumentList "//nologo `"$quiet`" $Role" -WorkingDirectory $Root | Out-Null
+            } else {
+                Start-Process -FilePath $target -WorkingDirectory $Root | Out-Null
+            }
+        } finally {
+            if ($null -ne $cascade) {
+                Remove-Item Env:MP_VISUALIZER_CASCADE_INDEX -ErrorAction SilentlyContinue
+            }
         }
     }
 }

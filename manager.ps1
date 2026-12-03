@@ -76,18 +76,32 @@ function Install-MpMixManagerZoomProfile {
         $dest = Join-Path $destDir "MPMixManager.json"
         New-Item -ItemType Directory -Force -Path $destDir | Out-Null
         $sourceBytes = [System.IO.File]::ReadAllBytes($source)
+        # The profile icon is the tab image. The path is this install's, so it
+        # is written into the copied fragment and not into the repo file.
+        # Unchanged copies return before the settings reload, which sleeps.
+        $payload = $sourceBytes
+        $icon = Join-Path $AppDir "assets\mp_liquid_glass_icon.ico"
+        if (Test-Path -LiteralPath $icon) {
+            $utf8 = New-Object System.Text.UTF8Encoding $false
+            $text = $utf8.GetString($sourceBytes)
+            if (($text.IndexOf('"icon"') -lt 0) -and $text.Contains('"hidden": true')) {
+                $escaped = $icon.Replace('\', '\\').Replace('"', '\"')
+                $text = $text.Replace('"hidden": true', '"hidden": true, "icon": "' + $escaped + '"')
+                $payload = $utf8.GetBytes($text)
+            }
+        }
         $changed = $true
         if (Test-Path -LiteralPath $dest) {
             $destBytes = [System.IO.File]::ReadAllBytes($dest)
-            if ($destBytes.Length -eq $sourceBytes.Length) {
+            if ($destBytes.Length -eq $payload.Length) {
                 $changed = $false
-                for ($i = 0; $i -lt $sourceBytes.Length; $i++) {
-                    if ($sourceBytes[$i] -ne $destBytes[$i]) { $changed = $true; break }
+                for ($i = 0; $i -lt $payload.Length; $i++) {
+                    if ($payload[$i] -ne $destBytes[$i]) { $changed = $true; break }
                 }
             }
         }
         if (-not $changed) { return }
-        [System.IO.File]::WriteAllBytes($dest, $sourceBytes)
+        [System.IO.File]::WriteAllBytes($dest, $payload)
         $settingsPaths = @(
             (Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"),
             (Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json"),

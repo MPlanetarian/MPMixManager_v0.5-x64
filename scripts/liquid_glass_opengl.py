@@ -780,6 +780,12 @@ class LiquidGlassRendererOpenGL:
         )
 
     def open(self):
+        # Before GLFW creates the window, or the taskbar keeps pythonw's icon.
+        try:
+            from windows_taskbar_icon import claim_current_app
+        except ImportError:
+            from scripts.windows_taskbar_icon import claim_current_app
+        claim_current_app()
         if is_windows():
             self._step = "glfw"
             self._glfw = load_glfw_dll()
@@ -827,6 +833,11 @@ class LiquidGlassRendererOpenGL:
                 window_size=self.window_size(),
             )
         self._apply_window_icon()
+        try:
+            from windows_taskbar_icon import apply_process_windows
+        except ImportError:
+            from scripts.windows_taskbar_icon import apply_process_windows
+        apply_process_windows()
         self._bind_input()
         self._glfw.glfwMakeContextCurrent(self._window)
         try:

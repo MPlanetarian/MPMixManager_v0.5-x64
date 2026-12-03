@@ -1440,6 +1440,11 @@ class LiquidVisualizerVulkanRenderer(MonitorSpanMixin, RandomPresetMixin, Player
     def open(self):
         # The player refits after its font is measured. Wait for that size
         # before the window is shown, or the visualizer stays at the guess.
+        try:
+            from windows_taskbar_icon import claim_current_app
+        except ImportError:
+            from scripts.windows_taskbar_icon import claim_current_app
+        claim_current_app()
         self._match_player_window(wait=True)
         self._silence_overlays()
         self._x11 = None
@@ -1468,6 +1473,11 @@ class LiquidVisualizerVulkanRenderer(MonitorSpanMixin, RandomPresetMixin, Player
             raise RuntimeError("GLFW reports Vulkan is unavailable")
 
         self._window = self._create_window()
+        try:
+            from windows_taskbar_icon import apply_process_windows
+        except ImportError:
+            from scripts.windows_taskbar_icon import apply_process_windows
+        apply_process_windows()
         if _IS_MAC:
             try:
                 from liquid_glass_opengl import raise_macos_process
