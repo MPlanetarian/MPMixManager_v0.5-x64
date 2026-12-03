@@ -592,9 +592,18 @@ _loader_session_key() {
     for _f in /proc/sys/kernel/random/boot_id /proc/stat; do
         [ -r "$_f" ] || continue
         if [ "$_f" = "/proc/stat" ]; then
-            _boot="$(awk '/^btime /{print $2; exit}' "$_f" 2>/dev/null || true)"
+            local _sk _sv _srest
+            while IFS=' ' read -r _sk _sv _srest; do
+                if [ "$_sk" = "btime" ]; then
+                    _boot="$_sv"
+                    break
+                fi
+            done < "$_f" 2>/dev/null || true
         else
-            _boot="$(tr -d '\-\r\n' < "$_f" 2>/dev/null || true)"
+            IFS= read -r _boot < "$_f" 2>/dev/null || true
+            _boot="${_boot//-/}"
+            _boot="${_boot//$'\r'/}"
+            _boot="${_boot//$'\n'/}"
         fi
         [ -n "$_boot" ] && break
     done
@@ -610,7 +619,9 @@ _loader_already_played_this_session() {
     local _dir="${HOME}/.config/mix-manager" _marker=""
     _marker="${_dir}/loader_video_session"
     [ -f "$_marker" ] || return 1
-    [ "$(cat "$_marker" 2>/dev/null || true)" = "$(_loader_session_key)" ]
+    local _saved_key=""
+    IFS= read -r _saved_key < "$_marker" 2>/dev/null || true
+    [ "$_saved_key" = "$(_loader_session_key)" ]
 }
 
 _loader_mark_session_played() {

@@ -136,7 +136,7 @@ _mp_gui_python_remember() {
 
 mp_gui_python_bin() {
     local bin cache
-    case "$(uname -s 2>/dev/null)" in
+    case "${UNAME_S:-$(uname -s 2>/dev/null)}" in
         MINGW*|MSYS*|CYGWIN*) mp_python_bin; return $? ;;
     esac
     if [ -z "${MP_PYTHON_CANDIDATES:-}${MP_PYTHON_NO_CACHE:-}" ]; then
@@ -162,7 +162,7 @@ mp_gui_python_bin() {
 # The standalone visualizer only needs numpy and OpenGL.
 mp_visualizer_python_bin() {
     local bin
-    case "$(uname -s 2>/dev/null)" in
+    case "${UNAME_S:-$(uname -s 2>/dev/null)}" in
         MINGW*|MSYS*|CYGWIN*) mp_python_bin; return $? ;;
     esac
     if bin="$(mp_python_with_modules numpy OpenGL 2>/dev/null)" && [ -n "$bin" ]; then

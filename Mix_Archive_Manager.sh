@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-if [[ "$OSTYPE" == "darwin"* && "${BASH_VERSINFO[0]:-0}" -lt 4 && "${BASH_SOURCE[0]}" == "$0" ]]; then for bash in /opt/homebrew/bin/bash /usr/local/bin/bash; do [[ -x "$bash" ]] && exec "$bash" "${BASH_SOURCE[0]}" "$@"; done; fi; _mp_self="${BASH_SOURCE[0]}"; while [ -h "$_mp_self" ]; do _mp_dir="$(cd -P "$(dirname "$_mp_self")" >/dev/null 2>&1 && pwd)"; _mp_self="$(readlink "$_mp_self")"; case "$_mp_self" in /*) ;; *) _mp_self="$_mp_dir/$_mp_self" ;; esac; done; SCRIPT_DIR="$(cd -P "$(dirname "$_mp_self")" >/dev/null 2>&1 && pwd)"; unset _mp_self _mp_dir; MANAGER_START_EPOCH="${MANAGER_START_EPOCH:-${EPOCHSECONDS:-$(date +%s 2>/dev/null || echo 0)}}"; export MANAGER_START_EPOCH; shopt -s checkwinsize 2>/dev/null || true; export PYTHONIOENCODING="utf-8" PYTHONUTF8=1; UNAME_S="${UNAME_S:-$(uname -s 2>/dev/null)}"; UNAME_M="${UNAME_M:-$(uname -m 2>/dev/null)}"; _TERM_LINES=""; _TERM_COLS=""; _TERM_RESIZED=1; _on_winch() { _TERM_RESIZED=1; }; trap '_on_winch' WINCH; S70="======================================================================"; D70="----------------------------------------------------------------------"; if [ -z "${VERSION:-}" ]; then if [ -f "$SCRIPT_DIR/VERSION" ]; then VERSION="$(head -n 1 "$SCRIPT_DIR/VERSION" | tr -d '\r\n')"; else VERSION="0.5.5 Stable (Sensorium)"; fi; fi; export VERSION
+if [[ "$OSTYPE" == "darwin"* && "${BASH_VERSINFO[0]:-0}" -lt 4 && "${BASH_SOURCE[0]}" == "$0" ]]; then for bash in /opt/homebrew/bin/bash /usr/local/bin/bash; do [[ -x "$bash" ]] && exec "$bash" "${BASH_SOURCE[0]}" "$@"; done; fi; _mp_self="${BASH_SOURCE[0]}"; while [ -h "$_mp_self" ]; do _mp_dir="$(cd -P "$(dirname "$_mp_self")" >/dev/null 2>&1 && pwd)"; _mp_self="$(readlink "$_mp_self")"; case "$_mp_self" in /*) ;; *) _mp_self="$_mp_dir/$_mp_self" ;; esac; done; SCRIPT_DIR="$(cd -P "$(dirname "$_mp_self")" >/dev/null 2>&1 && pwd)"; unset _mp_self _mp_dir; MANAGER_START_EPOCH="${MANAGER_START_EPOCH:-${EPOCHSECONDS:-$(date +%s 2>/dev/null || echo 0)}}"; export MANAGER_START_EPOCH; shopt -s checkwinsize 2>/dev/null || true; export PYTHONIOENCODING="utf-8" PYTHONUTF8=1; if [ -z "${UNAME_S:-}" ] || [ -z "${UNAME_M:-}" ]; then IFS=' ' read -r _us _um < <(uname -sm 2>/dev/null) || true; UNAME_S="${UNAME_S:-$_us}"; UNAME_M="${UNAME_M:-$_um}"; unset _us _um; fi; _TERM_LINES=""; _TERM_COLS=""; _TERM_RESIZED=1; _on_winch() { _TERM_RESIZED=1; }; trap '_on_winch' WINCH; S70="======================================================================"; D70="----------------------------------------------------------------------"; if [ -z "${VERSION:-}" ]; then if [ -f "$SCRIPT_DIR/VERSION" ]; then IFS= read -r VERSION < "$SCRIPT_DIR/VERSION" 2>/dev/null || true; VERSION="${VERSION//$'\r'/}"; VERSION="${VERSION//$'\n'/}"; fi; [ -z "${VERSION:-}" ] && VERSION="0.5.5 Stable (Sensorium)"; fi; export VERSION
 # One-shot calls (-v/--version, --update, --help, --beszel-status, ...) print a
 # few lines and exit. They must never repaint the console with the saved theme
 # pane, so remember whether this launch has any argument at all. Only a plain
@@ -1238,13 +1238,14 @@ read_nav_key() {
         _nav_pending="${_nav_pending:1}"
         read_rc=0
     fi
-    # Initial read for the first byte. A timed read on the Windows console
-    # only wakes on a polling tick (50-120 ms, often more), which is exactly
-    # the menu's input delay. Block instead: conhost wakes the reader as soon
-    # as a key arrives. TICKs are not needed while idle on Windows.
+    # Initial read for the first byte. Use a short timeout on Windows as well
+    # so window resizes (maximizing/restoring Windows Terminal) and header
+    # ticks are picked up promptly without waiting for a keypress.
     if [[ "$read_rc" -ne 0 ]]; then
         if [[ "${_NAV_WIN_CON:-0}" -eq 1 ]]; then
-            IFS= read -rsn1 _k
+            local _win_to="0.4"
+            [ -n "${WT_SESSION:-}" ] && _win_to="0.25"
+            IFS= read -rsn1 -t "$_win_to" _k
             read_rc=$?
         else
             _nav_pull 0.05 _k
@@ -1373,7 +1374,7 @@ local key="$1" label="$2" extra="$3" color_idx="${4:-0}" _out_var="$5" box_width
 }
 
 _start_win_cursor_hider() {
-if [ -n "${_WIN_CURSOR_HIDER_PID:-}" ] && kill -0 "$_WIN_CURSOR_HIDER_PID" 2>/dev/null; then return 0; fi; local _os="${OS_TYPE:-}"; if [ -z "$_os" ]; then case "$UNAME_S" in CYGWIN*|MINGW*|MSYS*) _os="windows" ;; esac; fi; [ "$_os" != "windows" ] && return 0; local py=""; if command -v python3 &>/dev/null; then py="python3"; elif command -v python &>/dev/null; then py="python"; else return 0; fi; local conf_dir="${HOME}/.config/mix-manager"; mkdir -p "$conf_dir" 2>/dev/null || true; rm -f "$conf_dir/console_size" 2>/dev/null || true; local hider_py="$conf_dir/win_cursor_hider.py"; 
+if [ -n "${_WIN_CURSOR_HIDER_PID:-}" ] && kill -0 "$_WIN_CURSOR_HIDER_PID" 2>/dev/null; then return 0; fi; local _os="${OS_TYPE:-}"; if [ -z "$_os" ]; then case "$UNAME_S" in CYGWIN*|MINGW*|MSYS*) _os="windows" ;; esac; fi; [ "$_os" != "windows" ] && return 0; local py="${MP_PY_BIN:-}"; if [ -z "$py" ]; then if command -v python3 &>/dev/null; then py="python3"; elif command -v python &>/dev/null; then py="python"; else return 0; fi; fi; local conf_dir="${HOME}/.config/mix-manager"; mkdir -p "$conf_dir" 2>/dev/null || true; rm -f "$conf_dir/console_size" 2>/dev/null || true; local hider_py="$conf_dir/win_cursor_hider.py"; 
 
 cat <<'PY' > "$hider_py"
 import ctypes, os, sys, time
@@ -3894,7 +3895,7 @@ exit_mix_manager() {
         _stop_mp_audio_daemon --force
         kill_all_mp_audio_players --force 2>/dev/null || true
     else
-        _stop_mp_audio_daemon; kill_all_mp_audio_players 2>/dev/null || true
+        _stop_mp_audio_daemon
     fi
     local _bg_jobs
     _bg_jobs="$(jobs -p 2>/dev/null || true)"
@@ -5749,9 +5750,17 @@ local c_file="$HOME/.config/mix-manager/header_cache.env"
 # file; this catches the remaining case, a refresh worker that started before
 # the switch and wrote its finished lines after the invalidation ran.
 if [ -f "$c_file" ]; then
-    local _cache_theme=""
-    _cache_theme="$(sed -n 's/^_CACHED_THEME=//p' "$c_file" 2>/dev/null | head -n 1 | tr -d "'\"")"
-    local _live_theme="$(_theme_file_name 2>/dev/null)"
+    local _cache_theme="" _cline=""
+    while IFS= read -r _cline || [ -n "$_cline" ]; do
+        if [[ "$_cline" == _CACHED_THEME=* ]]; then
+            _cache_theme="${_cline#_CACHED_THEME=}"
+            _cache_theme="${_cache_theme//\'/}"
+            _cache_theme="${_cache_theme//\"/}"
+            break
+        fi
+    done < "$c_file" 2>/dev/null
+    local _live_theme=""
+    _live_theme="$(_theme_file_name 2>/dev/null)"
     if [ -n "$_cache_theme" ] && [ -n "$_live_theme" ] && [ "$_cache_theme" != "$_live_theme" ]; then
         rm -f "$c_file" 2>/dev/null || true
     fi
@@ -5776,8 +5785,9 @@ load_header_cache; declare -A _CACHED_ARCHIVE_DIRS
 is_internet_connected() {
 local now=${EPOCHSECONDS:-0}; if [ "$now" -eq 0 ]; then now=$(date +%s 2>/dev/null || echo 0); fi; if [ $((now - _LAST_INTERNET_CHECK)) -lt 30 ] && [ -n "$_CACHED_INTERNET_STATUS" ]; then [ "$_CACHED_INTERNET_STATUS" = "online" ]; return $?; fi; _LAST_INTERNET_CHECK="$now"; curl -s -I --connect-timeout 0.25 http://1.1.1.1 &>/dev/null && _CACHED_INTERNET_STATUS="online" || _CACHED_INTERNET_STATUS="offline"; [ "$_CACHED_INTERNET_STATUS" = "online" ]
 }
+_CACHED_REMOTE_MOUNTS_LOADED=0; _CACHED_REMOTE_MOUNTS=()
 is_remote_or_cloud_path() {
-local p="$1"; [ -z "$p" ] && return 1; case "$p" in *GoogleDrive*|*google-drive*|*rclone*|*Dropbox*|*dropbox*|*iCloud*|*icloud*|*OneDrive*|*onedrive*|*Nextcloud*|*nextcloud*) return 0 ;; esac; if [ -f /proc/mounts ]; then while read -r _ mpoint fstype _; do case "$fstype" in fuse.rclone|nfs|nfs4|cifs|smbfs|fuse.sshfs|davfs) if [[ "$p" == "$mpoint"* ]]; then return 0; fi; ;; esac; done < /proc/mounts 2>/dev/null; fi; return 1
+local p="$1"; [ -z "$p" ] && return 1; case "$p" in *GoogleDrive*|*google-drive*|*rclone*|*Dropbox*|*dropbox*|*iCloud*|*icloud*|*OneDrive*|*onedrive*|*Nextcloud*|*nextcloud*) return 0 ;; esac; [[ "${OS_TYPE:-}" == "windows" || "${UNAME_S:-}" =~ (MINGW|MSYS|CYGWIN) ]] && return 1; if [ "$_CACHED_REMOTE_MOUNTS_LOADED" -eq 0 ]; then _CACHED_REMOTE_MOUNTS_LOADED=1; if [ -f /proc/mounts ]; then local _mp _fst; while read -r _ _mp _fst _; do case "$_fst" in fuse.rclone|nfs|nfs4|cifs|smbfs|fuse.sshfs|davfs) _CACHED_REMOTE_MOUNTS+=("$_mp") ;; esac; done < /proc/mounts 2>/dev/null; fi; fi; local _rmp; for _rmp in "${_CACHED_REMOTE_MOUNTS[@]}"; do [[ "$p" == "$_rmp"* ]] && return 0; done; return 1
 }
 get_all_mix_archive_dirs() {
 local key="all_mix_archive_dirs"; if [[ -n "${_CACHED_ARCHIVE_DIRS[$key]}" ]]; then printf '%s\n' "${_CACHED_ARCHIVE_DIRS[$key]}"; return 0; fi; local dirs=(); local primary="${MIX_ARCHIVE_DIR:-$SCRIPT_DIR/MIX_ARCHIVE}"; if [ -n "$primary" ]; then local clean_p="${primary//\\//}"; if [[ ! "$clean_p" =~ ^[a-zA-Z]:/$ && "$clean_p" != "/" ]]; then clean_p="${clean_p%/}"; fi; if ! is_remote_or_cloud_path "$clean_p" || is_internet_connected; then dirs+=("$clean_p"); fi; fi; local raw_extras="${EXTRA_MIX_ARCHIVE_DIRS:-${MIX_ARCHIVE_DIRS:-}}"; if [ -n "$raw_extras" ]; then local item; while IFS= read -r item || [ -n "$item" ]; do [ -z "$item" ] && continue; if is_remote_or_cloud_path "$item" && ! is_internet_connected; then continue; fi; dirs+=("$item"); done < <(mp_split_extra_dirs "$raw_extras"); fi; if [ -n "${ICLOUD_PATH:-}" ] && [ -d "$ICLOUD_PATH" ]; then dirs+=("${ICLOUD_PATH%/}"); fi; if [ -n "${DROPBOX_PATH:-}" ] && [ -d "$DROPBOX_PATH" ]; then dirs+=("${DROPBOX_PATH%/}"); fi; _CACHED_ARCHIVE_DIRS[$key]=$(IFS=$'\n'; echo "${dirs[*]}"); printf '%s\n' "${_CACHED_ARCHIVE_DIRS[$key]}"
@@ -5885,7 +5895,7 @@ is_mix_in_audacious_playlist() {
 local mix_file="$1"; [ -z "$mix_file" ] && return 1; local bname; bname="$(basename "$mix_file")"; local stem="${bname%.*}"; if command -v audtool &>/dev/null; then if audtool playlist-display 2>/dev/null | grep -i -F "$stem" &>/dev/null; then return 0; fi; fi; return 1
 }
 _mpris_player_info() {
-local pfx="$1" pname="$2"; eval "${pfx}_RUNNING=0 ${pfx}_STATE='' ${pfx}_TITLE='' ${pfx}_ARTIST='' ${pfx}_ALBUM='' ${pfx}_RAW_PATH='' ${pfx}_RESOLVED_PATH='' ${pfx}_FILE_EXISTS=0 ${pfx}_FILE_SIZE='' ${pfx}_POSITION=0 ${pfx}_DURATION=0 ${pfx}_POS_FMT='00:00' ${pfx}_DUR_FMT='00:00' ${pfx}_PROGRESS_PCT=0"; if [ "$pname" = "audacious" ]; then pgrep -x audacious &>/dev/null || (command -v qdbus &>/dev/null && timeout 0.5 qdbus org.mpris.MediaPlayer2.audacious &>/dev/null) || return 1; else pgrep -x "$pname" &>/dev/null || (command -v qdbus &>/dev/null && timeout 0.5 qdbus "org.mpris.MediaPlayer2.$pname" &>/dev/null) || return 1; fi; local raw
+local pfx="$1" pname="$2"; eval "${pfx}_RUNNING=0 ${pfx}_STATE='' ${pfx}_TITLE='' ${pfx}_ARTIST='' ${pfx}_ALBUM='' ${pfx}_RAW_PATH='' ${pfx}_RESOLVED_PATH='' ${pfx}_FILE_EXISTS=0 ${pfx}_FILE_SIZE='' ${pfx}_POSITION=0 ${pfx}_DURATION=0 ${pfx}_POS_FMT='00:00' ${pfx}_DUR_FMT='00:00' ${pfx}_PROGRESS_PCT=0"; [[ "${OS_TYPE:-}" == "windows" || "${UNAME_S:-}" =~ (MINGW|MSYS|CYGWIN) ]] && return 1; if [ "$pname" = "audacious" ]; then pgrep -x audacious &>/dev/null || (command -v qdbus &>/dev/null && timeout 0.5 qdbus org.mpris.MediaPlayer2.audacious &>/dev/null) || return 1; else pgrep -x "$pname" &>/dev/null || (command -v qdbus &>/dev/null && timeout 0.5 qdbus "org.mpris.MediaPlayer2.$pname" &>/dev/null) || return 1; fi; local raw
 raw=$(python3 -c '
 import subprocess, urllib.parse, sys, os, shutil
 pname = sys.argv[1]
@@ -9027,8 +9037,16 @@ local now="${EPOCHSECONDS:-0}"; [ "$now" -eq 0 ] && printf -v now '%(%s)T' -1 2>
 # The line below carries baked colours, so a cache painted under another
 # theme is discarded rather than shown. The theme is the second line; a
 # cache written before that line existed has no stamp and is accepted.
-if [ -f "$_perf_file" ]; then local _perf_theme=""; _perf_theme="$(sed -n '2p' "$_perf_file" 2>/dev/null | tr -d ' \r')"; local _perf_live="$(_theme_file_name 2>/dev/null)"; if [ -n "$_perf_theme" ] && [ -n "$_perf_live" ] && [ "$_perf_theme" != "$_perf_live" ]; then rm -f "$_perf_file" "$_perf_stamp" 2>/dev/null || true; _perf_last=0; fi; fi
-local _perf_fresh=0; if [ -f "$_perf_file" ] && [ $((now - _perf_last)) -lt 30 ]; then _perf_fresh=1; fi; if [ "$_perf_fresh" -eq 1 ] || [ "${_MENU_CURSOR_LOCK:-0}" -eq 1 ]; then if [ -f "$_perf_file" ]; then local _perf_cached=""; IFS= read -r _perf_cached < "$_perf_file" || true; if [ -n "$_perf_cached" ]; then _CACHED_PERF_DISPLAY="$_perf_cached"; printf '%b\n' "$_perf_cached"; return 0; fi; fi; if [ "${_MENU_CURSOR_LOCK:-0}" -eq 1 ]; then return 0; fi; fi; if [ $((now - _LAST_PERF_CHECK)) -lt 5 ] && [ -n "$_CACHED_PERF_DISPLAY" ]; then echo -e "$_CACHED_PERF_DISPLAY"; return 0; fi; _LAST_PERF_CHECK="$now"; local cpu_info="" ram_info="" disk_info=""; if [ "$OS_TYPE" = "windows" ] || [ "$OS_TYPE" = "wsl" ]; then cpu_info="Active"; elif [ -f /proc/loadavg ]; then local l1 l5 _; read -r l1 l5 _ < /proc/loadavg; cpu_info="${l1} (1m), ${l5} (5m)"; elif [ "$OS_TYPE" = "macos" ] || [ "$OS_TYPE" = "freebsd" ]; then local raw_load l1 l5; raw_load=$(sysctl -n vm.loadavg 2>/dev/null); raw_load="${raw_load#\{ }"; raw_load="${raw_load% \}}"; read -r l1 l5 _ <<< "$raw_load"; [ -n "$l1" ] && cpu_info="${l1} ${l5}" || cpu_info="Active"; else cpu_info="Active"; fi; if [ -f /proc/meminfo ]; then local mem_total="" mem_avail="" mem_used mem_total_g mem_used_g mem_pct key val; while read -r key val _; do case "$key" in MemTotal:*)     mem_total="$val" ;; MemAvailable:*) mem_avail="$val" ;; esac; [ -n "$mem_total" ] && [ -n "$mem_avail" ] && break; done < /proc/meminfo; if [ -n "$mem_total" ] && [ -n "$mem_avail" ] && [ "$mem_total" -gt 0 ]; then mem_used=$((mem_total - mem_avail)); mem_total_g="$((mem_total / 1048576)).$(( (mem_total % 1048576) * 10 / 1048576 ))"; mem_used_g="$((mem_used / 1048576)).$(( (mem_used % 1048576) * 10 / 1048576 ))"; mem_pct=$(( (mem_used * 100) / mem_total )); ram_info="${mem_used_g}G/${mem_total_g}G (${mem_pct}%)"; fi; elif [ "$OS_TYPE" = "freebsd" ]; then local mem_bytes page_size free_pages mem_total_g mem_used_g mem_pct; mem_bytes=$(sysctl -n hw.physmem 2>/dev/null); page_size=$(sysctl -n hw.pagesize 2>/dev/null || echo 4096); free_pages=$(sysctl -n vm.stats.vm.v_free_count 2>/dev/null || echo 0); if [ -n "$mem_bytes" ] && [ "$mem_bytes" -gt 0 ]; then local free_bytes=$(( free_pages * page_size )); local used_bytes=$(( mem_bytes - free_bytes )); mem_total_g="$((mem_bytes / 1073741824)).$(( (mem_bytes % 1073741824) * 10 / 1073741824 ))"; mem_used_g="$((used_bytes / 1073741824)).$(( (used_bytes % 1073741824) * 10 / 1073741824 ))"; mem_pct=$(( (used_bytes * 100) / mem_bytes )); ram_info="${mem_used_g}G/${mem_total_g}G (${mem_pct}%)"; fi; fi; [ -z "$ram_info" ] && ram_info="Available"; local mix_target="${MIX_ARCHIVE_DIR:-$SCRIPT_DIR/MIX_ARCHIVE}"; local d_avail="" d_pct="" a="" p=""; while read -r _ _ _ a p _; do [ -n "$a" ] && [ "$a" != "Avail" ] && d_avail="$a" && d_pct="$p"; done < <(df -h "$mix_target" 2>/dev/null); if [ -n "$d_avail" ]; then disk_info="${d_avail} free (${d_pct} used)"; else disk_info="Mounted"; fi; _CACHED_PERF_DISPLAY="  ${BOLD}${CYAN}⚡ CPU Load:${NC} ${cpu_info}  ${BOLD}${BLUE}│${NC}  ${BOLD}${CYAN}🧠 RAM:${NC} ${ram_info}  ${BOLD}${BLUE}│${NC}  ${BOLD}${CYAN}💾 Mix Drive Free:${NC} ${disk_info}"; mkdir -p "$_perf_dir" 2>/dev/null || true; local _perf_tmp="${_perf_file}.$$"; printf '%s\n%s\n' "$_CACHED_PERF_DISPLAY" "${CURRENT_THEME:-}" > "$_perf_tmp" 2>/dev/null && mv -f "$_perf_tmp" "$_perf_file" 2>/dev/null || rm -f "$_perf_tmp" 2>/dev/null || true; printf '%s\n' "$now" > "$_perf_stamp" 2>/dev/null || true; echo -e "$_CACHED_PERF_DISPLAY"
+if [ -f "$_perf_file" ]; then local _perf_l1="" _perf_theme=""; { IFS= read -r _perf_l1; IFS= read -r _perf_theme; } < "$_perf_file" 2>/dev/null || true; _perf_theme="${_perf_theme// /}"; _perf_theme="${_perf_theme//$'\r'/}"; local _perf_live=""; _perf_live="$(_theme_file_name 2>/dev/null)"; if [ -n "$_perf_theme" ] && [ -n "$_perf_live" ] && [ "$_perf_theme" != "$_perf_live" ]; then rm -f "$_perf_file" "$_perf_stamp" 2>/dev/null || true; _perf_last=0; fi; fi
+local _perf_fresh=0; if [ -f "$_perf_file" ] && [ $((now - _perf_last)) -lt 30 ]; then _perf_fresh=1; fi; if [ "$_perf_fresh" -eq 1 ] || [ "${_MENU_CURSOR_LOCK:-0}" -eq 1 ]; then if [ -f "$_perf_file" ]; then local _perf_cached=""; IFS= read -r _perf_cached < "$_perf_file" || true; if [ -n "$_perf_cached" ]; then _CACHED_PERF_DISPLAY="$_perf_cached"; printf '%b\n' "$_perf_cached"; return 0; fi; fi; if [ "${_MENU_CURSOR_LOCK:-0}" -eq 1 ]; then return 0; fi; fi; if [ $((now - _LAST_PERF_CHECK)) -lt 5 ] && [ -n "$_CACHED_PERF_DISPLAY" ]; then echo -e "$_CACHED_PERF_DISPLAY"; return 0; fi; _LAST_PERF_CHECK="$now"; local cpu_info="" ram_info="" disk_info=""; if [ "$OS_TYPE" = "windows" ] || [ "$OS_TYPE" = "wsl" ]; then cpu_info="Active"; elif [ -f /proc/loadavg ]; then local l1 l5 _; read -r l1 l5 _ < /proc/loadavg; cpu_info="${l1} (1m), ${l5} (5m)"; elif [ "$OS_TYPE" = "macos" ] || [ "$OS_TYPE" = "freebsd" ]; then local raw_load l1 l5; raw_load=$(sysctl -n vm.loadavg 2>/dev/null); raw_load="${raw_load#\{ }"; raw_load="${raw_load% \}}"; read -r l1 l5 _ <<< "$raw_load"; [ -n "$l1" ] && cpu_info="${l1} ${l5}" || cpu_info="Active"; else cpu_info="Active"; fi; if [ -f /proc/meminfo ]; then local mem_total="" mem_avail="" mem_used mem_total_g mem_used_g mem_pct key val; while read -r key val _; do case "$key" in MemTotal:*)     mem_total="$val" ;; MemAvailable:*) mem_avail="$val" ;; esac; [ -n "$mem_total" ] && [ -n "$mem_avail" ] && break; done < /proc/meminfo; if [ -n "$mem_total" ] && [ -n "$mem_avail" ] && [ "$mem_total" -gt 0 ]; then mem_used=$((mem_total - mem_avail)); mem_total_g="$((mem_total / 1048576)).$(( (mem_total % 1048576) * 10 / 1048576 ))"; mem_used_g="$((mem_used / 1048576)).$(( (mem_used % 1048576) * 10 / 1048576 ))"; mem_pct=$(( (mem_used * 100) / mem_total )); ram_info="${mem_used_g}G/${mem_total_g}G (${mem_pct}%)"; fi; elif [ "$OS_TYPE" = "freebsd" ]; then local mem_bytes page_size free_pages mem_total_g mem_used_g mem_pct; mem_bytes=$(sysctl -n hw.physmem 2>/dev/null); page_size=$(sysctl -n hw.pagesize 2>/dev/null || echo 4096); free_pages=$(sysctl -n vm.stats.vm.v_free_count 2>/dev/null || echo 0); if [ -n "$mem_bytes" ] && [ "$mem_bytes" -gt 0 ]; then local free_bytes=$(( free_pages * page_size )); local used_bytes=$(( mem_bytes - free_bytes )); mem_total_g="$((mem_bytes / 1073741824)).$(( (mem_bytes % 1073741824) * 10 / 1073741824 ))"; mem_used_g="$((used_bytes / 1073741824)).$(( (used_bytes % 1073741824) * 10 / 1073741824 ))"; mem_pct=$(( (used_bytes * 100) / mem_bytes )); ram_info="${mem_used_g}G/${mem_total_g}G (${mem_pct}%)"; fi; fi; [ -z "$ram_info" ] && ram_info="Available"; local mix_target="${MIX_ARCHIVE_DIR:-$SCRIPT_DIR/MIX_ARCHIVE}"; local d_avail="" d_pct="" a="" p=""; if [[ "${OS_TYPE:-}" == "windows" || "${UNAME_S:-}" =~ (MINGW|MSYS|CYGWIN) ]] && [ -n "${MP_PY_BIN:-}" ]; then IFS=' ' read -r d_avail d_pct < <("$MP_PY_BIN" -c 'import shutil,sys
+try:
+ u=shutil.disk_usage(sys.argv[1])
+ g=u.free/(1024**3)
+ av=f"{int(round(g))}G" if g>=10 else (f"{g:.1f}G" if g>=1 else f"{int(round(u.free/(1024**2)))}M")
+ pct=f"{int(round((u.used*100)/u.total))}%" if u.total else "0%"
+ print(av, pct)
+except Exception:
+ pass' "$mix_target" 2>/dev/null) || true; fi; if [ -z "$d_avail" ]; then while read -r _ _ _ a p _; do [ -n "$a" ] && [ "$a" != "Avail" ] && d_avail="$a" && d_pct="$p"; done < <(df -h "$mix_target" 2>/dev/null); fi; if [ -n "$d_avail" ]; then disk_info="${d_avail} free (${d_pct} used)"; else disk_info="Mounted"; fi; _CACHED_PERF_DISPLAY="  ${BOLD}${CYAN}⚡ CPU Load:${NC} ${cpu_info}  ${BOLD}${BLUE}│${NC}  ${BOLD}${CYAN}🧠 RAM:${NC} ${ram_info}  ${BOLD}${BLUE}│${NC}  ${BOLD}${CYAN}💾 Mix Drive Free:${NC} ${disk_info}"; mkdir -p "$_perf_dir" 2>/dev/null || true; local _perf_tmp="${_perf_file}.$$"; printf '%s\n%s\n' "$_CACHED_PERF_DISPLAY" "${CURRENT_THEME:-}" > "$_perf_tmp" 2>/dev/null && mv -f "$_perf_tmp" "$_perf_file" 2>/dev/null || rm -f "$_perf_tmp" 2>/dev/null || true; printf '%s\n' "$now" > "$_perf_stamp" 2>/dev/null || true; echo -e "$_CACHED_PERF_DISPLAY"
 }
 _maybe_refresh_perf_cache() {
 local now="${EPOCHSECONDS:-0}"; [ "$now" -eq 0 ] && printf -v now '%(%s)T' -1 2>/dev/null; [ "${now:-0}" -eq 0 ] && now=$(date +%s 2>/dev/null || echo 0); local stamp="${HOME}/.config/mix-manager/perf_display.stamp"; local last=0; [ -f "$stamp" ] && { read -r last < "$stamp" 2>/dev/null || last=0; }; [[ "$last" =~ ^[0-9]+$ ]] || last=0; [ $((now - last)) -lt 30 ] && return 0; if [ -n "${_PERF_REFRESH_PID:-}" ] && kill -0 "$_PERF_REFRESH_PID" 2>/dev/null; then return 0; fi
@@ -9920,7 +9938,7 @@ get_manager_uptime() {
 local now="${EPOCHSECONDS:-${EPOCHSECONDS:-$(printf "%(%s)T" -1)}}"; local start="${MANAGER_START_EPOCH:-$now}"; (( start <= 0 )) && start="$now"; local el=$(( now - start )); (( el < 0 )) && el=0; local m_up="$((el % 60))s"; (( el >= 60 )) && m_up="$(((el % 3600) / 60))m $m_up"; if (( el >= 86400 )); then m_up="$((el / 86400))d $(((el % 86400) / 3600))h $m_up"; elif (( el >= 3600 )); then m_up="$((el / 3600))h $m_up"; fi; local sys_up; sys_up="$(_format_system_uptime_text)"; local audio_st="Active"; [ "${OS_TYPE:-}" != "windows" ] && audio_st=$(get_audio_volume_and_mute); printf -v _MANAGER_UPTIME_LINE '%b' "  ${BOLD}${CYAN}⏱ MP Manager Uptime:${NC} ${m_up}  ${BOLD}${BLUE}│${NC}  ${BOLD}${CYAN}🖥 System Uptime:${NC} ${sys_up}  ${BOLD}${BLUE}│${NC}  ${BOLD}${CYAN}🔊 Audio:${NC} ${audio_st}"; printf '%s\n' "$_MANAGER_UPTIME_LINE"
 }
 detect_currently_playing_mix() {
-get_mp_audio_player_track_info 2>/dev/null && [ -f "${MP_PLAYER_RAW_PATH:-}" ] && { printf '%s\n' "$MP_PLAYER_RAW_PATH"; return 0; }; get_audacious_track_info 2>/dev/null && [ -f "${AUDACIOUS_RESOLVED_PATH:-}" ] && { printf '%s\n' "$AUDACIOUS_RESOLVED_PATH"; return 0; }; get_strawberry_track_info 2>/dev/null && [ -f "${STRAWBERRY_RESOLVED_PATH:-}" ] && { printf '%s\n' "$STRAWBERRY_RESOLVED_PATH"; return 0; }; get_cliamp_track_info 2>/dev/null && [ -f "${CLIAMP_RESOLVED_PATH:-}" ] && { printf '%s\n' "$CLIAMP_RESOLVED_PATH"; return 0; }; if command -v playerctl &>/dev/null; then local p_st p_url p_path; p_st=$(playerctl status 2>/dev/null); if [[ "${p_st%%$'\n'*}" =~ ^(Playing|Paused)$ ]]; then p_url=$(playerctl metadata xesam:url 2>/dev/null); p_url="${p_url%%$'\n'*}"; if [[ "$p_url" == file://* ]]; then printf -v p_path '%b' "${p_url#file://}"; printf -v p_path '%b' "${p_path//%/\\x}"; [ -f "$p_path" ] && { printf '%s\n' "$p_path"; return 0; }; fi; fi; fi; local pid fd tgt; for pid in $(pgrep -i -f 'audacious|strawberry|vlc|mpv|kodi|cliamp' 2>/dev/null); do for fd in /proc/"$pid"/fd/*; do if [ -e "$fd" ] && tgt=$(readlink "$fd" 2>/dev/null); then case "$tgt" in *.flac|*.wav|*.wave|*.w64|*.rf64|*.mp3|*.mp2|*.mp1|*.mpga|*.ogg|*.oga|*.opus|*.spx|*.m4a|*.m4b|*.m4p|*.aac|*.alac|*.aiff|*.aif|*.aifc|*.wma|*.ape|*.wv|*.tta|*.tak|*.mpc|*.mpp|*.ac3|*.eac3|*.dts|*.caf|*.au|*.snd|*.amr|*.3ga|*.dsf|*.dff|*.mka|*.voc|*.ofr|*.ofs) [ -f "$tgt" ] && { printf '%s\n' "$tgt"; return 0; } ;; esac; fi; done; done; return 1
+get_mp_audio_player_track_info 2>/dev/null && [ -f "${MP_PLAYER_RAW_PATH:-}" ] && { printf '%s\n' "$MP_PLAYER_RAW_PATH"; return 0; }; [[ "${OS_TYPE:-}" == "windows" || "${UNAME_S:-}" =~ (MINGW|MSYS|CYGWIN) ]] && return 1; get_audacious_track_info 2>/dev/null && [ -f "${AUDACIOUS_RESOLVED_PATH:-}" ] && { printf '%s\n' "$AUDACIOUS_RESOLVED_PATH"; return 0; }; get_strawberry_track_info 2>/dev/null && [ -f "${STRAWBERRY_RESOLVED_PATH:-}" ] && { printf '%s\n' "$STRAWBERRY_RESOLVED_PATH"; return 0; }; get_cliamp_track_info 2>/dev/null && [ -f "${CLIAMP_RESOLVED_PATH:-}" ] && { printf '%s\n' "$CLIAMP_RESOLVED_PATH"; return 0; }; if command -v playerctl &>/dev/null; then local p_st p_url p_path; p_st=$(playerctl status 2>/dev/null); if [[ "${p_st%%$'\n'*}" =~ ^(Playing|Paused)$ ]]; then p_url=$(playerctl metadata xesam:url 2>/dev/null); p_url="${p_url%%$'\n'*}"; if [[ "$p_url" == file://* ]]; then printf -v p_path '%b' "${p_url#file://}"; printf -v p_path '%b' "${p_path//%/\\x}"; [ -f "$p_path" ] && { printf '%s\n' "$p_path"; return 0; }; fi; fi; fi; local pid fd tgt; for pid in $(pgrep -i -f 'audacious|strawberry|vlc|mpv|kodi|cliamp' 2>/dev/null); do for fd in /proc/"$pid"/fd/*; do if [ -e "$fd" ] && tgt=$(readlink "$fd" 2>/dev/null); then case "$tgt" in *.flac|*.wav|*.wave|*.w64|*.rf64|*.mp3|*.mp2|*.mp1|*.mpga|*.ogg|*.oga|*.opus|*.spx|*.m4a|*.m4b|*.m4p|*.aac|*.alac|*.aiff|*.aif|*.aifc|*.wma|*.ape|*.wv|*.tta|*.tak|*.mpc|*.mpp|*.ac3|*.eac3|*.dts|*.caf|*.au|*.snd|*.amr|*.3ga|*.dsf|*.dff|*.mka|*.voc|*.ofr|*.ofs) [ -f "$tgt" ] && { printf '%s\n' "$tgt"; return 0; } ;; esac; fi; done; done; return 1
 }
 auto_show_playing_mix_assets() {
 local mix_file="$1" player_name="${2:-${DEFAULT_AUDIO_PLAYER:-audacious}}"; [ -f "${mix_file:-}" ] || return 0; local mix_base="${mix_file##*/}"; local found_cover audio_spec audio_out; found_cover=$(find_mix_cover "$mix_file" 2>/dev/null); [ -f "${found_cover:-}" ] && open_cover_art_window "$found_cover" || found_cover=""; [ -n "$found_cover" ] && align_mix_windows_on_screen; if [ "${AUTO_PLAY_YOUTUBE_ON_STARTUP:-false}" = "true" ] && [ -n "${STARTUP_YOUTUBE_URL:-}" ]; then (sleep 0.6; open_video_url "$STARTUP_YOUTUBE_URL" &>/dev/null || true) &
@@ -10172,11 +10190,155 @@ done
 }
 _CACHED_OS_BADGE=""
 get_os_badge() {
-[ -n "$_CACHED_OS_BADGE" ] && { echo -e "$_CACHED_OS_BADGE"; return 0; }; local m; m="$UNAME_M" r; r="$(uname -r)"; case "$OS_TYPE" in macos)   _CACHED_OS_BADGE="${BOLD}${CYAN}🍏 macOS:${NC} $(sw_vers -productVersion 2>/dev/null || echo "$r") ($m)" ;; freebsd) _CACHED_OS_BADGE="${BOLD}${RED}😈 FreeBSD:${NC} $r ($m)" ;; windows|wsl) local wv="$r" s; s="$UNAME_S"; [[ "$s" =~ NT-([0-9.]+) ]] && wv="${BASH_REMATCH[1]}"; [ "$OS_TYPE" = "wsl" ] && _CACHED_OS_BADGE="${BOLD}${CYAN}🪟 Windows (WSL2):${NC} $wv" || _CACHED_OS_BADGE="${BOLD}${CYAN}🪟 Windows:${NC} $wv" ;; *) local d="" v=""; if [ -f /etc/os-release ]; then while IFS='=' read -r k val; do val="${val%\"}"; val="${val#\"}"; [ "$k" = "NAME" ] && d="$val"; [ "$k" = "VERSION" ] && v="$val"; done < /etc/os-release; fi; if [ -n "$d" ]; then [[ "${d,,}" =~ linux ]] && _CACHED_OS_BADGE="${BOLD}${CYAN}🐧 OS:${NC} $d $v (${BOLD}$r${NC})" || _CACHED_OS_BADGE="${BOLD}${CYAN}🐧 OS:${NC} $d Linux $v (${BOLD}$r${NC})"; else _CACHED_OS_BADGE="${BOLD}${CYAN}🐧 Kernel:${NC} $r"; fi ;; esac; echo -e "$_CACHED_OS_BADGE"
+[ -n "$_CACHED_OS_BADGE" ] && { echo -e "$_CACHED_OS_BADGE"; return 0; }; local m="$UNAME_M" r=""; case "$OS_TYPE" in macos) r="$(uname -r)"; _CACHED_OS_BADGE="${BOLD}${CYAN}🍏 macOS:${NC} $(sw_vers -productVersion 2>/dev/null || echo "$r") ($m)" ;; freebsd) r="$(uname -r)"; _CACHED_OS_BADGE="${BOLD}${RED}😈 FreeBSD:${NC} $r ($m)" ;; windows|wsl) local wv="" s="$UNAME_S"; [[ "$s" =~ NT-([0-9.]+) ]] && wv="${BASH_REMATCH[1]}"; [ -z "$wv" ] && wv="$(uname -r)"; [ "$OS_TYPE" = "wsl" ] && _CACHED_OS_BADGE="${BOLD}${CYAN}🪟 Windows (WSL2):${NC} $wv" || _CACHED_OS_BADGE="${BOLD}${CYAN}🪟 Windows:${NC} $wv" ;; *) r="$(uname -r)"; local d="" v=""; if [ -f /etc/os-release ]; then while IFS='=' read -r k val; do val="${val%\"}"; val="${val#\"}"; [ "$k" = "NAME" ] && d="$val"; [ "$k" = "VERSION" ] && v="$val"; done < /etc/os-release; fi; if [ -n "$d" ]; then [[ "${d,,}" =~ linux ]] && _CACHED_OS_BADGE="${BOLD}${CYAN}🐧 OS:${NC} $d $v (${BOLD}$r${NC})" || _CACHED_OS_BADGE="${BOLD}${CYAN}🐧 OS:${NC} $d Linux $v (${BOLD}$r${NC})"; else _CACHED_OS_BADGE="${BOLD}${CYAN}🐧 Kernel:${NC} $r"; fi ;; esac; echo -e "$_CACHED_OS_BADGE"
 }
-_LAST_OS_UPDATE_CHECK=0; _CACHED_OS_UPDATE_STATUS=""
+# load_header_cache runs earlier in this file. Keep a status it already restored.
+: "${_LAST_OS_UPDATE_CHECK:=0}"
+: "${_CACHED_OS_UPDATE_STATUS:=}"
+# A sourced test must not start a Windows Update scan. The launched manager does.
+_mp_windows_update_scan_allowed() {
+    [ "${MP_OS_UPDATE_CHECK:-}" = "0" ] && return 1
+    [ "${MP_OS_UPDATE_CHECK:-}" = "1" ] && return 0
+    [ "${_MP_LAUNCHED:-0}" = "1" ]
+}
+_mp_windows_reboot_pending() {
+    command -v reg.exe >/dev/null 2>&1 || return 1
+    reg.exe query "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired" >/dev/null 2>&1 && return 0
+    reg.exe query "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootPending" >/dev/null 2>&1
+}
+_mp_windows_update_result_file() {
+    printf '%s\n' "$HOME/.config/mix-manager/windows_update_status"
+}
+_mp_windows_update_search_running() {
+    local pidfile="$HOME/.config/mix-manager/windows_update_search.pid" pid=""
+    [ -f "$pidfile" ] || return 1
+    pid="$(tr -d ' \t\r\n' < "$pidfile" 2>/dev/null || true)"
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        return 0
+    fi
+    rm -f "$pidfile" 2>/dev/null || true
+    return 1
+}
+# One token on stdout: reboot, pending:N, current, or error.
+_mp_run_windows_update_search() {
+    local ps1="${SCRIPT_DIR}/scripts/windows_update_status.ps1" ps="${MP_WINDOWS_UPDATE_PS:-}"
+    if [ -z "$ps" ]; then
+        ps="$(command -v powershell.exe 2>/dev/null || command -v pwsh.exe 2>/dev/null || true)"
+    fi
+    [ -n "$ps" ] && [ -f "$ps1" ] || { printf '%s\n' error; return 1; }
+    "$ps" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "$ps1"
+}
+_mp_start_windows_update_search() {
+    _mp_windows_update_scan_allowed || return 1
+    _mp_windows_update_search_running && return 0
+    local dir="$HOME/.config/mix-manager" pidfile="$dir/windows_update_search.pid" result="$dir/windows_update_status"
+    mkdir -p "$dir" 2>/dev/null || return 1
+    (
+        local token="" tmp="$result.$$.tmp"
+        token="$(_mp_run_windows_update_search 2>/dev/null | tr -d '\r' | tail -n 1)"
+        case "$token" in
+            reboot|current|error|pending:[0-9]*) ;;
+            *) token="error" ;;
+        esac
+        printf '%s\n' "$token" > "$tmp" 2>/dev/null && mv -f "$tmp" "$result" 2>/dev/null
+        rm -f "$tmp" "$pidfile" 2>/dev/null || true
+    ) >/dev/null 2>&1 &
+    printf '%s\n' "$!" > "$pidfile" 2>/dev/null || true
+    disown "$!" 2>/dev/null || true
+}
+# Read a finished search. Prints nothing when the token is not one we know.
+_mp_windows_update_status_from_token() {
+    local token="$1" n=""
+    case "$token" in
+        reboot) printf '%s' "${YELLOW}Restart pending${NC}" ;;
+        current) printf '%s' "${GREEN}Up to date${NC}" ;;
+        error) printf '%s' "${YELLOW}Check failed${NC}" ;;
+        pending:*)
+            n="${token#pending:}"
+            if [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ]; then
+                printf '%s' "${YELLOW}${n} pending${NC}"
+            else
+                printf '%s' "${GREEN}Up to date${NC}"
+            fi
+            ;;
+        *) return 1 ;;
+    esac
+}
+# Windows and WSL. "Checking" is set only while the Windows Update search is alive.
+_windows_fill_update_status() {
+    local now="$1" result="" token="" mtime=0 age=999999 refresh_after=1800 parsed=""
+    status=""
+    if _mp_windows_reboot_pending; then
+        status="${YELLOW}Restart pending${NC}"
+        return 0
+    fi
+    result="$(_mp_windows_update_result_file)"
+    if [ -f "$result" ]; then
+        token="$(tr -d '\r' < "$result" 2>/dev/null | tail -n 1)"
+        mtime="$(stat -c %Y "$result" 2>/dev/null || stat -f %m "$result" 2>/dev/null || echo 0)"
+        [[ "$mtime" =~ ^[0-9]+$ ]] || mtime=0
+        [ "$mtime" -gt 0 ] && age=$(( now - mtime ))
+        parsed="$(_mp_windows_update_status_from_token "$token" 2>/dev/null || true)"
+        [ -n "$parsed" ] && status="$parsed"
+        [ "$token" = "error" ] && refresh_after=300
+    fi
+    if [ "$age" -ge "$refresh_after" ] && ! _mp_windows_update_search_running; then
+        _mp_start_windows_update_search || true
+        # A search that finished before we looked again already has a token.
+        if [ -f "$result" ]; then
+            token="$(tr -d '\r' < "$result" 2>/dev/null | tail -n 1)"
+            parsed="$(_mp_windows_update_status_from_token "$token" 2>/dev/null || true)"
+            [ -n "$parsed" ] && status="$parsed"
+        fi
+    fi
+    if [ -z "$status" ] && _mp_windows_update_search_running; then
+        status="${DIM}Checking${NC}"
+    fi
+}
 get_os_update_status() {
-local now; printf -v now '%(%s)T' -1 2>/dev/null || now=$(date +%s 2>/dev/null || echo 0); [ $((now - _LAST_OS_UPDATE_CHECK)) -lt 60 ] && [ -n "$_CACHED_OS_UPDATE_STATUS" ] && { echo -e "$_CACHED_OS_UPDATE_STATUS"; return 0; }; local status=""; case "$OS_TYPE" in macos) local count=0 plist="/Library/Preferences/com.apple.SoftwareUpdate.plist"; if [ -f "$plist" ]; then count=$(defaults read "$plist" RecommendedUpdates 2>/dev/null | grep -c "Identifier =" 2>/dev/null || echo 0); [ "$count" -eq 0 ] && count=$(defaults read "$plist" LastUpdatesAvailable 2>/dev/null || echo 0); fi; [[ "$count" =~ ^[1-9] ]] && status="${YELLOW}${count} pending${NC}" || status="${GREEN}Up to date${NC}" ;; windows|wsl) command -v reg.exe &>/dev/null && reg.exe query "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired" &>/dev/null && status="${YELLOW}Restart pending${NC}" || status="${GREEN}Up to date${NC}" ;; freebsd) status="${GREEN}Up to date${NC}" ;; *) if command -v rpm-ostree &>/dev/null && rpm-ostree status 2>/dev/null | grep -E -qi "(staged|upgrade available|staged: yes)"; then status="${YELLOW}1 staged (reboot)${NC}"; elif [ -f /var/run/reboot-required ]; then status="${YELLOW}Reboot required${NC}"; elif [ -f /var/lib/update-notifier/updates-available ]; then local uc; uc=$(awk '/updates can be applied/{print $1}' /var/lib/update-notifier/updates-available 2>/dev/null); [ -n "$uc" ] && [ "$uc" -gt 0 ] && status="${YELLOW}${uc} pending${NC}" || status="${GREEN}Up to date${NC}"; else is_internet_connected && status="${GREEN}Up to date${NC}" || status="${GREEN}Up to date${NC} ${DIM}(Offline)${NC}"; fi ;; esac; _LAST_OS_UPDATE_CHECK="$now"; _CACHED_OS_UPDATE_STATUS="$status"; echo -e "$status"
+local now status=""
+printf -v now '%(%s)T' -1 2>/dev/null || now=$(date +%s 2>/dev/null || echo 0)
+case "${_CACHED_OS_UPDATE_STATUS:-}" in
+    *Checking*|*checking*) ;;
+    *)
+        if [ "${OS_TYPE:-}" != "windows" ] && [ "${OS_TYPE:-}" != "wsl" ]; then
+            if [ $((now - ${_LAST_OS_UPDATE_CHECK:-0})) -lt 60 ] && [ -n "${_CACHED_OS_UPDATE_STATUS:-}" ]; then
+                echo -e "$_CACHED_OS_UPDATE_STATUS"
+                return 0
+            fi
+        fi
+        ;;
+esac
+case "$OS_TYPE" in
+    macos)
+        local count=0 plist="/Library/Preferences/com.apple.SoftwareUpdate.plist"
+        if [ -f "$plist" ]; then
+            count=$(defaults read "$plist" RecommendedUpdates 2>/dev/null | grep -c "Identifier =" 2>/dev/null || echo 0)
+            [ "$count" -eq 0 ] && count=$(defaults read "$plist" LastUpdatesAvailable 2>/dev/null || echo 0)
+        fi
+        [[ "$count" =~ ^[1-9] ]] && status="${YELLOW}${count} pending${NC}" || status="${GREEN}Up to date${NC}"
+        ;;
+    windows|wsl)
+        _windows_fill_update_status "$now"
+        ;;
+    freebsd)
+        status="${GREEN}Up to date${NC}"
+        ;;
+    *)
+        if command -v rpm-ostree &>/dev/null && rpm-ostree status 2>/dev/null | grep -E -qi "(staged|upgrade available|staged: yes)"; then
+            status="${YELLOW}1 staged (reboot)${NC}"
+        elif [ -f /var/run/reboot-required ]; then
+            status="${YELLOW}Reboot required${NC}"
+        elif [ -f /var/lib/update-notifier/updates-available ]; then
+            local uc
+            uc=$(awk '/updates can be applied/{print $1}' /var/lib/update-notifier/updates-available 2>/dev/null)
+            [ -n "$uc" ] && [ "$uc" -gt 0 ] && status="${YELLOW}${uc} pending${NC}" || status="${GREEN}Up to date${NC}"
+        else
+            is_internet_connected && status="${GREEN}Up to date${NC}" || status="${GREEN}Up to date${NC} ${DIM}(Offline)${NC}"
+        fi
+        ;;
+esac
+_LAST_OS_UPDATE_CHECK="$now"; _CACHED_OS_UPDATE_STATUS="$status"; echo -e "$status"
 }
 _LAST_CLOUD_CHECK=0; _CACHED_CLOUD_STATUS=""
 get_cloud_backup_badge() {
@@ -11296,10 +11458,16 @@ _mp_console_icons() {
     # Emoji are drawn as squares with question marks by the Windows console
     # fonts (Consolas/Lucida). Replace the header icons with short ASCII tags
     # there; every other terminal keeps the colour emoji.
-    local text="$1"
+    # Optional second arg is a variable name for in-place assignment (avoids subshell).
+    local text="$1" _dest="${2:-}"
     case "${OS_TYPE:-}" in
         windows|wsl) ;;
-        *) [[ "${UNAME_S:-}" =~ (MINGW|MSYS|CYGWIN) ]] || { printf '%s' "$text"; return 0; } ;;
+        *)
+            if [[ ! "${UNAME_S:-}" =~ (MINGW|MSYS|CYGWIN) ]]; then
+                if [ -n "$_dest" ]; then printf -v "$_dest" '%s' "$text"; else printf '%s' "$text"; fi
+                return 0
+            fi
+            ;;
     esac
     text="${text//🪟/[PC]}"
     text="${text//☁️/[CLOUD]}"
@@ -11319,7 +11487,7 @@ _mp_console_icons() {
     text="${text//🌦/[WX]}"
     text="${text//☀️/[SUN]}"
     text="${text//🪐/[PLANET]}"
-    printf '%s' "$text"
+    if [ -n "$_dest" ]; then printf -v "$_dest" '%s' "$text"; else printf '%s' "$text"; fi
 }
 # Title fill for Apple MacOS X Classic Liquid Glass (M).
 # Three traffic lights take six columns of the left pad. The title stays
@@ -11421,7 +11589,12 @@ if [ "${MP_GUI_SESSION:-0}" != "1" ]; then
                 || { type mp_tty_audio_mode_active >/dev/null 2>&1 && mp_tty_audio_mode_active; }; then
                 _mode_plain="TTY CLI Mode"
             else
-                _mode_name="$(tty 2>/dev/null || true)"
+                if [[ "${OS_TYPE:-}" == "windows" || "${UNAME_S:-}" =~ (MINGW|MSYS|CYGWIN) ]]; then
+                    _mode_name=""
+                else
+                    [ -z "${_CACHED_TTY_NAME+x}" ] && _CACHED_TTY_NAME="$(tty 2>/dev/null || true)"
+                    _mode_name="$_CACHED_TTY_NAME"
+                fi
                 case "$_mode_name" in
                     /dev/tty[0-9]|/dev/tty[0-9][0-9]|/dev/console)
                         _mode_plain="TTY CLI Mode"
@@ -11447,6 +11620,11 @@ local sp_left="" sp_right=""
 (( pad_left > 0 )) && printf -v sp_left '%*s' "$pad_left" ''
 (( pad_right > 0 )) && printf -v sp_right '%*s' "$pad_right" ''
 [[ -z "${_CACHED_OS_BADGE:-}" ]] && get_os_badge &>/dev/null;
+# "Checking" is only the placeholder. Resolve it on the frame that paints the
+# header, including the frame after a Windows Update search writes its result.
+case "${_CACHED_OS_UPDATE_STATUS:-}" in
+  ""|*Checking*|*checking*) declare -F get_os_update_status >/dev/null 2>&1 && get_os_update_status >/dev/null ;;
+esac
 [[ -z "${_CACHED_PERF_DISPLAY:-}" ]] && get_system_perf_stats >/dev/null;
 local net="${GREEN}Online${NC}";
 [[ "${_CACHED_INTERNET_STATUS:-online}" == "offline" ]] && net="${YELLOW}Offline (LAN Only)${NC}";
@@ -11617,7 +11795,7 @@ if [ "${MP_SCREEN_ALIGN_TERMINAL:-true}" = "true" ] && ! mp_tty_audio_mode_activ
     ) >/dev/null 2>&1 &
     disown 2>/dev/null || true
 fi
-if mp_tty_audio_mode_active && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then :; else display_startup_loader_video 0; fi
+if mp_tty_audio_mode_active && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then :; elif [ "${SHOW_LOADER_VIDEO:-true}" = "false" ] || [ "${MP_GUI_SESSION:-0}" = "1" ]; then :; else display_startup_loader_video 0; fi
 ensure_first_run_equalizer
 ensure_first_run_sample_track
 ensure_liquid_glass_first_run_reward

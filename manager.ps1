@@ -139,10 +139,10 @@ try {
             # -p selects the 15pt profile (125% of the 12pt default).
             Install-MpMixManagerZoomProfile -AppDir $Dir
             if ($quiet) {
-                $wtArgs = "--title `"MP Mix Archive Manager`" -p `"MP Mix Archive Manager`" `"$Bash`" --login -c `"cd '$UnixDir' && ./Mix_Archive_Manager.sh`""
+                $wtArgs = "--title `"MP Mix Archive Manager`" -p `"MP Mix Archive Manager`" `"$Bash`" -c `"cd '$UnixDir' && ./Mix_Archive_Manager.sh`""
                 Start-Process -FilePath $Wt -WorkingDirectory $Dir -ArgumentList $wtArgs | Out-Null
             } else {
-                & $Wt --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" --login -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+                & $Wt --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
             }
         } elseif ($quiet) {
             Start-Process -FilePath $Bash -WorkingDirectory $Dir -ArgumentList "`"$UnixDir/Mix_Archive_Manager.sh`"" | Out-Null
