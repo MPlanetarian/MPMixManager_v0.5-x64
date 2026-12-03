@@ -265,6 +265,26 @@ class TestLiquidPlayerStaysOpen(unittest.TestCase):
             text,
         )
 
+    def test_play_dj_mixes_flattens_eq_after_the_player_loads(self):
+        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        start = text.find("_flatten_eq_after_mix_player_loads() {")
+        self.assertGreater(start, 0, text[start:start + 40])
+        body = text[start:text.find("\nmanage_mp_audio_player() {", start)]
+        self.assertIn('"$py_bin" "$py_script" --reset-eq', body)
+        self.assertIn("mp_audio_player.sock", body)
+        self.assertIn("mp_audio_player.port", body)
+        # The reset waits until the engine is accepting commands. It is not
+        # the pre-launch file rewrite used by the manager and Liquid launchers.
+        self.assertLess(body.find("s.connect(sock)"), body.find("--reset-eq"))
+        launch = text.find("manage_mp_audio_player() {")
+        launch_body = text[launch:text.find("\nmanage_music_folders_menu() {", launch)]
+        self.assertIn('if [ "$_arg" = "--mix-archive-mode" ]; then', launch_body)
+        self.assertIn('_flatten_eq_after_mix_player_loads "$py_bin" "$py_script"', launch_body)
+        self.assertLess(
+            launch_body.find("_flatten_eq_after_mix_player_loads"),
+            launch_body.find('_run_mp_audio_player "$py_bin" "$py_script" --interactive'),
+        )
+
     def test_mix_archive_launch_reloads_mixes_while_music_is_playing(self):
         data = _run_player(
             ["--interactive", "--mix-archive-mode"],

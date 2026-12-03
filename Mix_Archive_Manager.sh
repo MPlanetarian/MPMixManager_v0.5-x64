@@ -5849,6 +5849,57 @@ _CACHED_PLAYER_CHECK_TIME=-10; _CACHED_PLAYER_ACTIVE_RES=1
 get_mp_audio_player_track_info() {
 local now="$SECONDS"; if [ $(( now - _CACHED_PLAYER_CHECK_TIME )) -lt 1 ] && [ -n "$MP_PLAYER_STATE" ]; then return "$_CACHED_PLAYER_ACTIVE_RES"; fi; _CACHED_PLAYER_CHECK_TIME="$now"; MP_PLAYER_RUNNING=0; MP_PLAYER_STATE=""; MP_PLAYER_MODE="MIX_ARCHIVE"; MP_PLAYER_TITLE=""; MP_PLAYER_RAW_PATH=""; MP_PLAYER_RESOLVED_PATH=""; MP_PLAYER_FILE_EXISTS=0; MP_PLAYER_FILE_SIZE=""; MP_PLAYER_POS_SEC=0; MP_PLAYER_DUR_SEC=0; MP_PLAYER_POS_FMT="00:00"; MP_PLAYER_DUR_FMT="00:00"; MP_PLAYER_PROGRESS_PCT=0; MP_PLAYER_MINI_EQ=""; MP_PLAYER_VOLUME=85; MP_PLAYER_RECORDING="false"; local state_file="$HOME/.config/mix-manager/mp_player_state.json"; if [ ! -f "$state_file" ]; then _CACHED_PLAYER_ACTIVE_RES=1; return 1; fi; local content=""; read -r content < "$state_file" 2>/dev/null || true; if [ -z "$content" ]; then _CACHED_PLAYER_ACTIVE_RES=1; return 1; fi; local is_run="false" p_pid=0; [[ "$content" =~ \"running\":\ *(true|false) ]] && is_run="${BASH_REMATCH[1]}"; if [ "$is_run" != "true" ]; then _CACHED_PLAYER_ACTIVE_RES=1; return 1; fi; [[ "$content" =~ \"state\":\ *\"([^\"]+)\" ]] && MP_PLAYER_STATE="${BASH_REMATCH[1]}"; if [ "$MP_PLAYER_STATE" = "stopped" ]; then _CACHED_PLAYER_ACTIVE_RES=1; return 1; fi; [[ "$content" =~ \"mode\":\ *\"([^\"]+)\" ]] && MP_PLAYER_MODE="${BASH_REMATCH[1]}"; [[ "$content" =~ \"position_sec\":\ *([0-9.]+) ]] && MP_PLAYER_POS_SEC="${BASH_REMATCH[1]}"; [[ "$content" =~ \"duration_sec\":\ *([0-9.]+) ]] && MP_PLAYER_DUR_SEC="${BASH_REMATCH[1]}"; [[ "$content" =~ \"position_fmt\":\ *\"([^\"]+)\" ]] && MP_PLAYER_POS_FMT="${BASH_REMATCH[1]}"; [[ "$content" =~ \"duration_fmt\":\ *\"([^\"]+)\" ]] && MP_PLAYER_DUR_FMT="${BASH_REMATCH[1]}"; [[ "$content" =~ \"progress_pct\":\ *([0-9.]+) ]] && MP_PLAYER_PROGRESS_PCT="${BASH_REMATCH[1]}"; [[ "$content" =~ \"title\":\ *\"([^\"]+)\" ]] && { MP_PLAYER_TITLE="${BASH_REMATCH[1]}"; if declare -F _json_decode >/dev/null 2>&1; then MP_PLAYER_TITLE="$(_json_decode "$MP_PLAYER_TITLE")"; fi; }; [[ "$content" =~ \"mini_eq\":\ *\"([^\"]*)\" ]] && { MP_PLAYER_MINI_EQ="${BASH_REMATCH[1]}"; if declare -F _mp_player_eq_field >/dev/null 2>&1; then MP_PLAYER_MINI_EQ="$(_mp_player_eq_field "$MP_PLAYER_MINI_EQ")"; fi; }; [[ "$content" =~ \"volume\":\ *([0-9]+) ]] && MP_PLAYER_VOLUME="${BASH_REMATCH[1]}"; [[ "$content" =~ \"recording\":\ *(true|false) ]] && MP_PLAYER_RECORDING="${BASH_REMATCH[1]}"; [[ "$content" =~ \"path\":\ *\"([^\"]+)\" ]] && MP_PLAYER_RAW_PATH="${BASH_REMATCH[1]}"; [[ "$content" =~ \"pid\":\ *([0-9]+) ]] && p_pid="${BASH_REMATCH[1]}"; if [ -n "$p_pid" ] && [ "$p_pid" -gt 0 ] 2>/dev/null; then if ! is_system_pid_alive "$p_pid"; then _CACHED_PLAYER_ACTIVE_RES=1; return 1; fi; fi; MP_PLAYER_RUNNING=1; MP_PLAYER_RESOLVED_PATH="$MP_PLAYER_RAW_PATH"; [ -n "$MP_PLAYER_RESOLVED_PATH" ] && [ -f "$MP_PLAYER_RESOLVED_PATH" ] && MP_PLAYER_FILE_EXISTS=1; _CACHED_PLAYER_ACTIVE_RES=0; return 0
 }
+# Play DJ Mixes (menu option 1). The engine applies the saved preset while it
+# starts, and that curve is sometimes not Flat. A reset issued before launch
+# only rewrites the file; the running engine keeps what it already loaded.
+# Wait until this launch is accepting commands, then run --reset-eq so the
+# live equaliser is Flat.
+_flatten_eq_after_mix_player_loads() {
+    local py_bin="$1"
+    local py_script="$2"
+    (
+        # A background subshell must not inherit the manager EXIT trap, or
+        # leaving this waiter would tear the menu down.
+        trap - EXIT INT TERM HUP
+        trap '' INT HUP
+        local i ready=1
+        for ((i=1; i<=180; i++)); do
+            if "$py_bin" -c 'import os,socket,sys
+cfg=os.path.expanduser("~/.config/mix-manager")
+sock=os.path.join(cfg,"mp_audio_player.sock")
+portf=os.path.join(cfg,"mp_audio_player.port")
+try:
+    if hasattr(socket,"AF_UNIX") and os.path.exists(sock):
+        s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+        s.settimeout(0.4)
+        s.connect(sock)
+        s.close()
+        sys.exit(0)
+    if os.path.isfile(portf):
+        port=int(open(portf,encoding="utf-8").read().strip())
+        s=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
+        s.settimeout(0.4)
+        s.connect(("127.0.0.1",port))
+        s.close()
+        sys.exit(0)
+except Exception:
+    pass
+sys.exit(1)' >/dev/null 2>&1; then
+                ready=0
+                break
+            fi
+            sleep 0.5
+        done
+        # The socket comes up just before the first track reapplies the loaded
+        # bands. Flatten after that, so the curve the engine just applied is
+        # the one --reset-eq replaces.
+        if [ "$ready" -eq 0 ]; then
+            sleep 0.75
+        fi
+        "$py_bin" "$py_script" --reset-eq >/dev/null 2>&1 || true
+    ) >/dev/null 2>&1 &
+    disown 2>/dev/null || true
+}
 manage_mp_audio_player() {
     local py_script="$SCRIPT_DIR/MP_Audio_Player.py"
     [ ! -f "$py_script" ] && py_script="$SCRIPT_DIR/scripts/MP_Audio_Player.py"
@@ -5884,6 +5935,16 @@ manage_mp_audio_player() {
         # exits before Play DJ Mixes can draw the archive playlist.
         local py_bin
         py_bin="$(mp_python_bin)"
+
+        # Option 1 passes --mix-archive-mode. Flatten after that player is up.
+        # Other launches of this function (TTY, a bare attach) are left alone.
+        local _arg
+        for _arg in "$@"; do
+            if [ "$_arg" = "--mix-archive-mode" ]; then
+                _flatten_eq_after_mix_player_loads "$py_bin" "$py_script"
+                break
+            fi
+        done
 
         _run_mp_audio_player "$py_bin" "$py_script" --interactive "$@"
     else
