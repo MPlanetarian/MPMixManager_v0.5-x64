@@ -3185,32 +3185,49 @@ def autoplay_once() -> Dict[str, Any]:
         _autoplay_done.set()
         return dict(_autoplay_result)
 
-    # Resume where the last session stopped, otherwise start at the top.
+    # Arm the session before reading the container length. probe_duration on a
+    # multi-gigabyte mix is the slow part, and the phone cannot start until
+    # this function has published a file.
     with _stream_lock:
         state = load_stream_session()
+        remembered = 0.0
+        if str(state.get("path") or "") == track:
+            remembered = _plausible_duration(state.get("duration_sec"))
+        if remembered <= 0.0:
+            remembered = known_duration(track)
         state["path"] = track
         try:
             state["index"] = playlist.index(track)
         except ValueError:
             state["index"] = 0
-        state["duration_sec"] = probe_duration(track)
+        state["duration_sec"] = remembered
         state["position_sec"] = clamp_position(state, position)
         state["playing"] = True
         state["started_at"] = time.time()
         save_stream_session(state)
+        armed_position = float(state.get("position_sec", 0.0) or 0.0)
 
     _autoplay_result.update(
         status="ready",
         detail=f"Auto-streaming {MODE_LABELS.get(get_library_mode(), 'library')} ({len(playlist)} items)",
         match=track,
         track=os.path.basename(track),
-        position=round(float(state.get("position_sec", 0.0) or 0.0), 2),
+        position=round(armed_position, 2),
         queue_len=len(playlist),
         mode=get_library_mode(),
         verified=True,
-        verified_position=round(float(state.get("position_sec", 0.0) or 0.0), 2),
+        verified_position=round(armed_position, 2),
     )
     _autoplay_done.set()
+
+    duration = probe_duration(track)
+    if duration > 0.0:
+        with _stream_lock:
+            fresh = load_stream_session()
+            if str(fresh.get("path") or "") == track:
+                fresh["duration_sec"] = duration
+                save_stream_session(fresh)
+    _schedule_track_details(track)
     return dict(_autoplay_result)
 
 
@@ -3492,6 +3509,70 @@ def parse_tracklist_file(tracklist_path: str) -> Dict[str, Any]:
         return parsed
     except Exception:
         return {"metadata": {}, "tracks": []}
+
+
+# One background lookup for the mix that is on screen. Searching the folder
+# from the status request listed a network archive on the same call that has
+# to name the file, so the first tap arrived before that call returned.
+_track_detail_lock = threading.Lock()
+_track_detail_pending: Set[str] = set()
+_track_detail_started = False
+_track_detail_wake = threading.Event()
+
+
+def _track_detail_worker() -> None:
+    while True:
+        _track_detail_wake.wait()
+        _track_detail_wake.clear()
+        while True:
+            with _track_detail_lock:
+                if not _track_detail_pending:
+                    break
+                path = _track_detail_pending.pop()
+            try:
+                found = find_tracklist_for_mix(path)
+                if found:
+                    parse_tracklist_file(found)
+            except Exception:
+                pass
+
+
+def _schedule_track_details(path: str) -> None:
+    """Find the sidecar for `path` off the request thread. Once only."""
+    global _track_detail_started
+    if not path or path in _tracklist_cache:
+        return
+    with _track_detail_lock:
+        if path in _track_detail_pending:
+            return
+        _track_detail_pending.add(path)
+        if not _track_detail_started:
+            _track_detail_started = True
+            threading.Thread(
+                target=_track_detail_worker,
+                name="mp-companion-track-detail",
+                daemon=True,
+            ).start()
+    _track_detail_wake.set()
+
+
+def _status_track_fields(raw_title: str, path: str) -> Tuple[str, str, str, List[str]]:
+    """Title line plus tracklist, using only details already in memory."""
+    meta: Dict[str, Any] = {}
+    tracks: List[str] = []
+    if path:
+        if path not in _tracklist_cache:
+            _schedule_track_details(path)
+        else:
+            tl_path = _tracklist_cache.get(path) or ""
+            if tl_path:
+                info = parse_tracklist_file(tl_path)
+                raw_meta = info.get("metadata") if isinstance(info, dict) else {}
+                raw_tracks = info.get("tracks") if isinstance(info, dict) else []
+                meta = raw_meta if isinstance(raw_meta, dict) else {}
+                tracks = raw_tracks if isinstance(raw_tracks, list) else []
+    title, artist, album = clean_track_title(raw_title, path, meta)
+    return title, artist, album, tracks
 
 
 def clean_track_title(raw_title: str, raw_path: str, tl_meta: Dict[str, str]) -> Tuple[str, str, str]:
@@ -3846,6 +3927,33 @@ def unplayable_count(queue: Optional[List[str]] = None) -> int:
     return sum(1 for path in candidates if is_unplayable(path))
 
 
+def _pending_session_file(state: Dict[str, Any]) -> str:
+    """Last session mix, only while a library scan has not published a queue.
+
+    No stat and no directory walk. A cold share must not be able to stall the
+    status request the first tap is waiting on. The stream handler still
+    refuses a path outside the library when the bytes are actually read.
+    """
+    if not _queue_build_lock.locked():
+        return ""
+    saved = str(state.get("path") or "").strip()
+    if not saved or is_unplayable(saved):
+        return ""
+    try:
+        candidate = Path(saved)
+    except (TypeError, ValueError):
+        return ""
+    if not candidate.is_absolute():
+        return ""
+    try:
+        suffix = candidate.suffix.lower()
+    except (OSError, ValueError):
+        return ""
+    if suffix not in sec.STREAMABLE_SUFFIXES:
+        return ""
+    return str(candidate)
+
+
 def current_stream_file(cached: bool = False) -> Tuple[str, Dict[str, Any]]:
     """Return the file the phone should currently be streaming.
 
@@ -3860,6 +3968,16 @@ def current_stream_file(cached: bool = False) -> Tuple[str, Dict[str, Any]]:
     queue = build_stream_queue_cached() if cached else build_stream_queue()
     state = load_stream_session()
     if not queue:
+        # The archive walk is still running. The last session already names a
+        # mix, and the phone's first tap has to be able to open it. Waiting
+        # for the whole library is what made that tap miss and the next one
+        # work. A finished scan that found nothing does not come through here:
+        # the lock is free, and an empty queue stays empty.
+        if cached:
+            pending = _pending_session_file(state)
+            if pending:
+                state["path"] = pending
+                return pending, state
         return "", state
     idx = int(state.get("index", 0) or 0)
     if idx < 0 or idx >= len(queue):
@@ -4085,7 +4203,7 @@ def get_eq_status(follow: str = "") -> Dict[str, Any]:
     pos = stream_position(state)
     dur = float(state.get("duration_sec", 0.0) or 0.0)
     if dur <= 0 and active_file:
-        dur = probe_duration(active_file)
+        dur = known_duration(active_file)
     pct = round(pos / dur * 100.0, 1) if dur > 0 else 0.0
     # The phone's own element is the only audio output, so the server cannot
     # observe it. Decode the file it is hearing instead. This is what feeds the
@@ -4180,6 +4298,27 @@ def probe_duration(path: str) -> float:
             st.st_mtime, st.st_size, 0.0, now + _DURATION_MISS_TTL
         )
     return duration
+
+
+def known_duration(path: str) -> float:
+    """A length this process has already learned. Never opens the file.
+
+    The status and playlist polls used to call probe_duration on a miss, and
+    the miss is a soundfile read plus an ffprobe that waits up to six seconds.
+    On a multi-gigabyte mix over a share that is the first page load: the tap
+    arrives before any file has been named, does nothing, and the next tap
+    works because the length is now cached.
+    """
+    if not path:
+        return 0.0
+    cached = _duration_cache.get(path)
+    if not cached or len(cached) < 3:
+        return 0.0
+    try:
+        value = float(cached[2])
+    except (TypeError, ValueError):
+        return 0.0
+    return value if value > 0.0 else 0.0
 
 
 def _ffprobe_duration(path: str) -> float:
@@ -4506,18 +4645,10 @@ def host_player_payload() -> Optional[Dict[str, Any]]:
     raw_title = str(data.get("title", "") or "")
     duration = float(data.get("duration_sec", 0.0) or 0.0)
     if duration <= 0 and active_file:
-        duration = probe_duration(active_file)
+        duration = known_duration(active_file)
     position = max(0.0, float(data.get("position_sec", 0.0) or 0.0))
 
-    title, artist, album = clean_track_title(raw_title, active_file, {})
-    tracklist: List[str] = []
-    if active_file:
-        tl_path = find_tracklist_for_mix(active_file)
-        tl_info = parse_tracklist_file(tl_path) if tl_path else {"metadata": {}, "tracks": []}
-        title, artist, album = clean_track_title(
-            raw_title, active_file, tl_info.get("metadata", {})
-        )
-        tracklist = tl_info.get("tracks", [])
+    title, artist, album, tracklist = _status_track_fields(raw_title, active_file)
 
     sample_rate = int(data.get("sample_rate", 0) or 0)
     channels = int(data.get("channels", 2) or 2)
@@ -4647,7 +4778,11 @@ def get_playback_status(cli_theme: Optional[str] = None, follow: str = "") -> Di
     if not _follow_stream(follow):
         active_file, state = _adopt_idle_resume(queue, active_file, state)
 
-    duration = probe_duration(active_file) if active_file else 0.0
+    # The length is whatever we already know. Probing here opened the mix on
+    # the request that has to name the file for the first tap.
+    duration = known_duration(active_file) if active_file else 0.0
+    if duration <= 0.0 and active_file:
+        duration = _plausible_duration(state.get("duration_sec"))
     if duration > 0 and abs(float(state.get("duration_sec", 0.0) or 0.0) - duration) > 0.5:
         state["duration_sec"] = duration
 
@@ -4656,15 +4791,9 @@ def get_playback_status(cli_theme: Optional[str] = None, follow: str = "") -> Di
     playing = bool(state.get("playing")) and bool(active_file)
     resume = resume_point(state, duration)
 
-    title, artist, album = clean_track_title("", active_file, {})
-    tracklist: List[str] = []
-    if active_file:
-        tl_path = find_tracklist_for_mix(active_file)
-        tl_info = parse_tracklist_file(tl_path) if tl_path else {"metadata": {}, "tracks": []}
-        title, artist, album = clean_track_title(
-            os.path.basename(active_file), active_file, tl_info.get("metadata", {})
-        )
-        tracklist = tl_info.get("tracks", [])
+    title, artist, album, tracklist = _status_track_fields(
+        os.path.basename(active_file) if active_file else "", active_file
+    )
 
     return {
         "player": "Web Stream",
@@ -4795,8 +4924,10 @@ def _mini_playlist_item(path: str, index: int, current: bool, include_duration: 
         "unplayable": is_unplayable(path),
         "favorite": is_favorite_path(path),
     }
-    if include_duration:
-        duration = probe_duration(path)
+    # A search page must not stat every hit, and neither must the idle window:
+    # twenty header probes on a share are what held the first playlist reply.
+    duration = known_duration(path) if include_duration else 0.0
+    if duration > 0:
         item["duration"] = format_seconds(duration)
         item["duration_sec"] = round(duration, 2)
     else:
@@ -5079,6 +5210,17 @@ def control_player(action: str, params: Optional[Dict[str, List[str]]] = None) -
     # Without this the dashboard kept serving a stale list after a mix was
     # added or a drive was mounted.
     if action in ("refresh", "rescan", "reload"):
+        # The boot scan is already reading the archive. Throwing it away and
+        # walking again is what made the first tap time out while the second
+        # tap found a warm cache. Wait for that scan when it has not published
+        # anything yet. A rescan of a queue that already exists still rebuilds.
+        cached_files: Tuple[Any, ...] = ()
+        if isinstance(_queue_cache, dict):
+            cached_files = tuple(_queue_cache.get("files") or ())
+        if _queue_build_lock.locked() and not cached_files:
+            with _queue_build_lock:
+                pass
+            return bool(build_stream_queue_cached())
         invalidate_queue_cache()
         # A rescan is the operator's "look again" gesture, so it also forgives
         # files this process had written off: a repaired or re-exported mix must
@@ -10184,6 +10326,15 @@ def render_html_page(theme: Dict[str, Any]) -> str:
             noteTapExplanation('Starting the stream on this phone…');
             showStreamOverlay('Starting the stream on this phone…');
             if (!activeAudioFile) {{
+                // The boot scan is already walking the archive. A rescan would
+                // throw that walk away and start another, which is the tap
+                // that times out. Wait for the file the scan is about to
+                // name, and only rescan once the host has finished and still
+                // has nothing.
+                if (hostQueueIsStillBuilding()) {{
+                    waitForQueuedFile();
+                    return;
+                }}
                 rescanForEngage();
                 return;
             }}
@@ -10274,12 +10425,54 @@ def render_html_page(theme: Dict[str, Any]) -> str:
                 }});
         }}
 
+        // The file is not named yet because the boot scan is still running.
+        // The unlock play() stays in this turn so iOS approves the element;
+        // the real play() runs when status names the mix. A full rescan is
+        // the wrong request here: it cancels the scan the page is waiting on.
+        function waitForQueuedFile() {{
+            const token = ++engageRescanToken;
+            unlockStreamElement();
+            const startedAt = performance.now();
+            const step = () => {{
+                if (token !== engageRescanToken) return;
+                if (activeAudioFile) {{
+                    engageStreamFromServer(lastServerResume, {{ gesture: true }});
+                    return;
+                }}
+                if (!hostQueueIsStillBuilding()) {{
+                    rescanForEngage();
+                    return;
+                }}
+                if (performance.now() - startedAt > 20000) {{
+                    const still = 'The library is still being read. Tap again in a moment.';
+                    noteTapExplanation(still);
+                    showStreamOverlay(still);
+                    return;
+                }}
+                const again = () => {{
+                    if (token !== engageRescanToken) return;
+                    setTimeout(step, 200);
+                }};
+                fetchStatus().then(again, again);
+            }};
+            // Stay inside the gesture for the unlock. The status look is the
+            // next turn, after the element has been approved.
+            setTimeout(step, 0);
+        }}
+
         function handlePlayPauseClick() {{
             const audioEl = document.getElementById('mobileAudioStream');
-            // While this page has not started its own stream, a desktop player
-            // on air owns the sound, so the tap has to be forwarded there.
-            // Toggling only the idle phone element left the room silent and
-            // the button disagreeing with the mix.
+            // The first Play on this page starts the mix here, inside this
+            // tap. This button is excluded from the document retry, and on a
+            // phone the element has no source until the tap binds it. A bare
+            // play(), or a play-pause sent to a desk player, left the phone
+            // silent the first time and working on a later tap.
+            if (!audioStreamEngaged) {{
+                activateMobileStream();
+                return;
+            }}
+            // A desk player still owns the transport once this page is not
+            // the thing that is playing.
             if (!phoneOwnsPlayback()) {{
                 sendAction('play-pause');
                 return;
@@ -12211,6 +12404,26 @@ def _mp3_stream_origin(path: str, header: bytes, probe: Any, file_size: int) -> 
     return tag
 
 
+# path -> (mtime, size, origin). Safari asks for bytes=0-1 and then for the
+# rest. Both requests used to seek to the end of a large ID3 tag before a
+# single header byte was sent, so the first play stalled and the retry, which
+# found the file in the disk cache, succeeded.
+_stream_origin_cache: Dict[str, Tuple[float, int, int]] = {}
+
+
+def _cached_mp3_origin(
+    path: str, header: bytes, probe: Any, file_size: int, mtime: float
+) -> int:
+    hit = _stream_origin_cache.get(path)
+    if hit and hit[0] == mtime and hit[1] == file_size:
+        return hit[2]
+    origin = _mp3_stream_origin(path, header, probe, file_size)
+    if len(_stream_origin_cache) > 256:
+        _stream_origin_cache.clear()
+    _stream_origin_cache[path] = (float(mtime), int(file_size), int(origin))
+    return origin
+
+
 class CompanionHandler(http.server.BaseHTTPRequestHandler):
     # A phone that locks its screen or backgrounds Safari stops reading the
     # streaming socket. Without a timeout the writing thread parked forever on
@@ -12537,12 +12750,15 @@ class CompanionHandler(http.server.BaseHTTPRequestHandler):
             # megabytes of cover art to reach the first MPEG frame, so those
             # bytes are not part of the stream the phone sees.
             try:
-                file_size = os.path.getsize(file_path)
+                file_stat = os.stat(file_path)
+                file_size = file_stat.st_size
                 with open(file_path, "rb") as probe:
                     header = probe.read(10)
                     if not header:
                         raise OSError("empty read")
-                    origin = _mp3_stream_origin(file_path, header, probe, file_size)
+                    origin = _cached_mp3_origin(
+                        file_path, header, probe, file_size, file_stat.st_mtime
+                    )
             except OSError:
                 self._send_json(404, {
                     "error": "unreadable",

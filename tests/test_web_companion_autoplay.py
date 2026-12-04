@@ -53,14 +53,24 @@ class NoLocalPlaybackTest(unittest.TestCase):
         self.assertFalse(hasattr(mwc, "start_player_daemon"))
 
     def test_startup_never_opens_a_sound_device(self):
-        """autoplay_once only catalogs files; it must not spawn a process."""
+        """autoplay_once only catalogs files; it must not spawn a process.
+
+        The session file has to be a temporary one. autoplay_once saves it,
+        and the real file is what the running companion resumes from.
+        """
         _reset_autoplay()
+        tmp = Path(tempfile.mkdtemp(prefix="mp_companion_autoplay_"))
         try:
-            with mock.patch.object(mwc, "build_stream_queue", return_value=["/tmp/opencode/a.flac"]), \
-                 mock.patch.object(mwc, "_pick_start_track", return_value=("/tmp/opencode/a.flac", 12.0)):
+            with mock.patch.object(mwc, "CONFIG_DIR", tmp), \
+                 mock.patch.object(mwc, "VOLUME_FILE", tmp / "web_companion_stream.json"), \
+                 mock.patch.object(mwc, "build_stream_queue", return_value=["/tmp/opencode/a.flac"]), \
+                 mock.patch.object(mwc, "_pick_start_track", return_value=("/tmp/opencode/a.flac", 12.0)), \
+                 mock.patch.object(mwc, "_schedule_track_details"):
                 result = mwc.autoplay_once()
             self.assertEqual(result["status"], "ready")
             self.assertEqual(result["track"], "a.flac")
+            saved = (tmp / "web_companion_stream.json").read_text(encoding="utf-8")
+            self.assertIn("a.flac", saved)
         finally:
             _reset_autoplay()
 
@@ -302,6 +312,27 @@ class StreamQueueTest(unittest.TestCase):
         tiny.write_bytes(b"\xff\xf1" + b"\x50\x80\x03\xdf\xfc" + b"\x00" * 300)
         self.assertGreater(tiny.stat().st_size, mwc.MIN_STREAMABLE_BYTES)
         self.assertTrue(mwc.is_streamable_file(str(tiny)))
+
+
+class _HeldQueueLock:
+    """Stand-in for the queue lock.
+
+    threading.Lock.locked is a read-only method, so a test cannot patch it.
+    The scan still uses a real lock; these tests only need to say whether
+    that scan is in progress, and to let a rescan join it without blocking.
+    """
+
+    def __init__(self, held):
+        self._held = bool(held)
+
+    def locked(self):
+        return self._held
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
 
 
 class StreamSessionTest(unittest.TestCase):
@@ -954,6 +985,73 @@ class StreamSessionTest(unittest.TestCase):
         self.assertEqual(source, "resume_file")
         self.assertEqual(data["state"], "playing")
         self.assertEqual(data["path"], self.queue[4])
+
+    def test_a_running_scan_names_the_last_mix_immediately(self):
+        """The first tap cannot wait for the archive walk to finish."""
+        mwc.save_stream_session({
+            "index": 2,
+            "path": self.queue[2],
+            "playing": True,
+            "position_sec": 12.0,
+        })
+        with mock.patch.object(mwc, "build_stream_queue_cached", return_value=[]), \
+             mock.patch.object(mwc, "_queue_build_lock", _HeldQueueLock(True)):
+            path, state = mwc.current_stream_file(cached=True)
+        self.assertEqual(path, self.queue[2])
+        self.assertEqual(state["path"], self.queue[2])
+
+    def test_a_finished_empty_queue_does_not_invent_a_file(self):
+        mwc.save_stream_session({
+            "index": 2, "path": self.queue[2], "playing": False,
+        })
+        with mock.patch.object(mwc, "build_stream_queue_cached", return_value=[]), \
+             mock.patch.object(mwc, "_queue_build_lock", _HeldQueueLock(False)):
+            path, _state = mwc.current_stream_file(cached=True)
+        self.assertEqual(path, "")
+
+    def test_status_does_not_open_the_mix_to_learn_its_length(self):
+        """A cold header probe on the status request is the late first tap."""
+        mwc.save_stream_session({
+            "index": 0,
+            "path": self.queue[0],
+            "playing": True,
+            "position_sec": 4.0,
+            "duration_sec": 600.0,
+        })
+        mwc._duration_cache.pop(self.queue[0], None)
+        with mock.patch.object(mwc, "probe_duration", side_effect=AssertionError("probed")), \
+             mock.patch.object(mwc, "host_player_payload", return_value=None), \
+             mock.patch.object(mwc, "build_stream_queue_cached", return_value=self.queue):
+            status = mwc.get_playback_status(None)
+        self.assertEqual(status["active_file"], self.queue[0])
+        self.assertAlmostEqual(status["duration_sec"], 600.0, places=1)
+
+    def test_a_rescan_during_the_boot_scan_does_not_walk_again(self):
+        mwc._queue_cache = {
+            "mode": mwc.get_library_mode(), "built_at": 0.0, "files": (),
+        }
+        with mock.patch.object(mwc, "_queue_build_lock", _HeldQueueLock(True)), \
+             mock.patch.object(mwc, "invalidate_queue_cache") as inv, \
+             mock.patch.object(mwc, "build_stream_queue",
+                               side_effect=AssertionError("second scan")), \
+             mock.patch.object(mwc, "build_stream_queue_cached", return_value=self.queue):
+            self.assertTrue(mwc.control_player("rescan"))
+        inv.assert_not_called()
+
+    def test_a_repeated_stream_open_reuses_the_id3_origin(self):
+        mwc._stream_origin_cache.clear()
+        calls = []
+
+        def origin(_path, _header, _probe, file_size):
+            calls.append(file_size)
+            return 99
+
+        with mock.patch.object(mwc, "_mp3_stream_origin", side_effect=origin):
+            first = mwc._cached_mp3_origin("a.mp3", b"ID3xxxxxxx", None, 1000, 1.0)
+            second = mwc._cached_mp3_origin("a.mp3", b"ID3xxxxxxx", None, 1000, 1.0)
+        self.assertEqual(first, 99)
+        self.assertEqual(second, 99)
+        self.assertEqual(calls, [1000])
 
 
 class ShuffleTest(unittest.TestCase):
@@ -1750,6 +1848,33 @@ class EngageButtonTest(unittest.TestCase):
         self.assertIn("disabled: '🎧 Stream ready", notice)
         self.assertNotIn("⏹ Streaming disabled", notice)
         self.assertNotIn("Streaming is disabled on the host", self.html)
+
+    def test_play_starts_the_phone_stream_on_the_first_tap(self):
+        """Play is a button, so the document retry never sees it.
+
+        Until the page has engaged, that tap has to bind the stream and call
+        play() itself. Sending it to a desk player, or calling play() on an
+        element with no source, is the tap that does nothing the first time.
+        """
+        fn = self.html[self.html.index("function handlePlayPauseClick()") :]
+        head = fn.split("if (!phoneOwnsPlayback())", 1)[0]
+        self.assertIn("if (!audioStreamEngaged)", head)
+        self.assertIn("activateMobileStream()", head)
+        self.assertLess(head.index("activateMobileStream()"), head.index("return;"))
+
+    def test_a_tap_while_the_queue_is_building_waits_instead_of_rescanning(self):
+        """A rescan during the boot scan throws the walk away and starts again."""
+        fn = self.html[self.html.index("function activateMobileStream()") :]
+        fn = fn[: fn.index("function unlockStreamElement")]
+        self.assertLess(
+            fn.index("hostQueueIsStillBuilding()"), fn.index("rescanForEngage()"))
+        self.assertLess(fn.index("waitForQueuedFile()"), fn.index("rescanForEngage()"))
+        wait = self.html[self.html.index("function waitForQueuedFile()") :]
+        wait = wait[: wait.index("function handlePlayPauseClick")]
+        head = wait.split("fetch(", 1)[0]
+        self.assertIn("unlockStreamElement()", head)
+        # A finished empty library still asks the host to look again.
+        self.assertIn("rescanForEngage()", wait)
 
 
 if __name__ == "__main__":

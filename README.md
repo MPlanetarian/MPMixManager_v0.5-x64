@@ -2,7 +2,7 @@
   <img src="MP_SAMPLES/The_Orbits_of_Planets_Dreamworlds_Cover.png" width="600" alt="The Orbits of Planets (Cosmic Dreamworlds Remake) — release theme track cover for MP Mix Manager 0.5 (Sensorium)">
 </p>
 
-MP Mix Manager 0.5.5 by Dreamworlds Productions (MPlanetarian) - [Sensorium Release - HOT FIX] - Page Last Updated: 02nd of December 2026
+MP Mix Manager 0.5.5 by Dreamworlds Productions (MPlanetarian) - [Sensorium Release - HOT FIX] - Page Last Updated: 4th of December 2026
 
 > [!IMPORTANT]
 > ## 🎉 MP Mix Manager 0.5.5 (Sensorium) — HOT FIX — [Dreamworlds Productions / MPlanetarian] — Stable Release: Mac, Windows 10/11, Linux 7.x (Ubuntu, Fedora, Bazzite, SuSE, Arch), FreeBSD, Raspberry Pi
@@ -58,6 +58,26 @@ MP Mix Manager 0.5.5 by Dreamworlds Productions (MPlanetarian) - [Sensorium Rele
 >
 > **Row 23** in **Settings → 1. Themes & Color Palette Switcher**, or press **`C`** to cycle to it. Built from the Desktop Window Manager's real Windows 95 colours: the silver **Window / ButtonFace** pane (`#c0c0c0`) with black **WindowText** ink, the **Active Title Bar** navy (`#000080`), desktop teal (`#008080`) and **Button Shadow** grey (`#808080`). It covers MP Gui, MP Liquid Player, the manager, the Liquid Glass renderers, the mixer, the tracklist viewer, the Web Companion, the DJ Live Monitor and a matching btop palette. Black on `#c0c0c0` clears the WCAG AA floor at **11.5:1**. Aliases: `ms_windows_95_gui`, `windows_95`, `win95`, `nostalgia`.
 >
+> ### 🛠️ Fixes through 4 December 2026
+>
+> These are in the 0.5.5 tree after the 2 December notes.
+>
+> - 🖱️ **Favorites, Visualization and Bass Boost follow the cursor** on the MP Liquid Player glass. Keyboard `3`, `b` and Shift+V still work. **`M`** resizes the glass for Vertical, Mini and Micro. **`Z`** opens the visualizer without a `python.exe` console.
+> - 🖼️ **The five desktop apps use their shortcut icons on the taskbar.** Each one carries its own AppUserModelID.
+> - 🔮 **The tray can open up to 16 visualizer windows.** Closing the last Liquid Player leaves the mix playing when Mix Manager CLI or a standalone player is still open.
+> - 🎨 **The manager header names the theme that is on screen.** Pressing `C` paints the new name on the next frame. On a short Windows terminal the header still shows weather, planets and audio latency. **OS Updates** says Checking only while a real search is running. A maximized menu reflows without waiting on the console buffer resize.
+> - ⚡ **The Windows 10 menu notices a resize.** The key read times out so a size change can land, and under Windows Terminal the size file is published before any buffer call.
+> - 🎛️ **Play DJ Mixes flattens the equaliser** once the player is accepting commands, so a preset applied while the engine starts does not stay on the mix. The banner names the active theme. Dreamworlds Ultra keeps the Hot Purple & Traffic Light Edition line.
+> - 🔍 **MP Mix Manager opens at 125 percent zoom.** The desktop launcher uses a hidden 15pt Windows Terminal profile, 125 percent of the built-in 12pt font.
+> - 🍎 **New theme: Apple MacOS X Classic Liquid Glass.** Golden Gate pinstripe, graphite ink, an Aqua gel selection and traffic lights in the manager. MP Liquid Player paints the same theme as pinstripe glass, a toolbar sheen, an aluminium rim and gel traffic lights, and opens at 90 percent opacity. On Windows the player menu stays visible, the visualizer companion shows on launch, and a caption drag starts only after the pointer moves so a double-click can maximize.
+> - 🪟 **Each Windows app opens in one window.** Desktop shortcuts, the tray and the batch files start through a windowed host. The glass console stays hidden until it sits inside the app frame. Phone polls no longer open a terminal for ffmpeg, ffprobe or the process listing.
+> - 📱 **The phone shows the mix that is on the desk.** An idle session opens on the desk's last mix when that file is in the queue. A configured drive or share root is not walked as the whole library.
+> - 🎵 **iPhone Safari plays an MP3 whose cover sits in a large ID3 tag.** A tag larger than 64 KB is hidden when an MPEG frame follows. Every Range request, including `bytes=0-`, is answered with 206. The audio body is not marked `no-store`.
+> - 🖼️ **The picture under Playing is the cover beside the mix.** A picture over 15 MB, including a 4K `Cover.png`, is sent as a 960 px JPEG. A file that is not a picture is still refused, and a picture the browser cannot draw is hidden instead of left as a question mark.
+> - ▶️ **The first Play tap starts the mix on the phone.** The tap binds the stream inside the gesture, including when a desk player is open. A tap while the library is still being read waits for that scan. Status, the equaliser and the playlist answer without opening the mix to learn its length.
+> - 🖥️ **Installing shortcuts puts the desktop icon setting back.** Opening MP Mix Manager no longer leaves hidden desktop icons visible.
+> - 🎨 **The main-menu pane follows `C` on Windows Terminal.** The menu enters the alternate screen before the theme colour is painted, the same way Play DJ Mixes does.
+>
 > ### 🧾 Everything else since 0.5.4
 >
 > This release also carries the whole set of fixes and features landed after 0.5.4: the archive playlist now notices mixes copied into `FLAC_CONVERTED_OUTPUTS`, a finished Stream of Frequency encode is no longer reported as failed, the Web Companion keeps playing when iOS backgrounds Safari, the visualiser keeps moving with the music, Bigscreen VR mode works on Linux, the glass is rounded on Wayland, and the tray rescans and mute entries work without opening the console. See the [CHANGELOG](CHANGELOG.md) for every entry with its cause and its test.
@@ -73,11 +93,11 @@ MP Mix Manager 0.5.5 by Dreamworlds Productions (MPlanetarian) - [Sensorium Rele
 
 # MP Mix Manager 0.5.5 Stable (Sensorium) by Dreamworlds Productions (MPlanetarian)
 
-> 📅 **Last Updated:** December 2, 2026 • **Latest Release:** `v0.5.5 Stable (Sensorium)` — released **December 2, 2026** (hot-fix release)
+> 📅 **Last Updated:** December 4, 2026 • **Latest Release:** `v0.5.5 Stable (Sensorium)` — released **December 2, 2026** (hot-fix release)
 >
-> ✍️ **Last edited by MPlanetarian on 2nd of December 2026**
+> ✍️ **Last edited by MPlanetarian on 4th of December 2026**
 
-[![Last Updated](https://img.shields.io/badge/Last%20Updated-December%202%2C%202026-brightgreen.svg)]()
+[![Last Updated](https://img.shields.io/badge/Last%20Updated-December%204%2C%202026-brightgreen.svg)]()
 [![Version](https://img.shields.io/badge/Version-0.5.5%20Stable%20(Sensorium)-f72585.svg)](VERSION)
 [![Liquid Glass Player](https://img.shields.io/badge/Liquid%20Glass%20Player-OpenGL%20%7C%20Vulkan%20%7C%20Metal-00f0ff.svg)](MP_Audio_Player_Liquid_Glass_OpenGL.py)
 [![MP Liquid Visualizer](https://img.shields.io/badge/MP%20Liquid%20Visualizer-Vulkan%20%7C%20OpenGL%203D%20Audio--Reactive-ff007f.svg)](MP_Liquid_Visualizer.py)
@@ -185,6 +205,7 @@ It is one 1920×1080 (or 4K) window that inherits the entire Liquid Glass host: 
 > Sensorium 0.5.5 — enjoy a magical journey through music and sound with the MP Visualizer (included with MP Liquid Player), the new MP Gui, or the MP Mix Manager CLI.
 >
 > New and fixed in this release:
+> - 📅 **Brought up to date on 4 December 2026.** The banner above lists the fixes landed after the 2 December notes: Liquid Player clicks and taskbar icons, the theme name and latency in the header, 125 percent zoom, Apple MacOS X Classic Liquid Glass, one-window Windows launches, iPhone playback of a large ID3 tag, the cover under Playing, and a first Play tap that starts the mix.
 > - ⚡ **The manager opens instantly:** the startup logo plays **once per login** instead of on every launch, and the screen-span retry dropped from ~6 s to ~1.1 s. A cold start reaches the menu in about **2.3 s** instead of **13.5 s**.
 > - 🎚️ **MP Liquid Mixer:** four real MP Liquid Player engines in two playlist windows, left **A/C** and right **B/D**, around a **four-channel mixer** — trim, three-band EQ, per-channel **filters, effects and meters**, master and monitor outputs, equal-power crossfader, tempo faders and BPM-aware **Sync** with automatic master hand-over — plus a locked MP Liquid Visualizer behind it. It always opens in **Into Darkness (Void Out)**. **`X`** opens it from any MP window; pressing `X` again **raises the open mixer** instead of starting a second one.
 > - 🎛️ **DJ in either mode:** the native S4 **evdev** path is unchanged, and a DJ Kontrol switched to **MIDI mode** is mapped through **Profile A (Kontrol S4)** or **Profile B (Kontrol S3)** (Play, Sync and Shift per deck, Browse, Load, Record, channel volume, deck pitch, filters and master/monitor volume). A generic MIDI controller is **never** opened or mapped.

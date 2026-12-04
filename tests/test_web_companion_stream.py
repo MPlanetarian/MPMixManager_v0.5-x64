@@ -90,22 +90,29 @@ class StreamDeliveryTest(unittest.TestCase):
         handler.send_error = mock.MagicMock()
         return handler
 
+    def _readable(self):
+        """The stream proves the file with os.stat before it writes a status."""
+        stat = mock.Mock(st_size=SIZE, st_mtime=1.0)
+        return (
+            mock.patch.object(mwc, "is_streamable_file", return_value=True),
+            mock.patch.object(mwc.os, "stat", return_value=stat),
+            mock.patch("builtins.open", mock.mock_open(read_data=b"x" * SIZE)),
+        )
+
     def test_broken_pipe_is_swallowed(self):
         """A phone closing the tab mid-transfer must not log a server fault."""
         handler = self._serve("bytes=0-", None)
         handler.wfile.write = mock.MagicMock(side_effect=BrokenPipeError)
-        with mock.patch.object(mwc.os.path, "isfile", return_value=True), \
-             mock.patch.object(mwc.os.path, "getsize", return_value=SIZE), \
-             mock.patch("builtins.open", mock.mock_open(read_data=b"x" * SIZE)):
+        readable = self._readable()
+        with readable[0], readable[1], readable[2]:
             handler._serve_audio_stream("/tmp/opencode/fake.wav")
         self.assertTrue(handler.close_connection)
         handler.send_error.assert_not_called()
 
     def test_open_ended_range_emits_206_with_full_tail_length(self):
         handler = self._serve("bytes=9000-", None)
-        with mock.patch.object(mwc, "is_streamable_file", return_value=True), \
-             mock.patch.object(mwc.os.path, "getsize", return_value=SIZE), \
-             mock.patch("builtins.open", mock.mock_open(read_data=b"x" * SIZE)):
+        readable = self._readable()
+        with readable[0], readable[1], readable[2]:
             handler._serve_audio_stream("/tmp/opencode/fake.wav")
         handler.send_response.assert_called_once_with(206)
         headers = {call.args[0]: call.args[1] for call in handler.send_header.call_args_list}
@@ -114,9 +121,8 @@ class StreamDeliveryTest(unittest.TestCase):
 
     def test_whole_file_request_emits_200(self):
         handler = self._serve(None, None)
-        with mock.patch.object(mwc, "is_streamable_file", return_value=True), \
-             mock.patch.object(mwc.os.path, "getsize", return_value=SIZE), \
-             mock.patch("builtins.open", mock.mock_open(read_data=b"x" * SIZE)):
+        readable = self._readable()
+        with readable[0], readable[1], readable[2]:
             handler._serve_audio_stream("/tmp/opencode/fake.wav")
         handler.send_response.assert_called_once_with(200)
 
