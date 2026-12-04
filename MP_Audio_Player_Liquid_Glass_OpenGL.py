@@ -237,9 +237,9 @@ VERTICAL_COLS, VERTICAL_ROWS = 56, 52
 
 # Shipped face, and the face used when a measured cell has none yet.
 DEFAULT_FONT = "Monospace 11"
-# Glass opacity when the window opens. VTE text remains fully opaque.
+# Glass opacity when MP Liquid Player opens. VTE text remains fully opaque.
 # The bar runs from 10% to 100%. The right end is a solid pane.
-# MP Liquid Player and MP Gui both use this host.
+# MP Gui uses this host too, and opens fully opaque. See pin_gui_opening_opacity.
 DEFAULT_WINDOW_OPACITY = 0.80
 CONFIG_DIR = Path.home() / ".config" / "mix-manager"
 FONT_CONFIG_FILE = CONFIG_DIR / "liquid_glass_font"
@@ -530,6 +530,11 @@ class CustomGlassRenderer(LiquidGlassRendererOpenGL):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.slider_val = DEFAULT_WINDOW_OPACITY
+        try:
+            from liquid_glass_slider import pin_gui_opening_opacity
+        except ImportError:
+            from scripts.liquid_glass_slider import pin_gui_opening_opacity
+        pin_gui_opening_opacity(self)
         self._slider_dragging = False
         # Hover-only bar: alpha 0 means hidden. The GL loop draws continuously,
         # so time.monotonic() advances the fade without a separate timer.

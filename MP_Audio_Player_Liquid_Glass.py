@@ -266,6 +266,11 @@ class GlassHost:
         self.audio_drop = None
         self.slider = None
         self.clear_opacity = 0.70
+        try:
+            from liquid_glass_slider import pin_gui_opening_opacity
+        except ImportError:
+            from scripts.liquid_glass_slider import pin_gui_opening_opacity
+        pin_gui_opening_opacity(self)
         self._last_top_click = 0.0
         if self.mode == "TRACKLIST":
             self._target_cols, self._target_rows = 100, 35
@@ -945,6 +950,11 @@ class GlassHost:
             self.renderer = LiquidGlassRenderer(iw, ih, title)
             self.renderer.allow_player_visualizer = allow_visualizer
             try:
+                from liquid_glass_slider import pin_gui_opening_opacity
+            except ImportError:
+                from scripts.liquid_glass_slider import pin_gui_opening_opacity
+            pin_gui_opening_opacity(self.renderer)
+            try:
                 return self._run_windows()
             finally:
                 self._close_then_exit_video()
@@ -953,6 +963,11 @@ class GlassHost:
         gtk.init([])
         self.renderer = LiquidGlassRenderer(iw, ih, title)
         self.renderer.allow_player_visualizer = allow_visualizer
+        try:
+            from liquid_glass_slider import pin_gui_opening_opacity
+        except ImportError:
+            from scripts.liquid_glass_slider import pin_gui_opening_opacity
+        pin_gui_opening_opacity(self.renderer)
         try:
             return self._run_window(vte, glib)
         finally:

@@ -23,10 +23,14 @@ the player is restacked with the player instead.
 """
 from __future__ import annotations
 
+import os
 import sys
 import time
 
 DEFAULT_OPACITY = 0.70
+# MP Gui opens with no transparency. The bar still runs to 10% and is what
+# changes the pane after launch. A theme's own opening value does not.
+GUI_WINDOW_OPACITY = 1.0
 # The bar now spans the full useful range: 10 % (almost transparent) to
 # 100 % (fully opaque). The old 20 %–80 % window was too constricted to read
 # as a transparency control.
@@ -121,6 +125,22 @@ def theme_window_opacity(theme_name) -> float | None:
     return _THEME_WINDOW_OPACITY.get(normalize_theme_name(theme_name))
 
 
+def mp_gui_session() -> bool:
+    """True in the MP Gui glass host, never in MP Liquid Player."""
+    return (
+        os.environ.get("MP_GUI_SESSION") == "1"
+        or os.environ.get("MP_LIQUID_GLASS_MANAGER") == "1"
+    )
+
+
+def pin_gui_opening_opacity(target) -> bool:
+    """Start an MP Gui pane fully opaque. A later drag still owns the value."""
+    if target is None or not mp_gui_session():
+        return False
+    _assign_window_opacity(target, GUI_WINDOW_OPACITY)
+    return True
+
+
 def _assign_window_opacity(obj, opacity: float) -> None:
     opacity = float(opacity)
     if hasattr(obj, "clear_opacity"):
@@ -137,12 +157,27 @@ def adopt_theme_window_opacity(target, theme_name) -> bool:
     A drag after that keeps the value the user chose. Selecting the theme
     again returns to its opening opacity. Themes with no entry do not move
     the slider. The renderer class default stays 0.70.
+
+    MP Gui does not take a theme opening opacity. It starts solid, and only
+    the transparency bar moves it.
     """
     try:
         from mp_theme_palette import normalize_theme_name
     except ImportError:
         from scripts.mp_theme_palette import normalize_theme_name
     key = normalize_theme_name(theme_name) if theme_name else ""
+    if mp_gui_session():
+        if getattr(target, "_opacity_theme", None) == key:
+            return False
+        if getattr(target, "_slider_dragging", False):
+            return False
+        renderer = getattr(target, "renderer", None)
+        if renderer is not None and getattr(renderer, "_slider_dragging", False):
+            return False
+        target._opacity_theme = key
+        if renderer is not None and renderer is not target:
+            renderer._opacity_theme = key
+        return False
     if getattr(target, "_opacity_theme", None) == key:
         return False
     if getattr(target, "_slider_dragging", False):

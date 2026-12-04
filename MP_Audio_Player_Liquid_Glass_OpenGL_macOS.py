@@ -1030,8 +1030,9 @@ class TerminalOverlay:
             print(f"Overlay draw error: {e}", flush=True)
 
 
-# Opacity when the window opens. 0.80 is 80% opaque. The bar runs from 0.10 to 1.00,
-# and the right end is fully opaque. MP Liquid Player and MP Gui both use this host.
+# Opacity when MP Liquid Player opens. 0.80 is 80% opaque. The bar runs from
+# 0.10 to 1.00, and the right end is fully opaque. MP Gui uses this host too
+# and opens fully opaque. See pin_gui_opening_opacity.
 DEFAULT_WINDOW_OPACITY = 0.80
 
 
@@ -1052,6 +1053,11 @@ class CustomGlassRenderer(LiquidGlassRendererOpenGL):
         
         self.clear_opacity = DEFAULT_WINDOW_OPACITY
         self.slider_val = DEFAULT_WINDOW_OPACITY
+        try:
+            from liquid_glass_slider import pin_gui_opening_opacity
+        except ImportError:
+            from scripts.liquid_glass_slider import pin_gui_opening_opacity
+        pin_gui_opening_opacity(self)
         self._slider_dragging = False
         # Hover-only bar: alpha 0 hides the track entirely. The GL loop draws
         # continuously, so the fade is advanced from time.monotonic().

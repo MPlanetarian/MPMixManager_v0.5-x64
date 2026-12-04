@@ -147,6 +147,11 @@ class LiquidGlassRendererMetal:
         self.width = int(width)
         self.height = int(height)
         self.title = title
+        try:
+            from liquid_glass_slider import pin_gui_opening_opacity
+        except ImportError:
+            from scripts.liquid_glass_slider import pin_gui_opening_opacity
+        pin_gui_opening_opacity(self)
         self.device_name = "Apple Silicon GPU (Metal)"
         self.cursor = (0.0, 0.0)
         self.panels = ((0.0, 0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 0.0))

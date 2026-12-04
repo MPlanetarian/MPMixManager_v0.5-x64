@@ -15,6 +15,7 @@ Every host now calls one shared ``apply_clear_opacity()``, so these tests drive
 that method rather than reading the source text.
 """
 
+import os
 import sys
 import time
 import unittest
@@ -498,6 +499,51 @@ class SourceGuardTest(unittest.TestCase):
                         "the animated-theme guard suppresses the write for "
                         "static themes; call apply_clear_opacity() instead",
                     )
+
+
+class MpGuiOpeningOpacityTest(unittest.TestCase):
+    """MP Gui opens fully opaque. The bar is what changes that afterwards."""
+
+    def test_the_gui_pane_starts_solid(self):
+        class Pane:
+            clear_opacity = 0.70
+            slider_val = 0.80
+
+        pane = Pane()
+        self.assertFalse(slider_mod.pin_gui_opening_opacity(pane))
+        self.assertEqual(pane.clear_opacity, 0.70)
+        with patch.dict(os.environ, {"MP_GUI_SESSION": "1"}, clear=False):
+            self.assertTrue(slider_mod.pin_gui_opening_opacity(pane))
+        self.assertEqual(pane.clear_opacity, 1.0)
+        self.assertEqual(pane.slider_val, 1.0)
+
+    def test_a_theme_does_not_open_the_gui_pane(self):
+        from liquid_glass_slider import adopt_theme_window_opacity
+
+        class Pane:
+            clear_opacity = 1.0
+            slider_val = 1.0
+
+        pane = Pane()
+        with patch.dict(os.environ, {"MP_GUI_SESSION": "1"}, clear=False):
+            self.assertFalse(adopt_theme_window_opacity(pane, "apple_macos_x_classic"))
+        self.assertEqual(pane.clear_opacity, 1.0)
+        self.assertEqual(pane.slider_val, 1.0)
+        pane.clear_opacity = 0.40
+        pane.slider_val = 0.40
+        with patch.dict(os.environ, {"MP_GUI_SESSION": "1"}, clear=False):
+            self.assertFalse(adopt_theme_window_opacity(pane, "dreamworlds_ultra"))
+        self.assertEqual(pane.clear_opacity, 0.40)
+
+    def test_the_hosts_pin_the_gui_opening_value(self):
+        for name in (
+            "MP_Audio_Player_Liquid_Glass_OpenGL.py",
+            "MP_Audio_Player_Liquid_Glass.py",
+            "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py",
+            "scripts/liquid_glass_metal.py",
+        ):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("pin_gui_opening_opacity", text, name)
 
 
 if __name__ == "__main__":
