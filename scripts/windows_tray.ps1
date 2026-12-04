@@ -72,7 +72,37 @@ public static class MpWindowFocus {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+    [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct MONITORINFO {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
+    public static bool FillsScreen(IntPtr hWnd) {
+        if (IsZoomed(hWnd)) return true;
+        RECT rect;
+        if (!GetWindowRect(hWnd, out rect)) return false;
+        IntPtr mon = MonitorFromWindow(hWnd, 2);
+        MONITORINFO info = new MONITORINFO();
+        info.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+        if (mon == IntPtr.Zero || !GetMonitorInfo(mon, ref info)) return false;
+        int ww = rect.Right - rect.Left;
+        int wh = rect.Bottom - rect.Top;
+        int mw = info.rcMonitor.Right - info.rcMonitor.Left;
+        int mh = info.rcMonitor.Bottom - info.rcMonitor.Top;
+        return ww >= mw - 8 && wh >= mh - 8;
+    }
 }
 "@
 }
@@ -99,7 +129,10 @@ function Get-MpInstalledComponents {
 }
 
 function Show-MpWindow {
-    param([string]$TitlePart)
+    param(
+        [string]$TitlePart,
+        [switch]$FullScreen
+    )
     $match = Get-Process | Where-Object {
         $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like ("*" + $TitlePart + "*")
     } | Select-Object -First 1
@@ -108,7 +141,14 @@ function Show-MpWindow {
     if ([MpWindowFocus]::IsIconic($handle)) {
         [MpWindowFocus]::ShowWindow($handle, 9) | Out-Null
     }
-    [MpWindowFocus]::ShowWindow($handle, 5) | Out-Null
+    # SW_MAXIMIZE fills the screen. A window that already covers the monitor,
+    # including a Windows Terminal fullscreen, is left as it is: maximizing
+    # that one would drop it out of fullscreen.
+    if ($FullScreen -and -not [MpWindowFocus]::FillsScreen($handle)) {
+        [MpWindowFocus]::ShowWindow($handle, 3) | Out-Null
+    } else {
+        [MpWindowFocus]::ShowWindow($handle, 5) | Out-Null
+    }
     [MpWindowFocus]::BringWindowToTop($handle) | Out-Null
     [MpWindowFocus]::SetForegroundWindow($handle) | Out-Null
     return $true
@@ -515,7 +555,9 @@ function Start-MpRole {
         Show-MpLimitBalloon -Role $Role
         return
     }
-    if ($Role -eq "manager" -and (Show-MpWindow -TitlePart $titles[$Role])) { return }
+    # Every tray click fills the screen. A manager that is already open is
+    # maximized; one that already covers the monitor is only brought forward.
+    if ($Role -eq "manager" -and (Show-MpWindow -TitlePart $titles[$Role] -FullScreen)) { return }
     # The Windows mixer has no single-instance lock yet, so a second click
     # raises the window that is already open instead of starting another.
     if ($Role -eq "mixer" -and (Show-MpWindow -TitlePart $titles[$Role])) { return }
@@ -523,6 +565,7 @@ function Start-MpRole {
     # steps the new window aside; without it every window used the same
     # rectangle and only the newest one could be seen.
     $cascade = $null
+    $managerFullscreen = $false
     if ($Role -eq "visualizer") {
         $open = Get-MpVisualizerCount
         if ($open -ge $script:maxVisualizerWindows) {
@@ -547,7 +590,10 @@ function Start-MpRole {
                 $target = Join-Path $Root "scripts\launch_liquid_mixer.bat"
             }
         }
-        "manager" { $target = Join-Path $Root "manager.bat" }
+        "manager" {
+            $target = Join-Path $Root "manager.bat"
+            $managerFullscreen = $true
+        }
         "visualizer" {
             $target = Join-Path $Root "launch_liquid_visualizer.bat"
             if (-not (Test-Path -LiteralPath $target)) {
@@ -564,12 +610,16 @@ function Start-MpRole {
             $env:MP_VISUALIZER_CASCADE_INDEX = $cascade
         }
         try {
+            if ($managerFullscreen) { $env:MP_TRAY_MANAGER_FULLSCREEN = "1" }
             if ((Test-Path -LiteralPath $quiet) -and (Test-Path -LiteralPath $wscript)) {
                 Start-Process -FilePath $wscript -ArgumentList "//nologo `"$quiet`" $Role" -WorkingDirectory $Root | Out-Null
             } else {
                 Start-Process -FilePath $target -WorkingDirectory $Root | Out-Null
             }
         } finally {
+            if ($managerFullscreen) {
+                Remove-Item Env:MP_TRAY_MANAGER_FULLSCREEN -ErrorAction SilentlyContinue
+            }
             if ($null -ne $cascade) {
                 Remove-Item Env:MP_VISUALIZER_CASCADE_INDEX -ErrorAction SilentlyContinue
             }

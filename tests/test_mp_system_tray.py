@@ -1149,6 +1149,29 @@ class TestTrayVisualizerWindows(unittest.TestCase):
         self.assertIn('$Role -eq "manager" -and (Show-MpWindow', fn)
         self.assertIn('$Role -eq "mixer" -and (Show-MpWindow', fn)
 
+    def test_the_tray_opens_the_manager_fullscreen(self):
+        """Every tray click fills the screen. A desktop shortcut does not."""
+        source = (ROOT / "scripts" / "windows_tray.ps1").read_text(encoding="utf-8")
+        fn = self._start_role()
+        manager = next(line for line in fn.splitlines() if '$Role -eq "manager"' in line)
+        mixer = next(line for line in fn.splitlines() if '$Role -eq "mixer"' in line)
+        self.assertIn("-FullScreen", manager)
+        self.assertNotIn("-FullScreen", mixer)
+        self.assertIn("MP_TRAY_MANAGER_FULLSCREEN", fn)
+        self.assertLess(
+            fn.index("$env:MP_TRAY_MANAGER_FULLSCREEN = \"1\""),
+            fn.index("Start-Process -FilePath $wscript"),
+        )
+        show = source.split("function Show-MpWindow", 1)[1].split("\nfunction ", 1)[0]
+        self.assertIn("FillsScreen", show)
+        self.assertIn("ShowWindow($handle, 3)", show)
+        launcher = (ROOT / "manager.ps1").read_text(encoding="utf-8")
+        self.assertIn("MP_TRAY_MANAGER_FULLSCREEN", launcher)
+        self.assertIn("-F ", launcher)
+        self.assertIn("-WindowStyle Maximized", launcher)
+        quiet = (ROOT / "scripts" / "windows_quiet_launch.vbs").read_text(encoding="utf-8")
+        self.assertIn("MP_TRAY_MANAGER_FULLSCREEN", quiet)
+
     def test_the_count_is_one_python_window(self):
         source = (ROOT / "scripts" / "windows_tray.ps1").read_text(encoding="utf-8")
         fn = source.split("function Get-MpVisualizerCount", 1)[1].split(

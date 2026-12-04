@@ -10,7 +10,7 @@
 
 Option Explicit
 
-Dim shell, fso, scriptDir, root, role, extra, i, bat, ps, cmd
+Dim shell, fso, scriptDir, root, role, extra, i, bat, ps, cmd, full
 
 Set shell = CreateObject("Wscript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
@@ -35,7 +35,13 @@ If role = "manager" Then
     ps = shell.ExpandEnvironmentStrings("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe")
     ' Style 0 is hidden. manager.ps1 then opens Windows Terminal, or one
     ' console when Terminal is not installed. That is the single window.
-    cmd = "cmd.exe /c set MP_QUIET_LAUNCH=1&& set MP_APP_USER_MODEL_ID=" & AppIdFor(role) & "&& " & Quote(ps) & " -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " & Quote(root & "\manager.ps1") & extra
+    ' The tray sets this so that window opens fullscreen. A desktop shortcut
+    ' does not, and the manager stays at its normal size.
+    full = ""
+    If shell.Environment("PROCESS")("MP_TRAY_MANAGER_FULLSCREEN") = "1" Then
+        full = " set MP_TRAY_MANAGER_FULLSCREEN=1&&"
+    End If
+    cmd = "cmd.exe /c set MP_QUIET_LAUNCH=1&& set MP_APP_USER_MODEL_ID=" & AppIdFor(role) & "&&" & full & " " & Quote(ps) & " -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " & Quote(root & "\manager.ps1") & extra
     shell.Run cmd, 0, False
     WScript.Quit 0
 End If

@@ -152,14 +152,26 @@ try {
             # (hit 2026-12-01). Git Bash needs no WSL.
             # -p selects the 15pt profile (125% of the 12pt default).
             Install-MpMixManagerZoomProfile -AppDir $Dir
+            # The tray asks for a fullscreen terminal. A desktop shortcut
+            # leaves this unset and the window opens at its normal size.
+            $fullscreen = $env:MP_TRAY_MANAGER_FULLSCREEN -eq "1"
             if ($quiet) {
                 $wtArgs = "--title `"MP Mix Archive Manager`" -p `"MP Mix Archive Manager`" `"$Bash`" -c `"cd '$UnixDir' && ./Mix_Archive_Manager.sh`""
+                if ($fullscreen) { $wtArgs = "-F " + $wtArgs }
                 Start-Process -FilePath $Wt -WorkingDirectory $Dir -ArgumentList $wtArgs | Out-Null
             } else {
-                & $Wt --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+                if ($fullscreen) {
+                    & $Wt -F --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+                } else {
+                    & $Wt --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+                }
             }
         } elseif ($quiet) {
-            Start-Process -FilePath $Bash -WorkingDirectory $Dir -ArgumentList "`"$UnixDir/Mix_Archive_Manager.sh`"" | Out-Null
+            if ($env:MP_TRAY_MANAGER_FULLSCREEN -eq "1") {
+                Start-Process -FilePath $Bash -WorkingDirectory $Dir -ArgumentList "`"$UnixDir/Mix_Archive_Manager.sh`"" -WindowStyle Maximized | Out-Null
+            } else {
+                Start-Process -FilePath $Bash -WorkingDirectory $Dir -ArgumentList "`"$UnixDir/Mix_Archive_Manager.sh`"" | Out-Null
+            }
         } else {
             & $Bash "$UnixDir/Mix_Archive_Manager.sh" @args
         }
