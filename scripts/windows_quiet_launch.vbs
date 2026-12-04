@@ -10,7 +10,7 @@
 
 Option Explicit
 
-Dim shell, fso, scriptDir, root, role, extra, i, bat, ps, cmd, full
+Dim shell, fso, scriptDir, root, role, extra, i, bat, ps, cmd, full, cascadeSet, cascadeIdx, cascadePos, cascadeOk
 
 Set shell = CreateObject("Wscript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
@@ -30,6 +30,28 @@ Next
 shell.CurrentDirectory = root
 shell.Environment("PROCESS")("MP_QUIET_LAUNCH") = "1"
 shell.Environment("PROCESS")("MP_APP_USER_MODEL_ID") = AppIdFor(role)
+
+' The tray counts open visualizer windows and stores the next slot here.
+' Put it on the cmd line itself. Inheriting it through wscript is not enough:
+' the bat starts pythonw with `start`, and a missed variable puts every
+' window on the same rectangle, which looks like a second click did nothing.
+cascadeSet = ""
+If role = "visualizer" Then
+    cascadeIdx = shell.Environment("PROCESS")("MP_VISUALIZER_CASCADE_INDEX")
+    cascadeOk = True
+    If cascadeIdx = "" Then
+        cascadeOk = False
+    Else
+        For cascadePos = 1 To Len(cascadeIdx)
+            If Mid(cascadeIdx, cascadePos, 1) < "0" Or Mid(cascadeIdx, cascadePos, 1) > "9" Then
+                cascadeOk = False
+            End If
+        Next
+    End If
+    If cascadeOk Then
+        cascadeSet = " set MP_VISUALIZER_CASCADE_INDEX=" & cascadeIdx & "&&"
+    End If
+End If
 
 If role = "manager" Then
     ps = shell.ExpandEnvironmentStrings("%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe")
@@ -64,7 +86,7 @@ If Not fso.FileExists(bat) Then
 End If
 
 ' Style 0 is hidden. The bat finds Python and starts pythonw, then exits.
-cmd = "cmd.exe /c set MP_QUIET_LAUNCH=1&& set MP_APP_USER_MODEL_ID=" & AppIdFor(role) & "&& call " & Quote(bat) & extra
+cmd = "cmd.exe /c set MP_QUIET_LAUNCH=1&& set MP_APP_USER_MODEL_ID=" & AppIdFor(role) & "&&" & cascadeSet & " call " & Quote(bat) & extra
 shell.Run cmd, 0, False
 
 Function AppIdFor(roleName)

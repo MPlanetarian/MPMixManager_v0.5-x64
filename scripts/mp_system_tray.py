@@ -5,7 +5,8 @@ Right-click the icon to launch any installed app, or to close the console
 manager and everything that belongs to it (the GUI, the Liquid Player, the
 Linux-only MP Liquid Mixer, playback, and the visualizer). The icon stays
 while at least one app is open. MP Gui and MP Liquid Player open up to four
-windows; a fifth launch focuses a window that is already open.
+windows; a fifth launch focuses a window that is already open. Launch MP
+Visualizer opens another window until sixteen are up.
 """
 
 from __future__ import annotations
@@ -211,6 +212,9 @@ SUITE_HELPER_SCRIPTS = (
 # MP Gui and MP Liquid Player may have at most four windows. Launching a fifth
 # focuses a window instead, which also covers the tray menu staying open.
 MAX_CAPPED_INSTANCES = 4
+# The visualizer allows sixteen windows, the same cap the renderer enforces.
+# A second tray click used to focus the one already open.
+MAX_VISUALIZER_WINDOWS = 16
 
 ABSENT_QUIT_SECONDS = 8
 LAUNCH_GRACE_SECONDS = 20
@@ -647,6 +651,41 @@ def capped_role_at_limit(
     return role_instance_count(role, processes, self_pids) >= MAX_CAPPED_INSTANCES
 
 
+def visualizer_open_count(
+    processes: list[ProcessInfo] | None,
+    self_pids: set[int] | None = None,
+    counts: dict[str, int] | None = None,
+) -> int:
+    """How many visualizer windows are already open.
+
+    A launcher script that only names the visualizer is not a window. The
+    ``counts`` map is the test seam; a live tray counts Python processes.
+    """
+    if counts is not None and ROLE_VISUALIZER in counts:
+        try:
+            return max(0, int(counts[ROLE_VISUALIZER]))
+        except (TypeError, ValueError):
+            return 0
+    if not processes:
+        return 0
+    skip = self_pids or set()
+    return sum(
+        1
+        for proc in processes
+        if proc.pid not in skip and _python_visualizer(proc)
+    )
+
+
+def _python_visualizer(proc: ProcessInfo) -> bool:
+    if not is_visualizer_process(proc):
+        return False
+    argv = command_argv(proc.cmdline)
+    if not argv:
+        return False
+    exe = _basename(argv[0].strip("'\""))
+    return exe.startswith("python")
+
+
 def launch_plan(
     role: str,
     base: Path,
@@ -659,7 +698,9 @@ def launch_plan(
     title = FOCUS_TITLES[role]
     # MP Gui and MP Liquid Player open new windows up to the cap. Only the
     # fifth launch focuses instead. The console manager is one window, so its
-    # plan stays focus-first.
+    # plan stays focus-first. The visualizer keeps opening windows until
+    # sixteen are up; only that next click focuses one already open.
+    visualizer_open = 0
     if role in (ROLE_GUI, ROLE_LIQUID):
         if capped_role_at_limit(role, processes, self_pids, counts):
             return {
@@ -668,6 +709,16 @@ def launch_plan(
                 "argv": [],
                 "limit": True,
                 "cap": MAX_CAPPED_INSTANCES,
+            }
+    elif role == ROLE_VISUALIZER:
+        visualizer_open = visualizer_open_count(processes, self_pids, counts)
+        if visualizer_open >= MAX_VISUALIZER_WINDOWS:
+            return {
+                "action": "focus",
+                "title": title,
+                "argv": [],
+                "limit": True,
+                "cap": MAX_VISUALIZER_WINDOWS,
             }
     elif role in running:
         return {"action": "focus", "title": title, "argv": []}
@@ -683,7 +734,9 @@ def launch_plan(
         launcher = base / "scripts" / "launch_liquid_visualizer.sh"
         if not launcher.is_file():
             launcher = base / "launch_liquid_visualizer.sh"
-        argv = ["bash", str(launcher)]
+        # The index is an argument so the new window steps aside from the
+        # ones already open. The shell launcher forwards it to Python.
+        argv = ["bash", str(launcher), "--cascade-index", str(visualizer_open)]
     elif role == ROLE_MIXER:
         launcher = base / "scripts" / "launch_liquid_mixer.sh"
         if not launcher.is_file():
@@ -740,9 +793,10 @@ def free_visualizer_running(processes: list[ProcessInfo]) -> bool:
     `wmctrl`) or raises a window that is immediately lowered again. Only a
     detached window is something the tray can usefully bring forward.
 
-    On a host without `/proc` the roles cannot be told apart, so the caller
-    keeps the historical focus-first behaviour; the focus-failure fallback in
-    :func:`run_launch_plan` still opens a window when nothing can be raised.
+    On a host without `/proc` the roles cannot be told apart, so a focus
+    attempt treats every visualizer as raisable. A click under the sixteen
+    window cap spawns another window, so that guess only matters once the
+    cap is full.
     """
     if not Path("/proc").is_dir():
         return True
@@ -1351,7 +1405,15 @@ _MENU_ACTIONS = {ident for ident, _label in MENU_ENTRIES}
 
 
 def announce_limit(role: str) -> None:
-    """Tell the user four windows are already open."""
+    """Tell the user the window cap is already full."""
+    if role == ROLE_VISUALIZER:
+        message = (
+            f"{FOCUS_TITLES[role]} is already open "
+            f"{MAX_VISUALIZER_WINDOWS} times. Close a window first."
+        )
+        notify(FOCUS_TITLES[role], message, "dialog-warning")
+        print(message, file=sys.stderr)
+        return
     if instance_limit is not None:
         cap_role = {ROLE_GUI: "gui", ROLE_LIQUID: "player"}.get(role)
         if cap_role is not None:
@@ -1393,11 +1455,14 @@ def run_launch_plan(
             can_focus = True
         if can_focus and focus_window(str(plan["title"])):
             return "focus"
-        if role != ROLE_VISUALIZER:
-            # A capped host at four windows must not open a fifth just
-            # because its window could not be raised.
+        if role != ROLE_VISUALIZER or plan.get("limit"):
+            # A capped host must not open another window just because the
+            # one already open could not be raised. That covers four player
+            # or GUI windows, and sixteen visualizers.
             return "focus"
         plan = launch_plan(role, base, set(), processes=processes, self_pids=self_pids)
+        if plan.get("action") != "spawn":
+            return "focus"
     try:
         spawn_argv(list(plan["argv"]), base, log_path)
     except OSError as exc:

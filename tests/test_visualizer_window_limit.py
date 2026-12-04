@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """The MP Visualizer window cap: sixteen at once, from every host."""
 
+import io
 import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -71,6 +73,18 @@ class WindowCounterTests(unittest.TestCase):
             )
         with patch.dict(os.environ, {"MP_VISUALIZER_CASCADE_INDEX": "bad"}):
             self.assertEqual(vis.visualizer_cascade_offset(), (0, 0))
+
+    def test_cascade_index_argument_sets_the_offset(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("MP_VISUALIZER_CASCADE_INDEX", None)
+            with redirect_stdout(io.StringIO()):
+                vis.main(["--cascade-index", "2", "--list-presets"])
+            self.assertEqual(os.environ.get("MP_VISUALIZER_CASCADE_INDEX"), "2")
+            self.assertEqual(
+                vis.visualizer_cascade_offset(),
+                (2 * vis.VISUALIZER_CASCADE_STEP,
+                 2 * vis.VISUALIZER_CASCADE_STEP),
+            )
 
     def test_cascade_is_clamped_to_the_primary_monitor(self):
         class Mode:

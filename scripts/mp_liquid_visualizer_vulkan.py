@@ -336,10 +336,12 @@ def preferred_window_edge() -> int:
     return WINDOW_WIDTH
 
 
-# Z opens free-standing windows. Without a cascade every one landed on the
-# exact same rectangle and only the newest was visible, which looked like Z
-# could open only one window.
-VISUALIZER_CASCADE_STEP = 28
+# Z and the tray open free-standing windows. Without a cascade every one
+# landed on the exact same rectangle and only the newest was visible, which
+# looked like only one window could be open. The step is large enough that
+# the next borderless window is obviously a second window, not a redraw of
+# the first.
+VISUALIZER_CASCADE_STEP = 96
 
 
 def visualizer_cascade_offset() -> Tuple[int, int]:
@@ -4170,7 +4172,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     # The Web Companion's MP Visualizer button stamps its instance token into
     # the command line so the pid in the state file can be verified as ours.
     p.add_argument("--web-instance", type=str, default=None, help=argparse.SUPPRESS)
+    # The tray passes this on the command line as well as in the environment.
+    # A launcher console between the tray and pythonw can drop the variable,
+    # and every window would then open on the same rectangle.
+    p.add_argument("--cascade-index", type=int, default=None, help=argparse.SUPPRESS)
     args = p.parse_args(argv)
+    if args.cascade_index is not None:
+        os.environ["MP_VISUALIZER_CASCADE_INDEX"] = str(max(0, int(args.cascade_index)))
 
     # A window started for the Web Companion's MP Visualizer button owns a
     # control channel (see mp_visualizer_control). The token doubles as the

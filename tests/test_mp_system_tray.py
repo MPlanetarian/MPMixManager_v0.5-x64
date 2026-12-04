@@ -230,10 +230,30 @@ class TestMenu(unittest.TestCase):
         self.assertEqual(plan["argv"][0], "bash")
         self.assertTrue(str(plan["argv"][1]).endswith("launch_liquid_visualizer.sh"))
 
-    def test_a_running_visualizer_is_focused_instead_of_duplicated(self):
-        plan = tray.launch_plan(tray.ROLE_VISUALIZER, ROOT, {tray.ROLE_VISUALIZER})
+    def test_a_running_visualizer_opens_another_window(self):
+        plan = tray.launch_plan(
+            tray.ROLE_VISUALIZER,
+            ROOT,
+            {tray.ROLE_VISUALIZER},
+            counts={tray.ROLE_VISUALIZER: 1},
+        )
+        self.assertEqual(plan["action"], "spawn")
+        self.assertEqual(plan["title"], "MP Liquid Visualizer")
+        index = plan["argv"].index("--cascade-index")
+        self.assertEqual(plan["argv"][index + 1], "1")
+
+    def test_the_sixteenth_visualizer_is_focused_instead_of_a_seventeenth(self):
+        plan = tray.launch_plan(
+            tray.ROLE_VISUALIZER,
+            ROOT,
+            {tray.ROLE_VISUALIZER},
+            counts={tray.ROLE_VISUALIZER: 16},
+        )
         self.assertEqual(plan["action"], "focus")
         self.assertEqual(plan["title"], "MP Liquid Visualizer")
+        self.assertTrue(plan["limit"])
+        self.assertEqual(plan["cap"], 16)
+        self.assertEqual(plan["argv"], [])
 
     def test_macos_manager_launch_opens_terminal(self):
         plan = tray.launch_plan(tray.ROLE_MANAGER, ROOT, set(), platform_name="darwin")
@@ -294,9 +314,34 @@ class TestVisualizerLaunchFallback(unittest.TestCase):
         argv = spawn.call_args.args[0]
         self.assertTrue(str(argv[1]).endswith("launch_liquid_visualizer.sh"))
 
-    def test_a_free_visible_window_is_focused_instead_of_duplicated(self):
+    def test_a_free_visible_window_does_not_block_another(self):
         plan = tray.launch_plan(
-            tray.ROLE_VISUALIZER, ROOT, {tray.ROLE_VISUALIZER}
+            tray.ROLE_VISUALIZER,
+            ROOT,
+            {tray.ROLE_VISUALIZER},
+            counts={tray.ROLE_VISUALIZER: 1},
+        )
+        with patch.object(tray, "focus_window", return_value=True) as focus, patch.object(
+            tray, "spawn_argv"
+        ) as spawn:
+            action = tray.run_launch_plan(
+                ROOT,
+                tray.ROLE_VISUALIZER,
+                plan,
+                self.LOG,
+                [self.DETACHED],
+                {os.getpid()},
+            )
+        self.assertEqual(action, "spawn")
+        focus.assert_not_called()
+        spawn.assert_called_once()
+
+    def test_sixteen_visualizers_are_focused_instead_of_another(self):
+        plan = tray.launch_plan(
+            tray.ROLE_VISUALIZER,
+            ROOT,
+            {tray.ROLE_VISUALIZER},
+            counts={tray.ROLE_VISUALIZER: 16},
         )
         with patch.object(tray, "focus_window", return_value=True) as focus, patch.object(
             tray, "spawn_argv"
@@ -1141,6 +1186,13 @@ class TestTrayVisualizerWindows(unittest.TestCase):
             fn.index("$env:MP_VISUALIZER_CASCADE_INDEX = $cascade"),
             fn.index("Start-Process -FilePath $wscript"),
         )
+        self.assertIn("--cascade-index", fn)
+        self.assertLess(
+            fn.index("--cascade-index"),
+            fn.index("Start-Process -FilePath $wscript"),
+        )
+        quiet = (ROOT / "scripts" / "windows_quiet_launch.vbs").read_text(encoding="utf-8")
+        self.assertIn("MP_VISUALIZER_CASCADE_INDEX", quiet)
         self.assertIn(
             "Remove-Item Env:MP_VISUALIZER_CASCADE_INDEX",
             fn,

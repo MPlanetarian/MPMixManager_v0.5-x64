@@ -612,9 +612,21 @@ function Start-MpRole {
         try {
             if ($managerFullscreen) { $env:MP_TRAY_MANAGER_FULLSCREEN = "1" }
             if ((Test-Path -LiteralPath $quiet) -and (Test-Path -LiteralPath $wscript)) {
-                Start-Process -FilePath $wscript -ArgumentList "//nologo `"$quiet`" $Role" -WorkingDirectory $Root | Out-Null
+                # The index goes on the command line as well as in the
+                # environment. The quiet launcher copies the environment onto
+                # its own cmd line; --cascade-index still arrives if that
+                # copy is lost on the way to pythonw.
+                $launchRole = $Role
+                if ($null -ne $cascade) {
+                    $launchRole = "$Role --cascade-index $cascade"
+                }
+                Start-Process -FilePath $wscript -ArgumentList "//nologo `"$quiet`" $launchRole" -WorkingDirectory $Root | Out-Null
             } else {
-                Start-Process -FilePath $target -WorkingDirectory $Root | Out-Null
+                if ($null -ne $cascade) {
+                    Start-Process -FilePath $target -ArgumentList "--cascade-index $cascade" -WorkingDirectory $Root | Out-Null
+                } else {
+                    Start-Process -FilePath $target -WorkingDirectory $Root | Out-Null
+                }
             }
         } finally {
             if ($managerFullscreen) {
