@@ -26,6 +26,28 @@ MAX_VISUALIZER_WINDOWS = 16
 _CONFIG_ENV = Path.home() / ".config" / "mix-manager" / "config.env"
 
 
+def procfs_available() -> bool:
+    """True when the Linux ``/proc`` process table is usable on this machine.
+
+    ``Path("/proc").is_dir()`` is not enough. A stray ``proc`` directory can
+    exist under the current drive on Windows (a test fixture that created
+    ``X:\\proc`` did exactly that on this machine), which made every
+    Linux-only probe run there. The host probes then found no Linux cmdline
+    entries, decided the Liquid Player had exited, and the companion window
+    closed itself about fifteen seconds after it opened.
+
+    The check therefore also requires a real Unix host. ``/proc/self`` is the
+    Linux layout for the calling process, and Windows has no such entry even
+    when the directory exists.
+    """
+    if sys.platform.startswith("win") or sys.platform == "darwin":
+        return False
+    try:
+        return Path("/proc/self").is_dir()
+    except OSError:
+        return False
+
+
 def _config_value(key: str, path: Optional[Path] = None) -> str:
     """Read ``KEY=value`` from config.env without importing the manager."""
     target = Path(path) if path is not None else Path(
@@ -93,7 +115,7 @@ def _pgrep(pattern: str) -> list[int]:
                 found.append(int(line))
         return found
     proc = Path("/proc")
-    if not proc.is_dir():
+    if not procfs_available():
         return found
     needles = pattern.split("|")
     for entry in proc.iterdir():
@@ -108,12 +130,14 @@ def _pgrep(pattern: str) -> list[int]:
     return found
 
 
-def _windows_visualizer_window_pids() -> list[int]:
-    """PIDs of visible MP Liquid Visualizer windows.
+def _windows_visualizer_windows() -> list[dict]:
+    """Visible MP Liquid Visualizer windows as ``{hwnd, pid, rect}`` records.
 
-    The command-line probe can be slow on a cold Windows 10 machine: the CIM
-    query may exceed its timeout, and then the closing host found no window to
-    stop. Asking the window manager is immediate and cannot be missed.
+    A companion is placed on the host's exact rectangle by
+    ``visualizer_player_bond``. The Liquid Player uses this to tell whether the
+    scene the user is looking at is the *companion* window behind it (which is
+    drawn at full brightness) or a copy the player painted into its own
+    framebuffer (which keeps the terminal text guard and is much darker).
     """
     if sys.platform != "win32":
         return []
@@ -132,9 +156,11 @@ def _windows_visualizer_window_pids() -> list[int]:
         user32.GetWindowThreadProcessId.restype = wintypes.DWORD
         user32.IsWindowVisible.argtypes = [ctypes.c_void_p]
         user32.IsWindowVisible.restype = wintypes.BOOL
+        user32.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.RECT)]
+        user32.GetWindowRect.restype = wintypes.BOOL
     except Exception:
         return []
-    found: list[int] = []
+    found: list[dict] = []
 
     def _visit(hwnd, _lparam):
         try:
@@ -147,10 +173,19 @@ def _windows_visualizer_window_pids() -> list[int]:
             user32.GetWindowTextW(hwnd, buf, length + 1)
             if "MP Liquid Visualizer" not in buf.value:
                 return True
+            rect = wintypes.RECT()
+            if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                return True
             pid = wintypes.DWORD()
             user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            if pid.value and int(pid.value) not in found:
-                found.append(int(pid.value))
+            found.append({
+                "hwnd": int(hwnd),
+                "pid": int(pid.value),
+                "left": int(rect.left),
+                "top": int(rect.top),
+                "width": int(rect.right - rect.left),
+                "height": int(rect.bottom - rect.top),
+            })
         except Exception:
             pass
         return True
@@ -161,6 +196,85 @@ def _windows_visualizer_window_pids() -> list[int]:
     except Exception:
         return found
     return found
+
+
+def _windows_visualizer_window_pids() -> list[int]:
+    """PIDs of visible MP Liquid Visualizer windows.
+
+    The command-line probe can be slow on a cold Windows 10 machine: the CIM
+    query may exceed its timeout, and then the closing host found no window to
+    stop. Asking the window manager is immediate and cannot be missed.
+    """
+    found: list[int] = []
+    for record in _windows_visualizer_windows():
+        pid = int(record.get("pid") or 0)
+        if pid > 0 and pid not in found:
+            found.append(pid)
+    return found
+
+
+def _rects_match(a, b, tolerance: int = 8) -> bool:
+    """True when two ``{left, top, width, height}`` boxes are the same rectangle.
+
+    A bonded companion is placed on the host's exact rectangle. A window the
+    user opened with Z, or the standalone shortcut window, is a different size
+    and position, so it never matches. The tolerance absorbs the one-pixel
+    rounding a scaled framebuffer can introduce on a high-DPI monitor.
+    """
+    try:
+        boxes = [
+            (float(a["left"]), float(a["top"]), float(a["width"]), float(a["height"])),
+            (float(b["left"]), float(b["top"]), float(b["width"]), float(b["height"])),
+        ]
+    except (KeyError, TypeError, ValueError):
+        return False
+    if boxes[0][2] <= 0 or boxes[0][3] <= 0 or boxes[1][2] <= 0 or boxes[1][3] <= 0:
+        return False
+    tolerance = max(0.0, float(tolerance))
+    return all(abs(x - y) <= tolerance for x, y in zip(boxes[0], boxes[1]))
+
+
+def bonded_companion_behind(host_hwnd: int, tolerance: int = 8) -> bool:
+    """True when a visible MP Visualizer window sits on ``host_hwnd``'s rectangle.
+
+    The companion ``visualizer_player_bond`` places behind a host is the same
+    size and position as the host, because it *is* the scene the user sees
+    through the glass. A standalone window opened with Z or from the desktop
+    shortcut is free to sit anywhere, and must never be mistaken for it.
+
+    The Liquid Player uses this on Windows to stop painting a second, dimmed
+    copy of the scene into its own framebuffer when the bright companion window
+    is already behind it. Without the check the player's copy covered the
+    companion completely and the desktop shortcut looked almost black.
+    """
+    if sys.platform != "win32" or not host_hwnd:
+        return False
+    host_hwnd = int(host_hwnd)
+    tolerance = max(0, int(tolerance))
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        user32.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.RECT)]
+        user32.GetWindowRect.restype = wintypes.BOOL
+        host = wintypes.RECT()
+        if not user32.GetWindowRect(ctypes.c_void_p(host_hwnd), ctypes.byref(host)):
+            return False
+        host_box = {
+            "left": host.left,
+            "top": host.top,
+            "width": host.right - host.left,
+            "height": host.bottom - host.top,
+        }
+    except Exception:
+        return False
+    for record in _windows_visualizer_windows():
+        if int(record.get("hwnd") or 0) == host_hwnd:
+            continue
+        if _rects_match(host_box, record, tolerance):
+            return True
+    return False
 
 
 def _cmdline(pid: int) -> str:
@@ -203,7 +317,7 @@ def _proc_visualizer_pids() -> Optional[list[int]]:
     not block for the pgrep timeout on a loaded machine.
     """
     proc = Path("/proc")
-    if not proc.is_dir():
+    if not procfs_available():
         return None
     pids: list[int] = []
     try:
@@ -737,7 +851,7 @@ def audio_owner_process_table() -> list[tuple[int, int, str]]:
     if sys.platform == "win32":
         return _windows_audio_owner_rows()
     proc = Path("/proc")
-    if proc.is_dir():
+    if procfs_available():
         rows: list[tuple[int, int, str]] = []
         try:
             entries = list(proc.iterdir())

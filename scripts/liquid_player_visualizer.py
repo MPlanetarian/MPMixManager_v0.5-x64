@@ -851,7 +851,11 @@ def _glass_host_running(manager: bool) -> Optional[bool]:
     which is different from "not running" and must not be read as the latter.
     """
     root = Path("/proc")
-    if not root.is_dir():
+    try:
+        from liquid_visualizer_session import procfs_available
+    except ImportError:
+        from scripts.liquid_visualizer_session import procfs_available
+    if not procfs_available():
         return None
     # MP Liquid Mixer hosts the same companion behind its own full-screen
     # window, so it counts as a player host. It is never the manager.
@@ -890,7 +894,11 @@ def liquid_gui_host_running() -> Optional[bool]:
 def _iter_visualizer_processes():
     """Yield ``(pid, environ)`` for every MP Visualizer process."""
     root = Path("/proc")
-    if not root.is_dir():
+    try:
+        from liquid_visualizer_session import procfs_available
+    except ImportError:
+        from scripts.liquid_visualizer_session import procfs_available
+    if not procfs_available():
         return
     try:
         entries = os.listdir(root)

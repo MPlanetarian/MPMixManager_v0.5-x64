@@ -213,7 +213,11 @@ class PlayerBondMixin:
                 return host_running()
             except Exception:
                 return None
-        if not Path("/proc").is_dir():
+        try:
+            from liquid_visualizer_session import procfs_available
+        except ImportError:
+            from scripts.liquid_visualizer_session import procfs_available
+        if not procfs_available():
             return None
         try:
             from liquid_player_visualizer import (

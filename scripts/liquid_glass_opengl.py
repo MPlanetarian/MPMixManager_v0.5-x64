@@ -1005,10 +1005,28 @@ class LiquidGlassRendererOpenGL:
         return not self.should_close
 
     def draw_player_visualizer_background(self, fw, fh) -> bool:
-        """Draw the in-window visualizer on platforms without a bonded Linux window."""
+        """Draw the in-window visualizer when no companion window is behind this one.
+
+        Linux and macOS show the standalone MP Visualizer as a separate window
+        bonded behind the player, so painting it a second time here would cover
+        the bright window with a darker copy. Windows has the same companion,
+        but only after the launcher (or the Visualization button) starts it; a
+        player with no companion still needs this in-window layer, which is what
+        the standalone shortcut-only launch used to rely on.
+
+        When a companion *is* bonded on the player's exact rectangle, the scene
+        behind the glass is already the full-brightness window, so this returns
+        False and the glass draws over that window. The old code drew the copy
+        over the companion, and because the player's layer keeps the terminal
+        text guard the composite was more than twice as dark as the companion
+        (55/255 against 131/255), which is the "MP Visualisation window is
+        nearly black" report.
+        """
         if sys.platform.startswith("linux"):
             return False
         if not getattr(self, "allow_player_visualizer", False):
+            return False
+        if self._companion_visualizer_is_behind():
             return False
         layer = getattr(self, "_player_vis_layer", None)
         if layer is None:
@@ -1024,6 +1042,39 @@ class LiquidGlassRendererOpenGL:
         # The glass window draws terminal text over this background, so keep
         # the text guard on to hold the scene back behind that text.
         return bool(layer.draw(self, int(fw), int(fh)))
+
+    def _companion_visualizer_is_behind(self) -> bool:
+        """True when a bonded MP Visualizer window already fills this player.
+
+        Windows only, and cheap enough to poll from the draw path: the check is
+        a window enumeration plus one rectangle comparison, and the answer is
+        cached for a fraction of a second so 60 fps is not 60 enumerations.
+        A companion that appears or disappears is picked up within a few
+        frames.
+        """
+        if not is_windows():
+            return False
+        now = time.monotonic()
+        cached_at = getattr(self, "_companion_check_at", 0.0)
+        if now - cached_at < 0.25:
+            return bool(getattr(self, "_companion_behind", False))
+        self._companion_check_at = now
+        behind = False
+        try:
+            hwnd = int(self.win32_window() or 0)
+        except Exception:
+            hwnd = 0
+        if hwnd:
+            try:
+                from liquid_visualizer_session import bonded_companion_behind
+            except ImportError:
+                from scripts.liquid_visualizer_session import bonded_companion_behind
+            try:
+                behind = bool(bonded_companion_behind(hwnd))
+            except Exception:
+                behind = False
+        self._companion_behind = behind
+        return behind
 
     def glass_draw_opacity(self, theme_name, opacity=1.0):
         """Colors, slider position, fragment alpha, and the premultiplied flag.

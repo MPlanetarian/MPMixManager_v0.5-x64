@@ -7,7 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.5.5 Stable (Sensorium)] - 2026-12-02
+## [Unreleased]
+
+### Fixed
+- **The MP Visualisation window behind the Liquid Player was almost black** (`scripts/liquid_glass_opengl.py`, `scripts/liquid_visualizer_session.py`, `scripts/visualizer_player_bond.py`, `scripts/liquid_player_visualizer.py`, `tests/test_visualizer_brightness_windows.py`):
+  - **Symptom.** Opening MP Liquid Player drew a dimmed, near-black scene behind the player, even though the standalone MP Visualizer window shows the same preset at full brightness. Measured offscreen on the same preset, the scene at full brightness is **about 131/255 mean luma**, but the copy the player painted into its own framebuffer was **about 55/255**.
+  - **Cause: the player painted its *own* copy over the companion.** The companion MP Visualizer is a separate window, bonded onto the player's exact rectangle. The OpenGL host also drew the scene a second time *inside* its own framebuffer, and that copy keeps the terminal text guard (`uTextGuard`), which lifts dark ink and washes the frame toward a near-black pane (`col *= mix(0.92, 0.42, luma)` plus a 20 % mix to `vec3(0.015, 0.020, 0.034)`). With no text on top of that copy, all the guard did was crush the picture, and hiding the companion while the player was up changed the on-screen picture by **0.0** — proof the dark image came from the player's copy, not the window behind it.
+  - **The fix.** `draw_player_visualizer_background()` now skips the in-window copy when a bonded companion already fills the player, exactly as the Linux and Vulkan hosts already do. `bonded_companion_behind()` finds a visible *MP Liquid Visualizer* window whose rectangle matches the player's (within 8 px, cached for 0.25 s so 60 fps does not enumerate 60 times a second); a free-floating window opened with Z never matches. A companion-less launch still draws the in-window layer, so that path is unchanged.
+  - **Measured.** With the copy suppressed, the player framebuffer alpha falls from **255/255 (the copy made the pane opaque) to 89/255**, so the themed glass is translucent and the full-brightness window behind it shows through — the same way the scene already worked on Linux.
+  - **Also fixed in the same area:** a stray `X:\proc` directory (left by an earlier test fixture, containing only `nope/`) made `Path("/proc").is_dir()` return True on Windows. Every Linux-only process probe then ran, found no Linux cmdline entries, decided the Liquid Player host had exited, and the companion window **closed itself about fifteen seconds after it opened**. The new `procfs_available()` helper requires a Unix host *and* `/proc/self`, and every probe in the bond, the session module and `liquid_player_visualizer` uses it. The companion now stays up well past the old ~20 s cutoff (observed for 45 s and longer).
+  - Tests: `tests/test_visualizer_brightness_windows.py` covers companion detection, rectangle matching, the cached probe, the Linux path, and the `/proc` guard.
+
+
 
 > **Hot-fix release.** MP Liquid Player did not display properly on **macOS** or
 > **Windows 10/11** while it worked on Linux. This release fixes that on both
