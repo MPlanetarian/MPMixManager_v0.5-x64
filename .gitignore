@@ -231,3 +231,6 @@ MP_SAMPLES/*.flac
 # Windows MSI build scratch (never shipped)
 .build_tmp/
 *.wixpdb
+
+# One-off restore reports
+REPORTS/TRACKLIST_RESTORE_*.txt
