@@ -45,6 +45,15 @@ safe_mktemp() { local e="${1:+_${1}}" s="${1:+.${1}}"; mktemp "${TMPDIR:-/tmp}/s
 file_size_bytes() { local sz=""; if [ "$_STAT_MODE" -eq 1 ]; then sz=$(stat -c %s "$1" 2>/dev/null || echo 0); elif [ "$_STAT_MODE" -eq 2 ]; then sz=$(stat -f %z "$1" 2>/dev/null || echo 0); else sz=$(wc -c < "$1" 2>/dev/null || echo 0); fi; echo "${sz//[[:space:]]/}"; }
 sync_missing_dj_history() {
 local dest="$1" cred="" remote_raw="" smb_err="" remote_dir smb_target list_cmd get_cmd copied=0 smb_rc=0 h missing_list=() smb_host="${DJ_SMB_HOST:-}" smb_share="${DJ_SMB_SHARE:-}" smb_user="${DJ_SMB_USER:-}" smb_pass="${DJ_SMB_PASSWORD:-}"
+# Preferred path: the shared Python helper understands UNC on Windows, rclone
+# everywhere, and smbclient on Linux/macOS. It also fills the local cache the
+# tracklist builder reads. Fall back to smbclient below if it is unavailable.
+local _th_py=""
+if command -v python3 >/dev/null 2>&1 && ! command -v python3 | grep -qi WindowsApps; then _th_py="$(command -v python3)"; elif command -v python >/dev/null 2>&1 && ! command -v python | grep -qi WindowsApps; then _th_py="$(command -v python)"; fi
+if [ -n "$_th_py" ] && [ -f "$SCRIPT_DIR/traktor_history.py" ]; then
+"$_th_py" "$SCRIPT_DIR/traktor_history.py" --sync ${dest:+--dest "$dest"} 2>/dev/null | sed 's/^/ -> /'
+return 0
+fi
 if [ -z "$smb_host" ] && [ -n "${MUSIC_SMB_HOST:-}" ]; then smb_host="$MUSIC_SMB_HOST"; fi
 if [ -z "$smb_host" ] && [ -n "${SMB_DEFAULT_HOST:-}" ]; then smb_host="$SMB_DEFAULT_HOST"; fi
 if [ -z "$smb_user" ] && [ -n "${MUSIC_SMB_USER:-}" ]; then smb_user="$MUSIC_SMB_USER"; fi

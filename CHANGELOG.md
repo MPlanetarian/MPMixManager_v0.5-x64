@@ -9,7 +9,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Tracklists now build from the DJ Mac's Traktor history over SMB, and the
+  host is asked for on a fresh install** (`scripts/traktor_history.py`,
+  `scripts/traktor_history_configure.py`, `scripts/Check_Find_Tracklists.sh`,
+  `Mix_Archive_Manager.sh`, `scripts/Make_SOF_FLAC_CONVERSION.sh`,
+  `tests/test_traktor_history.py`):
+  - **Symptom.** Promoting a tracklist scan on a new Windows install produced
+    hundreds of one-line "Automatic Fallback" files. The history files the
+    tracklists are built from live on the DJ Mac, and nothing in the menu asked
+    for its host, share or login. The old sync used `smbclient`, which Windows
+    does not ship, so the copy silently never happened.
+  - **The source is now a first-class setting.** `scripts/traktor_history.py`
+    resolves host/share/folder from `DJ_HISTORY_SMB_PATH` (a pasted UNC path)
+    or `DJ_SMB_HOST` + `DJ_SMB_SHARE` + `DJ_SMB_HISTORY_DIR`, reads the login
+    from `DJ_SMB_USER` / `DJ_SMB_PASSWORD`, and copies only the missing
+    `history_*.nml` files into `~/.cache/mp-mix-manager/traktor_history`. On
+    Windows it reads the share through its UNC path (using the session the user
+    already has) and falls back to rclone; on Linux and macOS it uses
+    `smbclient`, then rclone.
+  - **It asks for the host.** Tracklist Management (Option 14) gains
+    **9 Configure Traktor History Source** and **10 Sync Traktor History Now**,
+    Manager Settings (Option 35) gains **10 Configure Traktor History Source**
+    with the current host in its label, and asking to scan for missing
+    tracklists on an unconfigured machine offers the setup screen first. The
+    screen accepts the exact path Explorer shows, works out the share and
+    folder from it, verifies that `history_*.nml` files are really there, and
+    only then saves.
+  - **Matching is conservative.** A mix is matched to a session by the
+    date/time in its name, the recording start clock, and the recorded length;
+    a session that is wildly longer than the audio, or a day with several
+    sessions and no start time in the name, is reported as no match instead of
+    attaching the wrong tracklist. UTF-8 track names (Japanese, accented) are
+    written correctly.
+  - **A whole folder is one Python pass.** The scanner used to start one
+    interpreter per FLAC; across 564 mixes on a network archive that could take
+    hours. `--batch-resolve` resolves a folder in a single process.
+
 ### Fixed
+- **`--force` no longer replaces a valid tracklist with a placeholder**
+  (`scripts/Check_Find_Tracklists.sh`, `tests/test_traktor_history.py`):
+  - **Symptom.** Running the scan with `--force` rewrote every tracklist in the
+    archive, and any mix without a matching Traktor session became a one-line
+    "Automatic Fallback" placeholder. On a real archive that cost 108 good
+    tracklists in a single run.
+  - **The fix.** A valid tracklist is now kept untouched even under `--force`;
+    only a placeholder or a broken file is replaced. A placeholder is written
+    only when no tracklist exists at all. The summary now reports "Already had
+    a valid tracklist" alongside the new and placeholder counts.
+- **The tracklist scan follows `MP_CONFIG`** like the rest of the suite, so the
+  per-user config is used instead of whichever `config.env` happened to sit in
+  the working directory.
+
 - **The MP Visualisation window behind the Liquid Player was almost black** (`scripts/liquid_glass_opengl.py`, `scripts/liquid_visualizer_session.py`, `scripts/visualizer_player_bond.py`, `scripts/liquid_player_visualizer.py`, `tests/test_visualizer_brightness_windows.py`):
   - **Symptom.** Opening MP Liquid Player drew a dimmed, near-black scene behind the player, even though the standalone MP Visualizer window shows the same preset at full brightness. Measured offscreen on the same preset, the scene at full brightness is **about 131/255 mean luma**, but the copy the player painted into its own framebuffer was **about 55/255**.
   - **Cause: the player painted its *own* copy over the companion.** The companion MP Visualizer is a separate window, bonded onto the player's exact rectangle. The OpenGL host also drew the scene a second time *inside* its own framebuffer, and that copy keeps the terminal text guard (`uTextGuard`), which lifts dark ink and washes the frame toward a near-black pane (`col *= mix(0.92, 0.42, luma)` plus a 20 % mix to `vec3(0.015, 0.020, 0.034)`). With no text on top of that copy, all the guard did was crush the picture, and hiding the companion while the player was up changed the on-screen picture by **0.0** — proof the dark image came from the player's copy, not the window behind it.

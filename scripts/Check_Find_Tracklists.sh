@@ -6,9 +6,9 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PARENT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-# Source config.env if present
-for cfg in "$SCRIPT_DIR/config.env" "$PARENT_DIR/config.env" "$PWD/config.env" "${MIX_ARCHIVE_DIR:-}/config.env"; do
-    if [ -f "$cfg" ]; then
+# Source config.env if present (MP_CONFIG wins, matching scripts/lib/mp_config.sh)
+for cfg in "${MP_CONFIG:-}" "$SCRIPT_DIR/config.env" "$PARENT_DIR/config.env" "$PWD/config.env" "${MIX_ARCHIVE_DIR:-}/config.env"; do
+    if [ -n "$cfg" ] && [ -f "$cfg" ]; then
         # shellcheck source=/dev/null
         source "$cfg"
         break
@@ -18,8 +18,64 @@ done
 OUTPUT_DIR="${OUTPUT_DIR:-FLAC_CONVERTED_OUTPUTS}"
 ARCHIVE_DIR="${ARCHIVE_DIR:-CONVERTED_WAV_FILES}"
 
-# Direct Local DJ History Directory (Auto-detected across Linux, macOS, and Windows)
+# ------------------------------------------------------------------------------
+# Python resolver for Traktor history files and tracklists
+# ------------------------------------------------------------------------------
+# shellcheck disable=SC1091
+if [ -f "$SCRIPT_DIR/resolve_mp_python.sh" ]; then
+    source "$SCRIPT_DIR/resolve_mp_python.sh"
+    MP_PY_BIN="$(mp_python_bin 2>/dev/null || true)"
+fi
+TRAKTOR_HELPER="$SCRIPT_DIR/traktor_history.py"
+[ -f "$TRAKTOR_HELPER" ] || TRAKTOR_HELPER="$PARENT_DIR/scripts/traktor_history.py"
+TRAKTOR_PY=""
+if [ -n "${MP_PY_BIN:-}" ] && [ -f "$MP_PY_BIN" ]; then
+    TRAKTOR_PY="$MP_PY_BIN"
+elif command -v python3 >/dev/null 2>&1 && ! command -v python3 | grep -qi WindowsApps; then
+    TRAKTOR_PY="$(command -v python3)"
+elif command -v python >/dev/null 2>&1 && ! command -v python | grep -qi WindowsApps; then
+    TRAKTOR_PY="$(command -v python)"
+fi
+traktor_helper() {
+    [ -n "$TRAKTOR_PY" ] && [ -f "$TRAKTOR_HELPER" ] || return 127
+    "$TRAKTOR_PY" "$TRAKTOR_HELPER" "$@" 2>/dev/null | tr -d '\r'
+}
+traktor_history_py() {
+    [ -n "$TRAKTOR_PY" ] && [ -f "$TRAKTOR_HELPER" ] || return 127
+    "$TRAKTOR_PY" "$TRAKTOR_HELPER" "$@"
+}
+# Write a real tracklist for one mix from one history file. The caller has
+# already checked that no valid tracklist exists, so this only ever replaces a
+# placeholder or creates a new file.
+write_tracklist_from_history() {
+    local flac="$1" out="$2" hist="$3" title="${4:-}"
+    [ -n "$TRAKTOR_PY" ] && [ -f "$TRAKTOR_HELPER" ] || return 1
+    [ -f "$flac" ] && [ -f "$hist" ] || return 1
+    traktor_history_py --build-tracklist --flac "$flac" --output "$out" \
+        ${title:+--title "$title"} --history "$hist" --date "$START_TIME" >/dev/null 2>&1
+    [ -f "$out" ] && [ "$(grep -cE '^[0-9]{2}\. ' "$out" 2>/dev/null || echo 0)" -ge 2 ]
+}
+
+# If a Traktor SMB share is configured, pull any new history files down first.
+# This is what lets a fresh Windows install build real tracklists from the DJ
+# Mac without a manual copy.
+TRAKTOR_SYNC_SUMMARY=""
+if [ -n "$TRAKTOR_PY" ] && [ -f "$TRAKTOR_HELPER" ]; then
+    TRAKTOR_SYNC_SUMMARY="$(traktor_helper --sync --max-age 300)"
+    # An unset source is normal on a local-only install; do not alarm the user.
+    case "$TRAKTOR_SYNC_SUMMARY" in
+        *"No Traktor SMB host"*) TRAKTOR_SYNC_SUMMARY="" ;;
+    esac
+fi
+
+# Direct Local DJ History Directory (auto-detected across Linux, macOS, Windows,
+# and the local cache filled by the SMB sync above).
 LOCAL_HISTORY_DIR="${DJ_HISTORY_DIR:-}"
+if [ -z "$LOCAL_HISTORY_DIR" ] || [ ! -d "$LOCAL_HISTORY_DIR" ]; then
+    if [ -n "$TRAKTOR_PY" ] && [ -f "$TRAKTOR_HELPER" ]; then
+        LOCAL_HISTORY_DIR="$(traktor_helper --local-dirs | head -n 1)"
+    fi
+fi
 if [ -z "$LOCAL_HISTORY_DIR" ] || [ ! -d "$LOCAL_HISTORY_DIR" ]; then
     for cand in \
         "${MIX_ARCHIVE_DIR:-$PWD}/DJ 3.11.1/History" \
@@ -43,6 +99,8 @@ fi
 
 START_TIME=$(date '+%Y-%m-%d %H:%M:%S')
 NEW_TRACKLISTS_COUNT=0
+SKIPPED_NO_HISTORY=0
+ALREADY_VALID=0
 total_flacs_audited=0
 
 FORCE_REGENERATE="${FORCE_REGENERATE:-false}"
@@ -350,11 +408,54 @@ for current_out in "${flac_scan_dirs[@]}"; do
 
     echo -e "\nScanning [${#flac_files[@]} mixes] in: $current_out..."
 
+    # Resolve every FLAC in this folder in one Python pass. A per-file call was
+    # fine for a handful of local mixes but crawled across hundreds of files on
+    # a network archive. Nothing is written here: the loop below decides, so
+    # an existing valid tracklist can never be replaced.
+    declare -A HIST_MATCH=()
+    if [ -n "$TRAKTOR_PY" ] && [ -f "$TRAKTOR_HELPER" ]; then
+        local_resolve_tsv="$(traktor_history_py --batch-resolve "$current_out")"
+        while IFS=$'\t' read -r _rf _rp _rc _rconf; do
+            [ -z "$_rf" ] && continue
+            # The last fields may be empty and IFS collapses them, so accept a
+            # match when a history path is present; the count is a hint only.
+            _rc="${_rc%$'\r'}"
+            if [ -n "$_rp" ] && { [ "${_rc:-0}" -ge 2 ] 2>/dev/null || [ -z "$_rc" ]; }; then
+                # Key by the FLAC stem: that is what the loop below has.
+                HIST_MATCH["${_rf%.flac}"]="$_rp"
+            fi
+        done <<< "$local_resolve_tsv"
+    fi
+
     for flac in "${flac_files[@]}"; do
         ((total_flacs_audited++))
         flac_base=$(basename "$flac" .flac)
         tracklist_path="${current_out}/${flac_base}.txt"
-        
+
+        # A valid tracklist is never destroyed, even with --force. FORCE only
+        # allows replacing an existing PLACEHOLDER or a broken file. This guard
+        # is deliberate: an earlier --force run replaced 108 good tracklists
+        # with one-line placeholders because the old code treated every file as
+        # fair game.
+        if [ -f "$tracklist_path" ]; then
+            existing_tracks=$(grep -cE '^[0-9]{2}\. ' "$tracklist_path" 2>/dev/null || echo 0)
+            if [ "${existing_tracks:-0}" -ge 2 ] && ! grep -qF 'Automatic Fallback' "$tracklist_path" 2>/dev/null; then
+                echo " -> Keeping the valid tracklist already present (never overwritten)."
+                ((ALREADY_VALID++))
+                continue
+            fi
+        fi
+
+        # The resolver already found a confident match for this mix.
+        if [ -n "${HIST_MATCH[$flac_base]:-}" ] && [ -f "${HIST_MATCH[$flac_base]}" ]; then
+            if write_tracklist_from_history "$flac" "$tracklist_path" "${HIST_MATCH[$flac_base]}"; then
+                echo " -> Matched DJ history file: $(basename "${HIST_MATCH[$flac_base]}")"
+                echo " -> Tracklist generated successfully."
+                ((NEW_TRACKLISTS_COUNT++))
+                continue
+            fi
+        fi
+
         if [ "$FORCE_REGENERATE" != "true" ] && [ -f "$tracklist_path" ]; then
             track_count=$(grep -cE '^[0-9]{2}\. ' "$tracklist_path" 2>/dev/null || echo 0)
             if [ "$track_count" -ge 2 ]; then
@@ -398,60 +499,106 @@ for current_out in "${flac_scan_dirs[@]}"; do
             extract_date_time "${source_wavs[0]}"
         fi
 
-        matched_history=$(find_matching_history "$session_year" "$session_month" "$session_day" "$session_hour" "$session_min" "$flac_base")
-        
-        # Generate the tracklist header
-        {
-            echo "=================================================="
-            echo "RELEASE INFO & SOURCE MANIFEST"
-            echo "=================================================="
-            echo "Artist:        MPlanetarian"
-            echo "Album:         Stream of Frequency"
-            echo "Title:         $readable_title"
-            echo "Conversion Date: $START_TIME"
-            echo "--------------------------------------------------"
-            echo "Source Files Merged/Converted (${#source_wavs[@]} file(s)):"
-            for w in "${source_wavs[@]}"; do
-                echo " - $w"
-            done
-            echo "=================================================="
-        } > "$tracklist_path"
-        
+        # Preferred resolver already ran in the batch pass. Its match is
+        # authoritative; a miss here is an honest "no history", not a reason to
+        # guess with the loose shell matcher, which used to attach the wrong
+        # history to a mix.
         tracklist_found=false
-        if [ -n "$matched_history" ] && [ -f "$matched_history" ]; then
+        resolution_source=""
+        matched_history=""
+        if [ -n "$TRAKTOR_PY" ] && [ -f "$TRAKTOR_HELPER" ]; then
+            echo " -> No confident history match"
+        fi
+
+        # Older local history trees are only consulted when the module cannot
+        # run at all (no Python).
+        if [ "$tracklist_found" = false ] && { [ -z "$TRAKTOR_PY" ] || [ ! -f "$TRAKTOR_HELPER" ]; }; then
+            matched_history=$(find_matching_history "$session_year" "$session_month" "$session_day" "$session_hour" "$session_min" "$flac_base")
+        fi
+
+        if [ "$tracklist_found" = false ] && [ -n "$matched_history" ] && [ -f "$matched_history" ]; then
+            # Generate the tracklist header
+            {
+                echo "=================================================="
+                echo "RELEASE INFO & SOURCE MANIFEST"
+                echo "=================================================="
+                echo "Artist:        MPlanetarian"
+                echo "Album:         Stream of Frequency"
+                echo "Title:         $readable_title"
+                echo "Conversion Date: $START_TIME"
+                echo "--------------------------------------------------"
+                echo "Source Files Merged/Converted (${#source_wavs[@]} file(s)):"
+                for w in "${source_wavs[@]}"; do
+                    echo " - $w"
+                done
+                echo "Traktor History: $(basename "$matched_history")"
+                echo "=================================================="
+            } > "$tracklist_path"
             echo " -> Matched DJ history file: $(basename "$matched_history")"
             echo "TRACKLIST (Extracted from DJ Database)" >> "$tracklist_path"
             echo "==================================================" >> "$tracklist_path"
-            
-            python3 "$temp_py_parser" "$matched_history" >> "$tracklist_path"
+
+            "${TRAKTOR_PY:-python3}" "$temp_py_parser" "$matched_history" >> "$tracklist_path"
             status=$?
-            
-            if [ $status -eq 0 ] && [ -s "$tracklist_path" ] && [ $(wc -l < "$tracklist_path") -gt 10 ]; then
+
+            if [ $status -eq 0 ] && [ -s "$tracklist_path" ] && [ $(grep -cE '^[0-9]{2}\. ' "$tracklist_path") -ge 2 ]; then
                 tracklist_found=true
+                resolution_source="DJ database ($(basename "$matched_history"))"
                 echo " -> Tracklist generated successfully."
             fi
         fi
-        
+
+        # A placeholder is only ever written when there is no tracklist at all.
+        # An existing valid file was already skipped above, so this cannot
+        # replace real work.
         if [ "$tracklist_found" = false ]; then
-            echo " -> Generating fallback standalone tracklist..."
-            echo "TRACKLIST (Automatic Fallback)" >> "$tracklist_path"
-            echo "==================================================" >> "$tracklist_path"
-            echo "01. Live Mix Session - $readable_title" >> "$tracklist_path"
+            if [ -f "$tracklist_path" ]; then
+                echo " -> No DJ history for this mix; an existing tracklist is left untouched."
+            else
+                echo " -> No DJ history for this mix; writing a placeholder."
+                {
+                    echo "=================================================="
+                    echo "RELEASE INFO & SOURCE MANIFEST"
+                    echo "=================================================="
+                    echo "Artist:        MPlanetarian"
+                    echo "Album:         Stream of Frequency"
+                    echo "Title:         $readable_title"
+                    echo "Conversion Date: $START_TIME"
+                    echo "--------------------------------------------------"
+                    echo "Source Files Merged/Converted (${#source_wavs[@]} file(s)):"
+                    for w in "${source_wavs[@]}"; do
+                        echo " - $w"
+                    done
+                    echo "=================================================="
+                    echo "TRACKLIST (Automatic Fallback)"
+                    echo "=================================================="
+                    echo "01. Live Mix Session - $readable_title"
+                } > "$tracklist_path"
+            fi
         fi
-        
+
         # Mirror to local VFS cache if processing GoogleDrive
         vfs_dest="$HOME/.cache/rclone/vfs/google3/MIX_ARCHIVE/FLAC_CONVERTED_OUTPUTS/${flac_base}.txt"
         if [[ "$current_out" == *"GoogleDrive"* ]] && [ -d "$(dirname "$vfs_dest")" ]; then
             cp -f "$tracklist_path" "$vfs_dest" 2>/dev/null
         fi
-        
-        ((NEW_TRACKLISTS_COUNT++))
+
+        if [ "$tracklist_found" = true ]; then
+            ((NEW_TRACKLISTS_COUNT++))
+        else
+            ((SKIPPED_NO_HISTORY++))
+        fi
     done
 done
 
 echo ""
+if [ -n "${TRAKTOR_SYNC_SUMMARY:-}" ]; then
+    echo "Traktor history sync: $TRAKTOR_SYNC_SUMMARY"
+fi
 echo "=================================================="
 echo "Tracklist search complete across all archives."
 echo "Total FLAC mixes checked:        $total_flacs_audited"
+echo "Already had a valid tracklist:   $ALREADY_VALID"
 echo "New tracklists found and added:  $NEW_TRACKLISTS_COUNT"
+echo "Placeholders (no DJ history):    $SKIPPED_NO_HISTORY"
 echo "=================================================="
