@@ -58,21 +58,15 @@ class TestPlaylistThemeHighlight(unittest.TestCase):
         self.assertIn("0;229;255", pal_ice["highlight"])
 
     def test_theme_aliases_resolution(self):
-        """Verifies that theme aliases from Mix Archive Manager resolve properly."""
-        viz_nord = EqualizerVisualizer(theme="nord")
-        self.assertEqual(viz_nord.theme, "ice_cold")
-
-        viz_dracula = EqualizerVisualizer(theme="dracula")
-        self.assertEqual(viz_dracula.theme, "dreamworlds_neon")
-
-        viz_cyberpunk = EqualizerVisualizer(theme="cyberpunk")
-        self.assertEqual(viz_cyberpunk.theme, "cyber_neon")
-
-        viz_matrix = EqualizerVisualizer(theme="matrix")
-        self.assertEqual(viz_matrix.theme, "phosphor")
-
+        """Verifies that surviving Mix Archive Manager aliases resolve."""
         viz_default = EqualizerVisualizer(theme="dreamworlds")
         self.assertEqual(viz_default.theme, "dreamworlds_ultra")
+
+        viz_mp = EqualizerVisualizer(theme="mplanetarian")
+        self.assertEqual(viz_mp.theme, "dreamworlds_ultra")
+
+        viz_rainbow = EqualizerVisualizer(theme="default")
+        self.assertEqual(viz_rainbow.theme, "dynamic_rainbow_liquid_glass")
 
     def test_playlist_rendering_uses_theme_colors(self):
         """Verifies that playlist selection row does not use hardcoded traffic green in dreamworlds_ultra."""
@@ -180,19 +174,17 @@ class TestPlaylistThemeHighlight(unittest.TestCase):
         self.assertIn(COLOR_NEON_PINK, act_line)
         self.assertNotIn(COLOR_TRAFFIC_GREEN, act_line)
 
-    def test_dreamworlds_liquid_theme_and_aliases(self):
-        """Verifies dreamworlds_liquid theme, aliases, and palette."""
-        for alias in ("dreamworlds_liquid", "mp_dreamworlds_liquid_transparency", "liquid_transparency", "liquid", "glass"):
-            viz = EqualizerVisualizer(theme=alias)
-            self.assertEqual(viz.theme, "dreamworlds_liquid", f"Alias {alias} failed to resolve to dreamworlds_liquid")
-
-        viz = EqualizerVisualizer(theme="dreamworlds_liquid")
-        pal = viz.get_theme_palette()
-        self.assertIn("0;245;255", pal["highlight"])
-        self.assertIn("199;125;255", pal["active"])
-        self.assertIn("72;149;239", pal["border"])
-        self.assertIn("0;245;212", pal["accent"])
-        self.assertEqual(viz.b_col, f"\033[1m{pal['border']}")
+    def test_dynamic_rainbow_theme_and_palette(self):
+        """Dynamic Liquid Glass keeps a full four-colour palette."""
+        viz = EqualizerVisualizer(theme="dynamic_rainbow_liquid_glass")
+        self.assertEqual(viz.theme, "dynamic_rainbow_liquid_glass")
+        # The live palette sweeps with the clock, so assert the resting entry
+        # the sweep is built from (t=0).
+        pal = MP_Audio_Player._THEME_PALETTES["dynamic_rainbow_liquid_glass"]
+        self.assertIn("176;88;255", pal["highlight"])
+        self.assertIn("255;45;142", pal["active"])
+        self.assertIn("0;242;254", pal["accent"])
+        self.assertEqual(viz.b_col, f"\033[1m{viz.get_theme_palette()['border']}")
 
     def test_top_panels_and_playlist_border_color_matching(self):
         """Verifies top title banner box, visualizer box, and playlist box borders all match theme border."""
@@ -229,7 +221,7 @@ class TestPlaylistThemeHighlight(unittest.TestCase):
             "peak_db": -3.0
         }
 
-        for test_theme in ("dreamworlds_liquid", "cosmic_supernova", "dracula", "ice_cold"):
+        for test_theme in ("cosmic_supernova", "sensorium", "ice_cold"):
             ui.visualizer.theme = test_theme
             b_col = ui.visualizer.b_col
             captured_lines = []
@@ -304,7 +296,7 @@ class TestPlaylistThemeHighlight(unittest.TestCase):
                 i += 1
             return found
 
-        for test_theme in ("retro_linux_memories", "dreamworlds_liquid", "retro_studio"):
+        for test_theme in ("retro_linux_memories", "sensorium", "retro_studio"):
             ui.visualizer.theme = test_theme
             pal = ui.visualizer.get_theme_palette()
             border = pal["border"]
@@ -386,7 +378,7 @@ class TestPlaylistThemeHighlight(unittest.TestCase):
         clipped = MP_Audio_Player._boxed_rule("└", "── " + ("Scroll • " * 20), "┘", 24, border)
         self.assertEqual(glyph_colors(clipped)[-1], ("┘", border))
 
-        for test_theme in ("retro_linux_memories", "dreamworlds_liquid", "retro_studio"):
+        for test_theme in ("retro_linux_memories", "sensorium", "retro_studio"):
             ui.visualizer.theme = test_theme
             border = ui.visualizer.get_theme_palette()["border"]
             captured_lines = []
@@ -427,7 +419,7 @@ class TestPlaylistThemeHighlight(unittest.TestCase):
             "position_fmt": "02:00", "duration_fmt": "60:00", "progress_pct": 3.3,
             "volume": 80, "pitch_percent": 0, "levels": [0.5] * 24, "rms_level": 0.1,
         }
-        for test_theme in ("retro_linux_memories", "dreamworlds_liquid", "retro_studio",
+        for test_theme in ("retro_linux_memories", "sensorium", "retro_studio",
                            "into_darkness_void", "the_whitest_white"):
             ui.visualizer.theme = test_theme
             captured = []

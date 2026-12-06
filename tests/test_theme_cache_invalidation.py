@@ -281,7 +281,8 @@ _sync_btop_theme "$CURRENT_THEME"
         self.assertEqual(leftovers, [])
 
     def test_a_theme_without_a_btop_palette_is_left_alone(self):
-        res = self._run("cyberpunk")
+        # Monokai is a real theme with no shipped btop palette.
+        res = self._run("monokai")
         self.assertEqual(res.returncode, 0, res.stderr)
         conf = (self.btop / "btop.conf").read_text(encoding="utf-8")
         self.assertIn('color_theme = "Default"', conf)

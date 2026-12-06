@@ -38,32 +38,25 @@ MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
 # theme -> (menu ink R, G, B). Every value is published by set_theme_colors.
 # Each hue is pulled toward black until it clears 4.5:1 on the still-water
 # field, except where the theme keeps a dark pane of its own. Stream of
-# Frequency, Dynamic Liquid Glass, Cosmic Supernova and Dreamworlds Liquid use
-# dark native fields, so their hues are lightened instead. Dreamworlds, The
-# Matrix, Nord and Solarized now sit on dark panes and use white ink; The
-# Matrix keeps its phosphor green.
+# Frequency, Dynamic Liquid Glass and Cosmic Supernova use dark native
+# fields, so their hues are lightened instead. Dreamworlds and Solarized sit on
+# dark panes and use white ink.
 EXPECTED_INK = {
     "stream_of_frequency": (76, 217, 123),
     "sensorium": (43, 10, 16),
     "dreamworlds": (255, 255, 255),
     "dynamic_rainbow_liquid_glass": (216, 180, 254),
-    "dreamworlds_liquid": (199, 125, 255),
     "dreamworlds_ultra": (80, 67, 95),
     "cosmic_supernova": (224, 86, 253),
     "retro_linux_memories": (255, 183, 20),
     "into_darkness_void_out": (255, 255, 255),
     "retro_terminal": (87, 87, 87),
     "the_whitest_white": (0, 0, 0),
-    "dracula": (77, 73, 88),
-    "nord": (255, 255, 255),
-    "matrix": (57, 255, 20),
     "solarized": (255, 255, 255),
     "tokyo": (144, 42, 11),
     "monokai": (20, 89, 7),
-    "gruvbox": (103, 73, 61),
     "emerald": (7, 91, 33),
     "classic": (99, 86, 35),
-    "cyberpunk": (129, 31, 120),
     "dreamworlds_neon": (129, 12, 151),
     "retro_studio": (99, 77, 11),
     "cyber_neon": (152, 12, 12),
@@ -72,12 +65,11 @@ EXPECTED_INK = {
 }
 
 # The themes whose console pane is black or a dark slate: plain white is the
-# readable ink there. Dreamworlds, The Matrix, Nord and Solarized were moved to
-# such panes on purpose. The Matrix keeps its phosphor green, which is not white.
+# readable ink there. Dreamworlds and Solarized were moved to such panes on
+# purpose.
 LEGIT_WHITE = {
     "into_darkness_void_out",
     "dreamworlds",
-    "nord",
     "solarized",
 }
 

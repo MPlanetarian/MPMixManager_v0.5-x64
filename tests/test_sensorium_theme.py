@@ -101,7 +101,7 @@ class TestSensoriumTheme(unittest.TestCase):
 
     def test_manager_picker_offers_sensorium_without_the_skins(self):
         text = MGR_SH.read_text(encoding="utf-8")
-        self.assertIn("18|Sensorium|", text)
+        self.assertIn("12|Sensorium|", text)
         self.assertNotIn("Liquid Glass Skin", text)
         self.assertNotIn("Cosmic Dreamworlds Radioactive", text)
 

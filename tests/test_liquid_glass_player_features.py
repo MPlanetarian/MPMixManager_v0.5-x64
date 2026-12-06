@@ -444,7 +444,7 @@ class TestLiquidGlassPlayerFeatures(unittest.TestCase):
         pink_default = "\033[38;2;255;20;183m"
         themes = [
             "stream_of_frequency", "dreamworlds_ultra", "dynamic_rainbow_liquid_glass",
-            "cosmic_supernova", "dreamworlds_liquid", "dreamworlds_neon", "retro_studio",
+            "cosmic_supernova", "dreamworlds_neon", "retro_studio",
             "cyber_neon", "phosphor", "ice_cold", "retro_terminal",
             "sensorium", "retro_linux_memories", "the_whitest_white",
             "into_darkness_void_out",
@@ -538,7 +538,7 @@ class TestLiquidGlassPlayerFeatures(unittest.TestCase):
         """The same ink check across the whole theme list."""
         themes = [
             "stream_of_frequency", "dreamworlds_ultra", "dynamic_rainbow_liquid_glass",
-            "cosmic_supernova", "dreamworlds_liquid", "dreamworlds_neon", "retro_studio",
+            "cosmic_supernova", "dreamworlds_neon", "retro_studio",
             "cyber_neon", "phosphor", "ice_cold", "retro_terminal",
             "sensorium", "retro_linux_memories", "into_darkness_void_out",
         ]

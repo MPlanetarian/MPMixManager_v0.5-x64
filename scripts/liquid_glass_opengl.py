@@ -426,7 +426,6 @@ THEME_TEXT = {
     "dreamworlds_ultra": (216, 180, 254),
     "dynamic_rainbow_liquid_glass": (255, 20, 237),
     "cosmic_supernova": (129, 64, 7),
-    "dreamworlds_liquid": (20, 255, 147),
     "dreamworlds_neon": (219, 20, 255),
     "retro_studio": (114, 88, 13),
     "cyber_neon": (255, 20, 20),
@@ -442,12 +441,12 @@ THEME_TEXT = {
     "tokyo": (255, 75, 20),
     "monokai": (56, 255, 20),
     "emerald": (20, 255, 93),
-    "blood_moon": (142, 0, 25),
     # MS Windows 95 GUI: black WindowText on the silver window face, matching
     # the manager's menu ink.
     "ms_windows_95_gui": (0, 0, 0),
     # Apple label graphite on the Golden Gate pinstripe.
     "apple_macos_x_classic": (29, 29, 31),
+    # Deep ruby on the wine-tint pane. The same ink the manager menu uses.
     # The Whitest White paints a white console pane, so its body ink has to be
     # black. It was missing from this table, which meant theme_text_rgb fell
     # through to the pink default and drew pink rows on a white pane.

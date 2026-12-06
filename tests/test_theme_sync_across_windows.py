@@ -72,7 +72,7 @@ class TestSharedThemeFile(unittest.TestCase):
 set_theme_colors dreamworlds_ultra
 sync_theme_from_file || true
 echo "BEFORE:$CURRENT_THEME:$SEL_BAR_R,$SEL_BAR_G,$SEL_BAR_B"
-printf 'dreamworlds_liquid\n' > "$HOME/.config/mix-manager/theme"
+printf 'sensorium\n' > "$HOME/.config/mix-manager/theme"
 sync_theme_from_file && echo CHANGED || echo NOCHANGE
 echo "AFTER:$CURRENT_THEME:$SEL_BAR_R,$SEL_BAR_G,$SEL_BAR_B"
 sync_theme_from_file && echo AGAIN || echo STABLE
@@ -81,7 +81,7 @@ sync_theme_from_file && echo AGAIN || echo STABLE
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("BEFORE:dreamworlds_ultra:166,77,255", res.stdout)
         self.assertIn("CHANGED", res.stdout)
-        self.assertIn("AFTER:dreamworlds_liquid:0,245,255", res.stdout)
+        self.assertIn("AFTER:sensorium:200,255,61", res.stdout)
         # A second tick must not repaint the same file value.
         self.assertIn("STABLE", res.stdout)
 
@@ -109,19 +109,20 @@ second="$(_theme_file_stamp)"
         self.assertFalse(viz.sync_theme_from_file())
 
     def test_player_resolves_manager_aliases_from_the_file(self):
-        self.theme_file.write_text("dracula\n", encoding="utf-8")
+        # "mplanetarian" is a manager-side spelling of Dreamworlds Ultra.
+        self.theme_file.write_text("mplanetarian\n", encoding="utf-8")
         viz = player.EqualizerVisualizer()
-        self.assertEqual(viz.theme, "dreamworlds_neon")
-        self.theme_file.write_text("nord\n", encoding="utf-8")
-        self.assertTrue(viz.sync_theme_from_file())
-        self.assertEqual(viz.theme, "ice_cold")
+        self.assertEqual(viz.theme, "dreamworlds_ultra")
+        self.theme_file.write_text("dreamworlds\n", encoding="utf-8")
+        self.assertFalse(viz.sync_theme_from_file())
+        self.assertEqual(viz.theme, "dreamworlds_ultra")
 
     def test_player_ignores_a_garbage_theme_value(self):
-        self.theme_file.write_text("dreamworlds_liquid\n", encoding="utf-8")
+        self.theme_file.write_text("cosmic_supernova\n", encoding="utf-8")
         viz = player.EqualizerVisualizer()
         self.theme_file.write_text("not_a_theme\n", encoding="utf-8")
         self.assertFalse(viz.sync_theme_from_file())
-        self.assertEqual(viz.theme, "dreamworlds_liquid")
+        self.assertEqual(viz.theme, "cosmic_supernova")
 
 
 class TestSameNavigationBarColour(unittest.TestCase):

@@ -575,13 +575,50 @@ _rainbow_clear_nav() {
           _RAINBOW_NAV_R3 _RAINBOW_NAV_G3 _RAINBOW_NAV_B3 \
           _RAINBOW_NAV_PR _RAINBOW_NAV_PG _RAINBOW_NAV_PB
 }
+# A real interpreter for the hue table. The Windows Store's `python3` alias is
+# not an interpreter: it prints "Python was not found" and exits non-zero, so
+# `command -v python3` alone made _rainbow_arm_tables bail on Windows and the
+# Dynamic Liquid Glass hue table stayed empty. With no table armed, the menu
+# painted the frozen t=0 colours; that is why the rainbow only moved once a
+# window that also runs the sweep (Option 1, the DJ players) took the screen.
+# load_theme() runs before the manager's own resolver block, so this checks the
+# environment first and only falls back to the resolver when it is not loaded.
+_rainbow_python() {
+    local _py="${MP_PY_BIN:-${MP_PYTHON:-}}"
+    case "$_py" in
+        ''|*[Ww]indows[Aa]pps*|python|python3) _py="" ;;
+    esac
+    if [ -z "$_py" ] && declare -F mp_python_bin >/dev/null 2>&1; then
+        _py="$(mp_python_bin 2>/dev/null || true)"
+        _py="${_py//$'\r'/}"
+    fi
+    case "$_py" in
+        ''|*[Ww]indows[Aa]pps*|python|python3) _py="" ;;
+    esac
+    if [ -z "$_py" ]; then
+        # SCRIPT_DIR is set by the manager's header, but a sourced copy (the
+        # tests eval this block on its own) may not have it. Fall back to the
+        # directory holding this file, then to the working tree.
+        local _root="" _c
+        for _root in "${SCRIPT_DIR:-}" "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)" "$PWD"; do
+            [ -n "$_root" ] || continue
+            for _c in "$_root/venv/Scripts/python.exe" "$_root/venv/bin/python3"; do
+                [ -f "$_c" ] && { _py="$_c"; break 2; }
+            done
+        done
+    fi
+    [ -n "$_py" ] && [ -f "$_py" ] || return 1
+    printf '%s\n' "$_py"
+}
 _rainbow_arm_tables() {
     _RAINBOW_ARMED=0
     _RAINBOW_BUCKET=""
     _RAINBOW_FRAME=()
     _rainbow_clear_nav
     [ "${CURRENT_THEME:-}" = "dynamic_rainbow_liquid_glass" ] || return 0
-    command -v python3 >/dev/null 2>&1 || return 0
+    local _rb_py=""
+    _rb_py="$(_rainbow_python 2>/dev/null || true)"
+    [ -n "$_rb_py" ] || return 0
     local _rr _rg _rb _gr _gg _gb _yr _yg _yb _br _bg _bb _mar _mag _mab _cr _cg _cb
     _rainbow_split "$RED" _rr _rg _rb || return 0
     _rainbow_split "$GREEN" _gr _gg _gb || return 0
@@ -593,7 +630,7 @@ _rainbow_arm_tables() {
     _out="$(
         MP_RB="$_rr $_rg $_rb $_gr $_gg $_gb $_yr $_yg $_yb $_br $_bg $_bb $_mar $_mag $_mab $_cr $_cg $_cb" \
         MP_NB="${MENU_NUM_R:-0} ${MENU_NUM_G:-0} ${MENU_NUM_B:-0} ${MENU_INK_R:-0} ${MENU_INK_G:-0} ${MENU_INK_B:-0} ${SEL_BAR_R:-0} ${SEL_BAR_G:-0} ${SEL_BAR_B:-0}" \
-        python3 - <<'PY'
+        "$_rb_py" - <<'PY'
 import colorsys
 import os
 
@@ -694,15 +731,20 @@ _rainbow_tick_menu() {
 }
 # --- end dynamic rainbow cycle ---
 set_theme_colors() {
-local theme_name="${1:-dynamic_rainbow_liquid_glass}"; NC='\033[0m' BOLD='\033[1m' DIM='\033[2m'; case "$theme_name" in stream_of_frequency|stream|frequency|sof|frequency_stream|"Stream of Frequency"|"Stream of Frequency Theme"|"Stream of Frequency [Special Edition]"|"Stream of Frequency MP Mix Manager")
+# WHITE is the header's data ink: the value after a label colon. It was never
+# assigned here, so every ${WHITE} expanded to nothing and the value inherited
+# the terminal's default foreground. A GNU/Linux or macOS terminal defaults to
+# white, so the header read as white; a Windows console defaults to its own
+# grey (~#cccccc), so every value looked washed-out next to the Mac and Linux
+# screenshots. Pin it to true white for every theme, exactly like the glass
+# hosts already do. The label, through the colon, keeps the theme's hue.
+local theme_name="${1:-dynamic_rainbow_liquid_glass}"; NC='\033[0m' BOLD='\033[1m' DIM='\033[2m' WHITE='\033[38;2;255;255;255m'; case "$theme_name" in stream_of_frequency|stream|frequency|sof|frequency_stream|"Stream of Frequency"|"Stream of Frequency Theme"|"Stream of Frequency [Special Edition]"|"Stream of Frequency MP Mix Manager")
 RED='\033[38;2;240;32;24m'; GREEN='\033[38;2;76;217;123m'; YELLOW='\033[38;2;245;237;106m'; BLUE='\033[38;2;48;49;131m'; MAGENTA='\033[38;2;151;79;249m'; CYAN='\033[38;2;0;242;255m'; CURRENT_THEME="stream_of_frequency" ;;
 sensorium|sensorium_interface|"Sensorium"|"Sensorium Interface")
 RED='\033[38;2;94;20;15m'; GREEN='\033[38;2;38;61;0m'; YELLOW='\033[38;2;74;52;0m'; BLUE='\033[38;2;11;47;107m'; MAGENTA='\033[38;2;92;36;0m'; CYAN='\033[38;2;10;58;72m'; CURRENT_THEME="sensorium" ;;
 dreamworlds|mplanetarian_dreamworlds|mplanetarian) RED='\033[38;2;237;37;78m' GREEN='\033[38;2;0;229;255m' YELLOW='\033[38;2;255;170;0m'; BLUE='\033[38;2;155;89;182m' MAGENTA='\033[38;2;150;95;225m' CYAN='\033[38;2;0;193;228m'; CURRENT_THEME="dreamworlds" ;;
 dynamic_rainbow_liquid_glass|dynamic_liquid_glass_rainbow|dynamic_rainbow|rainbow_liquid_glass|rainbow|default|"Dynamic Liquid Glass [Rainbow Colours] (New)"|"Dynamic Liquid Glass [Rainbow Colours]"|"Dynamic Liquid Glass")
 RED='\033[38;2;255;45;142m'; GREEN='\033[38;2;0;242;254m'; YELLOW='\033[38;2;255;215;0m'; BLUE='\033[38;2;90;130;255m'; MAGENTA='\033[38;2;176;88;255m'; CYAN='\033[38;2;0;242;254m'; CURRENT_THEME="dynamic_rainbow_liquid_glass" ;;
-dreamworlds_liquid|mp_dreamworlds_liquid_transparency|liquid_transparency|liquid|glass|"MP Dreamworlds Liquid Transparency"|"MP Dreamworlds Liquid Transparency [Special Edition]")
-RED='\033[38;2;255;75;130m'; GREEN='\033[38;2;0;245;212m'; YELLOW='\033[38;2;255;215;0m'; BLUE='\033[38;2;72;149;239m'; MAGENTA='\033[38;2;199;125;255m'; CYAN='\033[38;2;0;245;255m'; CURRENT_THEME="dreamworlds_liquid" ;;
 dreamworlds_ultra|ultra|dreamworlds_ultra_mp_mix_manager|"Dreamworlds Ultra MP Mix Manager")
 RED='\033[38;2;255;0;0m' GREEN='\033[38;2;0;255;0m' YELLOW='\033[38;2;255;153;51m'; BLUE='\033[38;2;102;102;255m' MAGENTA='\033[38;2;166;77;255m' CYAN='\033[38;2;153;153;255m'; CURRENT_THEME="dreamworlds_ultra" ;;
 cosmic_supernova|supernova|cosmic|cosmic_supernova_mp_mix_manager|"Cosmic Supernova MP Mix Manager"|"Cosmic Supernova"|"Cosmic Supernova [Special]"|"Cosmic Supernova [Special Edition]")
@@ -712,7 +754,7 @@ RED='\033[38;2;217;83;79m'; GREEN='\033[38;2;92;184;92m'; YELLOW='\033[38;2;240;
 into_darkness_void_out|into_darkness|"Into Darkness (Void Out)"|"Into Darkness"|"Void Out")
 RED='\033[38;2;200;200;200m'; GREEN='\033[38;2;200;200;200m'; YELLOW='\033[1;37m'; BLUE='\033[38;2;72;72;72m'; MAGENTA='\033[38;2;200;200;200m'; CYAN='\033[1;37m'; CURRENT_THEME="into_darkness_void_out" ;;
 retro_terminal|unix_terminal|retro_unix|old_style_unix|unix_retro|white_on_black|retro|terminal|vt100|"Old Style Unix Terminal Retro Mode (White on Black)"|"Old Style Unix Terminal Retro Mode"|"Old Style Unix Terminal")
-RED='\033[1;37m' GREEN='\033[1;37m' YELLOW='\033[1;37m'; BLUE='\033[0;37m' MAGENTA='\033[1;37m' CYAN='\033[1;37m'; CURRENT_THEME="retro_terminal" ;; the_whitest_white|whitest_white|whitest|white|"The Whitest White"|"The Whitest White Theme"|"The Whitest White MP Mix Manager") RED='\033[38;2;0;0;0m'; GREEN='\033[38;2;0;0;0m'; YELLOW='\033[38;2;0;0;0m'; BLUE='\033[38;2;0;0;0m'; MAGENTA='\033[38;2;0;0;0m'; CYAN='\033[38;2;0;0;0m'; CURRENT_THEME="the_whitest_white" ;; blood_moon|blood-moon|"blood moon"|crimson|crimson_eclipse|"crimson eclipse"|vampire|blood|blood_ruby|"blood ruby"|bloodmoon|"Blood Moon"|"Blood Moon [Crimson Eclipse]"|"Blood Moon MP Mix Manager") RED='\033[38;2;255;32;64m'; GREEN='\033[38;2;255;90;95m'; YELLOW='\033[38;2;255;154;162m'; BLUE='\033[38;2;180;0;32m'; MAGENTA='\033[38;2;220;20;60m'; CYAN='\033[38;2;255;68;85m'; CURRENT_THEME="blood_moon" ;; ms_windows_95_gui|ms_windows_95|"ms windows 95 gui"|"ms windows 95 gui (nostalgia theme)"|nostalgia|nostalgia_theme|win95|windows_95|windows95|"MS Windows 95 GUI"|"MS Windows 95 GUI (Nostalgia Theme)"|"MS Windows 95"|"Windows 95"|"Win95") RED='\033[38;2;128;0;0m'; GREEN='\033[38;2;0;90;0m'; YELLOW='\033[38;2;107;90;0m'; BLUE='\033[38;2;0;0;128m'; MAGENTA='\033[38;2;128;0;128m'; CYAN='\033[38;2;0;80;80m'; CURRENT_THEME="ms_windows_95_gui" ;; apple_macos_x_classic|macos_x_classic|"apple macos x classic"|"apple macos x classic liquid glass"|"apple macos x classic liquid glass (m)"|golden_gate|"golden gate"|"Apple MacOS X Classic Liquid Glass (M)") RED='\033[38;2;176;32;40m'; GREEN='\033[38;2;20;122;58m'; YELLOW='\033[38;2;120;78;0m'; BLUE='\033[38;2;0;79;158m'; MAGENTA='\033[38;2;18;104;204m'; CYAN='\033[38;2;0;96;148m'; CURRENT_THEME="apple_macos_x_classic" ;; dracula|dreamworlds_neon) RED='\033[38;5;212m' GREEN='\033[38;5;84m' YELLOW='\033[38;5;228m'; BLUE='\033[38;5;62m' MAGENTA='\033[38;5;141m' CYAN='\033[38;5;117m'; CURRENT_THEME="dracula" ;; nord|ice_cold) RED='\033[38;5;167m' GREEN='\033[38;5;108m' YELLOW='\033[38;5;221m'; BLUE='\033[38;5;110m' MAGENTA='\033[38;5;139m' CYAN='\033[38;5;117m'; CURRENT_THEME="nord" ;; matrix|phosphor) RED='\033[38;5;124m' GREEN='\033[38;5;46m' YELLOW='\033[38;5;190m'; BLUE='\033[38;5;29m' MAGENTA='\033[38;5;35m' CYAN='\033[38;5;120m'; CURRENT_THEME="matrix" ;; solarized) RED='\033[38;5;166m' GREEN='\033[38;5;64m' YELLOW='\033[38;5;136m'; BLUE='\033[38;5;33m' MAGENTA='\033[38;5;125m' CYAN='\033[38;5;37m'; CURRENT_THEME="solarized" ;; tokyo) RED='\033[38;5;203m' GREEN='\033[38;5;114m' YELLOW='\033[38;5;222m'; BLUE='\033[38;5;111m' MAGENTA='\033[38;5;176m' CYAN='\033[38;5;73m'; CURRENT_THEME="tokyo" ;; monokai) RED='\033[38;5;197m' GREEN='\033[38;5;148m' YELLOW='\033[38;5;220m'; BLUE='\033[38;5;141m' MAGENTA='\033[38;5;208m' CYAN='\033[38;5;81m'; CURRENT_THEME="monokai" ;; gruvbox|retro_studio) RED='\033[38;5;167m' GREEN='\033[38;5;142m' YELLOW='\033[38;5;214m'; BLUE='\033[38;5;109m' MAGENTA='\033[38;5;175m' CYAN='\033[38;5;108m'; CURRENT_THEME="gruvbox" ;; emerald) RED='\033[38;5;204m' GREEN='\033[38;5;48m' YELLOW='\033[38;5;221m'; BLUE='\033[38;5;31m' MAGENTA='\033[38;5;78m' CYAN='\033[38;5;86m'; CURRENT_THEME="emerald" ;; classic) RED='\033[0;31m' GREEN='\033[0;32m' YELLOW='\033[0;33m'; BLUE='\033[0;34m' MAGENTA='\033[0;35m' CYAN='\033[0;36m'; CURRENT_THEME="classic" ;; cyberpunk|cyber_neon) RED='\033[38;5;196m' GREEN='\033[38;5;48m' YELLOW='\033[38;5;226m'; BLUE='\033[38;5;45m' MAGENTA='\033[38;5;198m' CYAN='\033[38;5;51m'; CURRENT_THEME="cyberpunk" ;; *) RED='\033[38;2;255;45;142m' GREEN='\033[38;2;0;242;254m' YELLOW='\033[38;2;255;215;0m'; BLUE='\033[38;2;90;130;255m' MAGENTA='\033[38;2;176;88;255m' CYAN='\033[38;2;0;242;254m'; CURRENT_THEME="dynamic_rainbow_liquid_glass" ;; esac
+RED='\033[1;37m' GREEN='\033[1;37m' YELLOW='\033[1;37m'; BLUE='\033[0;37m' MAGENTA='\033[1;37m' CYAN='\033[1;37m'; CURRENT_THEME="retro_terminal" ;; the_whitest_white|whitest_white|whitest|white|"The Whitest White"|"The Whitest White Theme"|"The Whitest White MP Mix Manager") RED='\033[38;2;0;0;0m'; GREEN='\033[38;2;0;0;0m'; YELLOW='\033[38;2;0;0;0m'; BLUE='\033[38;2;0;0;0m'; MAGENTA='\033[38;2;0;0;0m'; CYAN='\033[38;2;0;0;0m'; CURRENT_THEME="the_whitest_white" ;; ms_windows_95_gui|ms_windows_95|"ms windows 95 gui"|"ms windows 95 gui (nostalgia theme)"|nostalgia|nostalgia_theme|win95|windows_95|windows95|"MS Windows 95 GUI"|"MS Windows 95 GUI (Nostalgia Theme)"|"MS Windows 95"|"Windows 95"|"Win95") RED='\033[38;2;128;0;0m'; GREEN='\033[38;2;0;90;0m'; YELLOW='\033[38;2;107;90;0m'; BLUE='\033[38;2;0;0;128m'; MAGENTA='\033[38;2;128;0;128m'; CYAN='\033[38;2;0;80;80m'; CURRENT_THEME="ms_windows_95_gui" ;; apple_macos_x_classic|macos_x_classic|"apple macos x classic"|"apple macos x classic liquid glass"|"apple macos x classic liquid glass (m)"|golden_gate|"golden gate"|"Apple MacOS X Classic Liquid Glass (M)") RED='\033[38;2;176;32;40m'; GREEN='\033[38;2;20;122;58m'; YELLOW='\033[38;2;120;78;0m'; BLUE='\033[38;2;0;79;158m'; MAGENTA='\033[38;2;18;104;204m'; CYAN='\033[38;2;0;96;148m'; CURRENT_THEME="apple_macos_x_classic" ;; dreamworlds_neon) RED='\033[38;5;212m' GREEN='\033[38;5;84m' YELLOW='\033[38;5;228m'; BLUE='\033[38;5;62m' MAGENTA='\033[38;5;141m' CYAN='\033[38;5;117m'; CURRENT_THEME="dreamworlds_neon" ;; ice_cold) RED='\033[38;5;167m' GREEN='\033[38;5;108m' YELLOW='\033[38;5;221m'; BLUE='\033[38;5;110m' MAGENTA='\033[38;5;139m' CYAN='\033[38;5;117m'; CURRENT_THEME="ice_cold" ;; phosphor) RED='\033[38;5;124m' GREEN='\033[38;5;46m' YELLOW='\033[38;5;138m'; BLUE='\033[38;5;29m' MAGENTA='\033[38;5;35m' CYAN='\033[38;5;120m'; CURRENT_THEME="phosphor" ;; solarized) RED='\033[38;5;166m' GREEN='\033[38;5;64m' YELLOW='\033[38;5;136m'; BLUE='\033[38;5;33m' MAGENTA='\033[38;5;125m' CYAN='\033[38;5;37m'; CURRENT_THEME="solarized" ;; tokyo) RED='\033[38;5;203m' GREEN='\033[38;5;114m' YELLOW='\033[38;5;222m'; BLUE='\033[38;5;111m' MAGENTA='\033[38;5;176m' CYAN='\033[38;5;73m'; CURRENT_THEME="tokyo" ;; monokai) RED='\033[38;5;197m' GREEN='\033[38;5;148m' YELLOW='\033[38;5;220m'; BLUE='\033[38;5;141m' MAGENTA='\033[38;5;208m' CYAN='\033[38;5;81m'; CURRENT_THEME="monokai" ;; retro_studio) RED='\033[38;5;167m' GREEN='\033[38;5;142m' YELLOW='\033[38;5;214m'; BLUE='\033[38;5;109m' MAGENTA='\033[38;5;175m' CYAN='\033[38;5;108m'; CURRENT_THEME="retro_studio" ;; emerald) RED='\033[38;5;204m' GREEN='\033[38;5;48m' YELLOW='\033[38;5;221m'; BLUE='\033[38;5;31m' MAGENTA='\033[38;5;78m' CYAN='\033[38;5;86m'; CURRENT_THEME="emerald" ;; classic) RED='\033[0;31m' GREEN='\033[0;32m' YELLOW='\033[0;33m'; BLUE='\033[0;34m' MAGENTA='\033[0;35m' CYAN='\033[0;36m'; CURRENT_THEME="classic" ;; cyber_neon) RED='\033[38;5;196m' GREEN='\033[38;5;48m' YELLOW='\033[38;5;226m'; BLUE='\033[38;5;45m' MAGENTA='\033[38;5;198m' CYAN='\033[38;5;51m'; CURRENT_THEME="cyber_neon" ;; *) RED='\033[38;2;255;45;142m' GREEN='\033[38;2;0;242;254m' YELLOW='\033[38;2;255;215;0m'; BLUE='\033[38;2;90;130;255m' MAGENTA='\033[38;2;176;88;255m' CYAN='\033[38;2;0;242;254m'; CURRENT_THEME="dynamic_rainbow_liquid_glass" ;; esac
 # Bracketed menu numbers [ 0]. Each theme keeps its own hue. The shared
 # light-blue cyan is not reused, so changing theme always changes this colour.
 _menu_id="${theme_name}"
@@ -721,7 +763,6 @@ stream|frequency|sof|frequency_stream|stream_of_frequency|"Stream of Frequency"|
 sensorium|sensorium_interface|"Sensorium"|"Sensorium Interface") _menu_id=sensorium ;;
 mplanetarian_dreamworlds|mplanetarian|dreamworlds) _menu_id=dreamworlds ;;
 dynamic_liquid_glass_rainbow|dynamic_rainbow|rainbow_liquid_glass|rainbow|dynamic_rainbow_liquid_glass|default|"Dynamic Liquid Glass"|"Dynamic Liquid Glass [Rainbow Colours]"|"Dynamic Liquid Glass [Rainbow Colours] (New)") _menu_id=dynamic_rainbow_liquid_glass ;;
-mp_dreamworlds_liquid_transparency|liquid_transparency|liquid|glass|dreamworlds_liquid|"MP Dreamworlds Liquid Transparency"|"MP Dreamworlds Liquid Transparency [Special Edition]") _menu_id=dreamworlds_liquid ;;
 ultra|dreamworlds_ultra_mp_mix_manager|dreamworlds_ultra|"Dreamworlds Ultra MP Mix Manager") _menu_id=dreamworlds_ultra ;;
 supernova|cosmic|cosmic_supernova_mp_mix_manager|cosmic_supernova|"Cosmic Supernova"|"Cosmic Supernova MP Mix Manager"|"Cosmic Supernova [Special]"|"Cosmic Supernova [Special Edition]") _menu_id=cosmic_supernova ;;
 retro_linux|linux_memories|retro-linux-memories|retro-linux|linux|veracrypt|retrolinux|charcoal_vault|charcoal|veracrypt_dark|vault|dark_vault|retro_linux_memories|"Retro Linux Memories"|"Retro Linux Memories [GTK / VeraCrypt Dark Slate]"|"Charcoal Vault"|"Charcoal Vault (VeraCrypt Dark)") _menu_id=retro_linux_memories ;;
@@ -732,27 +773,21 @@ ice_cold) _menu_id=ice_cold ;;
 phosphor) _menu_id=phosphor ;;
 retro_studio) _menu_id=retro_studio ;;
 cyber_neon) _menu_id=cyber_neon ;;
-dracula) _menu_id=dracula ;;
-nord) _menu_id=nord ;;
-matrix) _menu_id=matrix ;;
 solarized) _menu_id=solarized ;;
 tokyo) _menu_id=tokyo ;;
 monokai) _menu_id=monokai ;;
-gruvbox) _menu_id=gruvbox ;;
 emerald) _menu_id=emerald ;;
 classic) _menu_id=classic ;;
-blood_moon|blood-moon|"blood moon"|crimson|crimson_eclipse|"crimson eclipse"|vampire|blood|blood_ruby|"blood ruby"|bloodmoon|"Blood Moon"|"Blood Moon [Crimson Eclipse]"|"Blood Moon MP Mix Manager") _menu_id=blood_moon ;;
 the_whitest_white|whitest_white|whitest|white|"The Whitest White"|"The Whitest White Theme"|"The Whitest White MP Mix Manager") _menu_id=the_whitest_white ;;
 ms_windows_95_gui|ms_windows_95|"ms windows 95 gui"|"ms windows 95 gui (nostalgia theme)"|nostalgia|nostalgia_theme|win95|windows_95|windows95|"MS Windows 95 GUI"|"MS Windows 95 GUI (Nostalgia Theme)"|"MS Windows 95"|"Windows 95"|"Win95") _menu_id=ms_windows_95_gui ;;
 apple_macos_x_classic|macos_x_classic|"apple macos x classic"|"apple macos x classic liquid glass"|"apple macos x classic liquid glass (m)"|golden_gate|"golden gate"|"Apple MacOS X Classic Liquid Glass (M)") _menu_id=apple_macos_x_classic ;;
-cyberpunk) _menu_id=cyberpunk ;; *) _menu_id=dynamic_rainbow_liquid_glass ;;
+*) _menu_id=dynamic_rainbow_liquid_glass ;;
 esac
 case "$_menu_id" in
 stream_of_frequency) _mr=76; _mg=217; _mb=123 ;;
 dreamworlds_ultra) _mr=80; _mg=67; _mb=95 ;;
 dynamic_rainbow_liquid_glass) _mr=255; _mg=45; _mb=142 ;;
 cosmic_supernova) _mr=224; _mg=86; _mb=253 ;;
-dreamworlds_liquid) _mr=199; _mg=125; _mb=255 ;;
 dreamworlds_neon) _mr=129; _mg=12; _mb=151 ;;
 retro_studio) _mr=99; _mg=77; _mb=11 ;;
 cyber_neon) _mr=152; _mg=12; _mb=12 ;;
@@ -763,17 +798,11 @@ sensorium) _mr=92; _mg=36; _mb=0 ;;
 retro_linux_memories) _mr=255; _mg=183; _mb=20 ;;
 into_darkness_void_out) _mr=255; _mg=255; _mb=255 ;;
 dreamworlds) _mr=150; _mg=95; _mb=225 ;;
-cyberpunk) _mr=139; _mg=0; _mb=126 ;;
-dracula) _mr=152; _mg=12; _mb=45 ;;
-nord) _mr=136; _mg=192; _mb=208 ;;
-matrix) _mr=57; _mg=255; _mb=20 ;;
 solarized) _mr=253; _mg=246; _mb=227 ;;
 tokyo) _mr=144; _mg=42; _mb=11 ;;
 monokai) _mr=20; _mg=89; _mb=7 ;;
-gruvbox) _mr=138; _mg=53; _mb=15 ;;
 emerald) _mr=7; _mg=91; _mb=33 ;;
 classic) _mr=99; _mg=86; _mb=35 ;;
-blood_moon) _mr=137; _mg=17; _mb=34 ;;
 the_whitest_white) _mr=0; _mg=0; _mb=0 ;;
 ms_windows_95_gui) _mr=0; _mg=0; _mb=128 ;;
 apple_macos_x_classic) _mr=0; _mg=79; _mb=158 ;;
@@ -797,7 +826,6 @@ stream_of_frequency) _ir=76; _ig=217; _ib=123 ;;
 dreamworlds_ultra) _ir=80; _ig=67; _ib=95 ;;
 dynamic_rainbow_liquid_glass) _ir=216; _ig=180; _ib=254 ;;
 cosmic_supernova) _ir=224; _ig=86; _ib=253 ;;
-dreamworlds_liquid) _ir=199; _ig=125; _ib=255 ;;
 dreamworlds_neon) _ir=129; _ig=12; _ib=151 ;;
 retro_studio) _ir=99; _ig=77; _ib=11 ;;
 cyber_neon) _ir=152; _ig=12; _ib=12 ;;
@@ -808,17 +836,11 @@ sensorium) _ir=43; _ig=10; _ib=16 ;;
 retro_linux_memories) _ir=255; _ig=183; _ib=20 ;;
 into_darkness_void_out) _ir=255; _ig=255; _ib=255 ;;
 dreamworlds) _ir=255; _ig=255; _ib=255 ;;
-cyberpunk) _ir=129; _ig=31; _ib=120 ;;
-dracula) _ir=77; _ig=73; _ib=88 ;;
-nord) _ir=255; _ig=255; _ib=255 ;;
-matrix) _ir=57; _ig=255; _ib=20 ;;
 solarized) _ir=255; _ig=255; _ib=255 ;;
 tokyo) _ir=144; _ig=42; _ib=11 ;;
 monokai) _ir=20; _ig=89; _ib=7 ;;
-gruvbox) _ir=103; _ig=73; _ib=61 ;;
 emerald) _ir=7; _ig=91; _ib=33 ;;
 classic) _ir=99; _ig=86; _ib=35 ;;
-blood_moon) _ir=142; _ig=0; _ib=25 ;;
 the_whitest_white) _ir=0; _ig=0; _ib=0 ;;
 ms_windows_95_gui) _ir=0; _ig=0; _ib=0 ;;
 apple_macos_x_classic) _ir=29; _ig=29; _ib=31 ;;
@@ -850,7 +872,6 @@ the_whitest_white) SEL_BAR_R=255; SEL_BAR_G=255; SEL_BAR_B=255 ;;
 dreamworlds_ultra) SEL_BAR_R=166; SEL_BAR_G=77; SEL_BAR_B=255 ;;
 dynamic_rainbow_liquid_glass) SEL_BAR_R=176; SEL_BAR_G=88; SEL_BAR_B=255 ;;
 cosmic_supernova) SEL_BAR_R=224; SEL_BAR_G=86; SEL_BAR_B=253 ;;
-dreamworlds_liquid) SEL_BAR_R=0; SEL_BAR_G=245; SEL_BAR_B=255 ;;
 dreamworlds_neon) SEL_BAR_R=0; SEL_BAR_G=229; SEL_BAR_B=255 ;;
 retro_studio) SEL_BAR_R=241; SEL_BAR_G=196; SEL_BAR_B=15 ;;
 cyber_neon) SEL_BAR_R=76; SEL_BAR_G=201; SEL_BAR_B=240 ;;
@@ -861,13 +882,7 @@ sensorium) SEL_BAR_R=200; SEL_BAR_G=255; SEL_BAR_B=61 ;;
 retro_linux_memories) SEL_BAR_R=91; SEL_BAR_G=134; SEL_BAR_B=187 ;;
 into_darkness_void_out) SEL_BAR_R=255; SEL_BAR_G=255; SEL_BAR_B=255 ;;
 dreamworlds) SEL_BAR_R=166; SEL_BAR_G=77; SEL_BAR_B=255 ;;
-cyberpunk) SEL_BAR_R=76; SEL_BAR_G=201; SEL_BAR_B=240 ;;
-dracula) SEL_BAR_R=0; SEL_BAR_G=229; SEL_BAR_B=255 ;;
-nord) SEL_BAR_R=0; SEL_BAR_G=229; SEL_BAR_B=255 ;;
-matrix) SEL_BAR_R=57; SEL_BAR_G=255; SEL_BAR_B=20 ;;
-gruvbox) SEL_BAR_R=241; SEL_BAR_G=196; SEL_BAR_B=15 ;;
 classic) SEL_BAR_R=255; SEL_BAR_G=255; SEL_BAR_B=255 ;;
-blood_moon) SEL_BAR_R=255; SEL_BAR_G=32; SEL_BAR_B=64 ;;
 ms_windows_95_gui) SEL_BAR_R=0; SEL_BAR_G=0; SEL_BAR_B=128 ;;
 apple_macos_x_classic) SEL_BAR_R=26; SEL_BAR_G=100; SEL_BAR_B=196 ;;
 *) SEL_BAR_R=166; SEL_BAR_G=77; SEL_BAR_B=255 ;;
@@ -893,7 +908,6 @@ the_whitest_white) THEME_BG_R=203; THEME_BG_G=211; THEME_BG_B=225; THEME_FG_R=0;
 dreamworlds_ultra) THEME_BG_R=186; THEME_BG_G=180; THEME_BG_B=220 ;;
 dynamic_rainbow_liquid_glass) THEME_BG_R=20; THEME_BG_G=12; THEME_BG_B=32 ;;
 cosmic_supernova) THEME_BG_R=10; THEME_BG_G=8; THEME_BG_B=20 ;;
-dreamworlds_liquid) THEME_BG_R=6; THEME_BG_G=20; THEME_BG_B=28 ;;
 dreamworlds_neon) THEME_BG_R=174; THEME_BG_G=190; THEME_BG_B=220 ;;
 retro_studio) THEME_BG_R=203; THEME_BG_G=195; THEME_BG_B=178 ;;
 cyber_neon) THEME_BG_R=185; THEME_BG_G=186; THEME_BG_B=215 ;;
@@ -904,17 +918,11 @@ sensorium) THEME_BG_R=195; THEME_BG_G=196; THEME_BG_B=191 ;;
 retro_linux_memories) THEME_BG_R=45; THEME_BG_G=45; THEME_BG_B=45 ;;
 into_darkness_void_out) THEME_BG_R=0; THEME_BG_G=0; THEME_BG_B=0 ;;
 dreamworlds) THEME_BG_R=0; THEME_BG_G=0; THEME_BG_B=0 ;;
-cyberpunk) THEME_BG_R=185; THEME_BG_G=186; THEME_BG_B=215 ;;
-dracula) THEME_BG_R=174; THEME_BG_G=190; THEME_BG_B=220 ;;
-nord) THEME_BG_R=46; THEME_BG_G=52; THEME_BG_B=64 ;;
-matrix) THEME_BG_R=0; THEME_BG_G=0; THEME_BG_B=0 ;;
 solarized) THEME_BG_R=140; THEME_BG_G=105; THEME_BG_B=0 ;;
 tokyo) THEME_BG_R=194; THEME_BG_G=190; THEME_BG_B=217 ;;
 monokai) THEME_BG_R=193; THEME_BG_G=189; THEME_BG_B=199 ;;
-gruvbox) THEME_BG_R=203; THEME_BG_G=195; THEME_BG_B=178 ;;
 emerald) THEME_BG_R=158; THEME_BG_G=201; THEME_BG_B=202 ;;
 classic) THEME_BG_R=199; THEME_BG_G=207; THEME_BG_B=221 ;;
-blood_moon) THEME_BG_R=204; THEME_BG_G=169; THEME_BG_B=188 ;;
 ms_windows_95_gui) THEME_BG_R=192; THEME_BG_G=192; THEME_BG_B=192 ;;
 apple_macos_x_classic) THEME_BG_R=228; THEME_BG_G=238; THEME_BG_B=248 ;;
 *) THEME_BG_R=186; THEME_BG_G=180; THEME_BG_B=220 ;;
@@ -934,9 +942,9 @@ if [ "${_menu_id:-}" = "the_whitest_white" ]; then
 elif [ "${MP_LIQUID_GLASS:-0}" != "1" ] && [ "${MP_GUI_SESSION:-0}" != "1" ]; then
     if [ "${_menu_id:-}" = "into_darkness_void_out" ] || [ "${_menu_id:-}" = "retro_linux_memories" ] \
         || [ "${_menu_id:-}" = "stream_of_frequency" ] || [ "${_menu_id:-}" = "dynamic_rainbow_liquid_glass" ] \
-        || [ "${_menu_id:-}" = "cosmic_supernova" ] || [ "${_menu_id:-}" = "dreamworlds_liquid" ] \
-        || [ "${_menu_id:-}" = "dreamworlds" ] || [ "${_menu_id:-}" = "matrix" ] \
-        || [ "${_menu_id:-}" = "nord" ] || [ "${_menu_id:-}" = "solarized" ]; then
+        || [ "${_menu_id:-}" = "cosmic_supernova" ] \
+        || [ "${_menu_id:-}" = "dreamworlds" ] \
+        || [ "${_menu_id:-}" = "solarized" ]; then
         THEME_FG_R=255; THEME_FG_G=255; THEME_FG_B=255
         MENU_WHITE="\033[38;2;255;255;255m"
     else
@@ -3641,7 +3649,6 @@ local -a _cycle=(
     dreamworlds_ultra
     dynamic_rainbow_liquid_glass
     cosmic_supernova
-    dreamworlds_liquid
     dreamworlds_neon
     retro_studio
     cyber_neon
@@ -3652,7 +3659,6 @@ local -a _cycle=(
     retro_linux_memories
     the_whitest_white
     into_darkness_void_out
-    blood_moon
     ms_windows_95_gui
     apple_macos_x_classic
 )
@@ -3660,13 +3666,7 @@ local cur="${CURRENT_THEME:-}"
 case "$cur" in
     dreamworlds|mplanetarian_dreamworlds|mplanetarian) cur="dreamworlds_ultra" ;;
     default) cur="dynamic_rainbow_liquid_glass" ;;
-    cyberpunk) cur="cyber_neon" ;;
-    dracula) cur="dreamworlds_neon" ;;
-    nord) cur="ice_cold" ;;
-    matrix) cur="phosphor" ;;
-    gruvbox) cur="retro_studio" ;;
     classic) cur="retro_terminal" ;;
-    blood_moon|blood-moon|crimson|vampire) cur="blood_moon" ;;
     ms_windows_95_gui|ms_windows_95|windows_95|windows95|win95|nostalgia) cur="ms_windows_95_gui" ;;
     apple_macos_x_classic|macos_x_classic|golden_gate) cur="apple_macos_x_classic" ;;
 esac
@@ -3689,7 +3689,6 @@ case "$th" in
     stream_of_frequency)   tn="Stream_of_Frequency_MP_Mix_Manager" ;;
     sensorium)             tn="Sensorium_MP_Mix_Manager" ;;
     retro_linux_memories)  tn="Retro_Linux_Memories_MP_Mix_Manager" ;;
-    blood_moon)            tn="Blood_Moon_MP_Mix_Manager" ;;
     ms_windows_95_gui)     tn="MS_Windows_95_GUI_MP_Mix_Manager" ;;
     apple_macos_x_classic) tn="Apple_MacOS_X_Classic_Liquid_Glass_M_MP_Mix_Manager" ;;
     the_whitest_white)     tn="The_Whitest_White_MP_Mix_Manager" ;;
@@ -9015,58 +9014,44 @@ manage_themes() {
 # dark chip keeps that white readable on the light tints and the dark panes.
 local _tw=$'\033[1;48;2;20;20;28;38;2;255;255;255m'
 while true; do
-    local m1="" m2="" m3="" m4="" m5="" m6="" m7="" m8="" m9="" m10="" m11="" m12="" m13="" m14="" m15="" m16="" m17="" m18="" m19="" m20="" m21="" m22="" m23="" m24=""
+    local m1="" m2="" m3="" m4="" m5="" m6="" m7="" m8="" m9="" m10="" m11="" m12="" m13="" m14="" m15="" m16="" m17=""
     case "$CURRENT_THEME" in
         dreamworlds)                    m1=" ${_tw}★ ACTIVE${NC}" ;;
         dreamworlds_ultra)              m2=" ${_tw}★ ACTIVE (DEFAULT)${NC}" ;;
-        cyberpunk)                      m3=" ${_tw}★ ACTIVE${NC}" ;;
-        dracula)                        m4=" ${_tw}★ ACTIVE${NC}" ;;
-        nord)                           m5=" ${_tw}★ ACTIVE${NC}" ;;
-        matrix)                         m6=" ${_tw}★ ACTIVE${NC}" ;;
-        solarized)                      m7=" ${_tw}★ ACTIVE${NC}" ;;
-        tokyo)                          m8=" ${_tw}★ ACTIVE${NC}" ;;
-        monokai)                        m9=" ${_tw}★ ACTIVE${NC}" ;;
-        gruvbox)                        m10=" ${_tw}★ ACTIVE${NC}" ;;
-        emerald)                        m11=" ${_tw}★ ACTIVE${NC}" ;;
-        classic)                        m12=" ${_tw}★ ACTIVE${NC}" ;;
-        cosmic_supernova)               m13=" ${_tw}★ ACTIVE (SPECIAL)${NC}" ;;
-        retro_terminal)                 m14=" ${_tw}★ ACTIVE (RETRO)${NC}" ;;
-        dreamworlds_liquid)             m15=" ${_tw}★ ACTIVE (LIQUID GLASS)${NC}" ;;
-        dynamic_rainbow_liquid_glass)   m16=" ${_tw}★ ACTIVE (DYNAMIC RAINBOW)${NC}" ;;
-        stream_of_frequency)            m17=" ${_tw}★ ACTIVE (STREAM OF FREQUENCY)${NC}" ;;
-        sensorium)                      m18=" ${_tw}★ ACTIVE (SENSORIUM)${NC}" ;;
-        retro_linux_memories)           m19=" ${_tw}★ ACTIVE (RETRO LINUX)${NC}" ;;
-        the_whitest_white)              m20=" ${_tw}★ ACTIVE (WHITEST WHITE)${NC}" ;;
-        blood_moon)                     m21=" ${_tw}★ ACTIVE (BLOOD MOON)${NC}" ;;
-        into_darkness_void_out)         m22=" ${_tw}★ ACTIVE (INTO DARKNESS)${NC}" ;;
-        ms_windows_95_gui)              m23=" ${_tw}★ ACTIVE (WINDOWS 95)${NC}" ;;
-        apple_macos_x_classic)          m24=" ${_tw}★ ACTIVE (MAC OS X)${NC}" ;;
+        solarized)                      m3=" ${_tw}★ ACTIVE${NC}" ;;
+        tokyo)                          m4=" ${_tw}★ ACTIVE${NC}" ;;
+        monokai)                        m5=" ${_tw}★ ACTIVE${NC}" ;;
+        emerald)                        m6=" ${_tw}★ ACTIVE${NC}" ;;
+        classic)                        m7=" ${_tw}★ ACTIVE${NC}" ;;
+        cosmic_supernova)               m8=" ${_tw}★ ACTIVE (SPECIAL)${NC}" ;;
+        retro_terminal)                 m9=" ${_tw}★ ACTIVE (RETRO)${NC}" ;;
+        dynamic_rainbow_liquid_glass)   m10=" ${_tw}★ ACTIVE (DYNAMIC RAINBOW)${NC}" ;;
+        stream_of_frequency)            m11=" ${_tw}★ ACTIVE (STREAM OF FREQUENCY)${NC}" ;;
+        sensorium)                      m12=" ${_tw}★ ACTIVE (SENSORIUM)${NC}" ;;
+        retro_linux_memories)           m13=" ${_tw}★ ACTIVE (RETRO LINUX)${NC}" ;;
+        the_whitest_white)              m14=" ${_tw}★ ACTIVE (WHITEST WHITE)${NC}" ;;
+        into_darkness_void_out)         m15=" ${_tw}★ ACTIVE (INTO DARKNESS)${NC}" ;;
+        ms_windows_95_gui)              m16=" ${_tw}★ ACTIVE (WINDOWS 95)${NC}" ;;
+        apple_macos_x_classic)          m17=" ${_tw}★ ACTIVE (MAC OS X)${NC}" ;;
     esac
     local opts=(
         "1|MPlanetarian Dreamworlds|[Sweet Hot Pink, Electric Cyan, Lavender & Violet]${m1}"
         "2|Dreamworlds Ultra MP Mix Manager|[BTOP HotPurpleTrafficLight: Hot Purple, Indigo & Traffic Light RGB]${m2}"
-        "3|Cyberpunk|[Neon Hot Pink, Electric Cyan & High-Volt Yellow]${m3}"
-        "4|Dracula|[Vampiric Purple, Neon Green & Coral Pink]${m4}"
-        "5|Nord|[Arctic Slate, Frost Polar Ice & Sage Aurora]${m5}"
-        "6|The Matrix|[Pure Phosphor Green, Terminal Crimson & Mint]${m6}"
-        "7|Solarized|[Warm Amber, Solar Yellow, Cyan & Terracotta]${m7}"
-        "8|Tokyo Night|[Deep Violet, Lavender, Soft Blue & Coral]${m8}"
-        "9|Monokai|[Electric Pink, Tangerine, Lime & Vivid Blue]${m9}"
-        "10|Gruvbox|[Retro Warm Earth, Dusty Rose, Rust & Gold]${m10}"
-        "11|Emerald Isle|[Deep Ocean, Spring Emerald & Mint Cyan]${m11}"
-        "12|Classic ANSI|[Standard 16-Color Terminal Fallback]${m12}"
-        "13|Cosmic Supernova [Special Edition]|[Supernova Crimson, Aurora Mint, Solar Gold & Nebula Orchid]${m13}"
-        "14|Old Style Unix Terminal Retro Mode (White on Black)|[Monochrome VT100: White Text Only on Black Background]${m14}"
-        "15|MP Dreamworlds Liquid Transparency [Special Edition]|[Deep Liquid Ocean Glass, Crystalline Aqua, Seafoam Mint & Liquid Amethyst]${m15}"
-        "16|Dynamic Liquid Glass [Rainbow Colours] [Default] (New)|[Dynamic Rainbow Liquid Glass • ±9% Breathing Transparency • 6-Second Cycle]${m16}"
-        "17|Stream of Frequency [Special Edition]|[Electric Cyan, Frequency Mint, Solar Gold & Stream Indigo]${m17}"
-        "18|Sensorium|[Bright Tangerine, Acid Chartreuse & Electric Azure • Light Coral Pane]${m18}"
-        "19|Retro Linux Memories [GTK / VeraCrypt Dark Slate]|[Classic Retro Linux GTK Dark Slate, VeraCrypt Blue Selection & Beveled Steel]${m19}"
-        "20|The Whitest White|[Pure white pane, black ink, black menu numbers]${m20}"
-        "21|Blood Moon [Crimson Eclipse]|[Vivid Blood Crimson, Scarlet & Dark Ruby Wine Pane]${m21}"
-        "22|Into Darkness (Void Out)|[Void-out black pane, white ink • MP Liquid Mixer default]${m22}"
-        "23|MS Windows 95 GUI (Nostalgia Theme)|[Win95 Title-Bar Navy, Desktop Teal & Silver Window Face]${m23}"
-        "24|Apple MacOS X Classic Liquid Glass (M)|[Golden Gate Window • Aqua Gel Selection • Traffic Lights • Liquid-Glass Pinstripe]${m24}"
+        "3|Solarized|[Warm Amber, Solar Yellow, Cyan & Terracotta]${m3}"
+        "4|Tokyo Night|[Deep Violet, Lavender, Soft Blue & Coral]${m4}"
+        "5|Monokai|[Electric Pink, Tangerine, Lime & Vivid Blue]${m5}"
+        "6|Emerald Isle|[Deep Ocean, Spring Emerald & Mint Cyan]${m6}"
+        "7|Classic ANSI|[Standard 16-Color Terminal Fallback]${m7}"
+        "8|Cosmic Supernova [Special Edition]|[Supernova Crimson, Aurora Mint, Solar Gold & Nebula Orchid]${m8}"
+        "9|Old Style Unix Terminal Retro Mode (White on Black)|[Monochrome VT100: White Text Only on Black Background]${m9}"
+        "10|Dynamic Liquid Glass [Rainbow Colours] [Default] (New)|[Dynamic Rainbow Liquid Glass • ±9% Breathing Transparency • 6-Second Cycle]${m10}"
+        "11|Stream of Frequency [Special Edition]|[Electric Cyan, Frequency Mint, Solar Gold & Stream Indigo]${m11}"
+        "12|Sensorium|[Bright Tangerine, Acid Chartreuse & Electric Azure • Light Coral Pane]${m12}"
+        "13|Retro Linux Memories [GTK / VeraCrypt Dark Slate]|[Classic Retro Linux GTK Dark Slate, VeraCrypt Blue Selection & Beveled Steel]${m13}"
+        "14|The Whitest White|[Pure white pane, black ink, black menu numbers]${m14}"
+        "15|Into Darkness (Void Out)|[Void-out black pane, white ink • MP Liquid Mixer default]${m15}"
+        "16|MS Windows 95 GUI (Nostalgia Theme)|[Win95 Title-Bar Navy, Desktop Teal & Silver Window Face]${m16}"
+        "17|Apple MacOS X Classic Liquid Glass (M)|[Golden Gate Window • Aqua Gel Selection • Traffic Lights • Liquid-Glass Pinstripe]${m17}"
         "0|Return to Main Menu|(or Esc / q)"
     )
     run_interactive_submenu "Themes & Color Palette Switcher" "  ${_tw}Current Active Theme: ${CURRENT_THEME}${NC}\n" opts 0
@@ -9076,49 +9061,35 @@ while true; do
             save_theme "dreamworlds"; echo -e "\n${_tw}✓ Theme switched to MPlanetarian Dreamworlds!${NC}"; sleep 0.8 ;;
         2|ultra|dreamworlds_ultra|hotpurple|trafficlight|"dreamworlds ultra"|"Dreamworlds Ultra MP Mix Manager")
             save_theme "dreamworlds_ultra"; echo -e "\n${_tw}✓ Theme switched to Dreamworlds Ultra MP Mix Manager!${NC}"; sleep 0.8 ;;
-        3|cyberpunk)
-            save_theme "cyberpunk"; echo -e "\n${_tw}✓ Theme switched to Cyberpunk!${NC}"; sleep 0.8 ;;
-        4|dracula)
-            save_theme "dracula"; echo -e "\n${_tw}✓ Theme switched to Dracula!${NC}"; sleep 0.8 ;;
-        5|nord)
-            save_theme "nord"; echo -e "\n${_tw}✓ Theme switched to Nord!${NC}"; sleep 0.8 ;;
-        6|matrix)
-            save_theme "matrix"; echo -e "\n${_tw}✓ Theme switched to The Matrix!${NC}"; sleep 0.8 ;;
-        7|solarized)
+        3|solarized)
             save_theme "solarized"; echo -e "\n${_tw}✓ Theme switched to Solarized!${NC}"; sleep 0.8 ;;
-        8|tokyo)
+        4|tokyo)
             save_theme "tokyo"; echo -e "\n${_tw}✓ Theme switched to Tokyo Night!${NC}"; sleep 0.8 ;;
-        9|monokai)
+        5|monokai)
             save_theme "monokai"; echo -e "\n${_tw}✓ Theme switched to Monokai!${NC}"; sleep 0.8 ;;
-        10|gruvbox)
-            save_theme "gruvbox"; echo -e "\n${_tw}✓ Theme switched to Gruvbox!${NC}"; sleep 0.8 ;;
-        11|emerald)
+        6|emerald)
             save_theme "emerald"; echo -e "\n${_tw}✓ Theme switched to Emerald Isle!${NC}"; sleep 0.8 ;;
-        12|classic)
+        7|classic)
             save_theme "classic"; echo -e "\n${_tw}✓ Theme switched to Classic ANSI!${NC}"; sleep 0.8 ;;
-        13|cosmic|supernova|cosmic_supernova|"cosmic supernova"|"Cosmic Supernova"|"Cosmic Supernova [Special Edition]"|"Cosmic Supernova MP Mix Manager")
+        8|cosmic|supernova|cosmic_supernova|"cosmic supernova"|"Cosmic Supernova"|"Cosmic Supernova [Special Edition]"|"Cosmic Supernova MP Mix Manager")
             save_theme "cosmic_supernova"; echo -e "\n${_tw}✓ Theme switched to Cosmic Supernova [Special Edition]!${NC}"; sleep 0.8 ;;
-        14|retro|terminal|retro_terminal|unix_terminal|retro_unix|old_style_unix|unix_retro|white_on_black|"Old Style Unix Terminal Retro Mode (White on Black)"|"Old Style Unix Terminal Retro Mode"|"Old Style Unix Terminal")
+        9|retro|terminal|retro_terminal|unix_terminal|retro_unix|old_style_unix|unix_retro|white_on_black|"Old Style Unix Terminal Retro Mode (White on Black)"|"Old Style Unix Terminal Retro Mode"|"Old Style Unix Terminal")
             save_theme "retro_terminal"; echo -e "\n${_tw}✓ Theme switched to Old Style Unix Terminal Retro Mode (White on Black)!${NC}"; sleep 0.8 ;;
-        15|liquid|glass|dreamworlds_liquid|mp_dreamworlds_liquid_transparency|liquid_transparency|"MP Dreamworlds Liquid Transparency"|"MP Dreamworlds Liquid Transparency [Special Edition]")
-            save_theme "dreamworlds_liquid"; echo -e "\n${_tw}✓ Theme switched to MP Dreamworlds Liquid Transparency [Special Edition]!${NC}"; sleep 0.8 ;;
-        16|dynamic_rainbow_liquid_glass|dynamic_liquid_glass_rainbow|dynamic_rainbow|rainbow|default|"Dynamic Liquid Glass [Rainbow Colours] (New)"|"Dynamic Liquid Glass [Rainbow Colours]")
+        10|dynamic_rainbow_liquid_glass|dynamic_liquid_glass_rainbow|dynamic_rainbow|rainbow|default|"Dynamic Liquid Glass [Rainbow Colours] (New)"|"Dynamic Liquid Glass [Rainbow Colours]")
             save_theme "dynamic_rainbow_liquid_glass"; echo -e "\n${_tw}✓ Theme switched to Dynamic Liquid Glass [Rainbow Colours] [Default] (New)!${NC}"; sleep 0.8 ;;
-        17|stream_of_frequency|stream|frequency|sof|frequency_stream|"stream of frequency"|"Stream of Frequency"|"Stream of Frequency [Special Edition]"|"Stream of Frequency MP Mix Manager")
+        11|stream_of_frequency|stream|frequency|sof|frequency_stream|"stream of frequency"|"Stream of Frequency"|"Stream of Frequency [Special Edition]"|"Stream of Frequency MP Mix Manager")
             save_theme "stream_of_frequency"; echo -e "\n${_tw}✓ Theme switched to Stream of Frequency [Special Edition]!${NC}"; sleep 0.8 ;;
-        18|sensorium|sensorium_interface|"Sensorium"|"Sensorium Interface")
+        12|sensorium|sensorium_interface|"Sensorium"|"Sensorium Interface")
             save_theme "sensorium"; echo -e "\n${_tw}✓ Theme switched to Sensorium!${NC}"; sleep 0.8 ;;
-        19|retro_linux_memories|retro_linux|linux_memories|retro-linux-memories|retro-linux|linux|veracrypt|retrolinux|charcoal_vault|charcoal|veracrypt_dark|vault|dark_vault|"Retro Linux Memories"|"Retro Linux Memories [GTK / VeraCrypt Dark Slate]"|"Charcoal Vault"|"Charcoal Vault (VeraCrypt Dark)")
+        13|retro_linux_memories|retro_linux|linux_memories|retro-linux-memories|retro-linux|linux|veracrypt|retrolinux|charcoal_vault|charcoal|veracrypt_dark|vault|dark_vault|"Retro Linux Memories"|"Retro Linux Memories [GTK / VeraCrypt Dark Slate]"|"Charcoal Vault"|"Charcoal Vault (VeraCrypt Dark)")
             save_theme "retro_linux_memories"; echo -e "\n${_tw}✓ Theme switched to Retro Linux Memories [GTK / VeraCrypt Dark Slate]!${NC}"; sleep 0.8 ;;
-        20|the_whitest_white|whitest_white|whitest|"The Whitest White"|"The Whitest White MP Mix Manager")
+        14|the_whitest_white|whitest_white|whitest|"The Whitest White"|"The Whitest White MP Mix Manager")
             save_theme "the_whitest_white"; echo -e "\n${_tw}✓ Theme switched to The Whitest White!${NC}"; sleep 0.8 ;;
-        21|blood_moon|blood-moon|"blood moon"|crimson|crimson_eclipse|"crimson eclipse"|vampire|blood|blood_ruby|"blood ruby"|bloodmoon|"Blood Moon"|"Blood Moon [Crimson Eclipse]"|"Blood Moon MP Mix Manager")
-            save_theme "blood_moon"; echo -e "\n${_tw}✓ Theme switched to Blood Moon [Crimson Eclipse]!${NC}"; sleep 0.8 ;;
-        22|into_darkness_void_out|into_darkness|void_out|"Into Darkness (Void Out)"|"Into Darkness"|"Void Out"|"into darkness")
+        15|into_darkness_void_out|into_darkness|void_out|"Into Darkness (Void Out)"|"Into Darkness"|"Void Out"|"into darkness")
             save_theme "into_darkness_void_out"; echo -e "\n${_tw}✓ Theme switched to Into Darkness (Void Out)!${NC}"; sleep 0.8 ;;
-        23|ms_windows_95_gui|ms_windows_95|windows_95|windows95|win95|nostalgia|nostalgia_theme|"ms windows 95 gui"|"MS Windows 95 GUI"|"MS Windows 95 GUI (Nostalgia Theme)"|"Windows 95"|"Win95")
+        16|ms_windows_95_gui|ms_windows_95|windows_95|windows95|win95|nostalgia|nostalgia_theme|"ms windows 95 gui"|"MS Windows 95 GUI"|"MS Windows 95 GUI (Nostalgia Theme)"|"Windows 95"|"Win95")
             save_theme "ms_windows_95_gui"; echo -e "\n${_tw}✓ Theme switched to MS Windows 95 GUI (Nostalgia Theme)!${NC}"; sleep 0.8 ;;
-        24|apple_macos_x_classic|macos_x_classic|golden_gate|"golden gate"|"apple macos x classic"|"apple macos x classic liquid glass"|"Apple MacOS X Classic Liquid Glass (M)")
+        17|apple_macos_x_classic|macos_x_classic|golden_gate|"golden gate"|"apple macos x classic"|"apple macos x classic liquid glass"|"Apple MacOS X Classic Liquid Glass (M)")
             save_theme "apple_macos_x_classic"; echo -e "\n${_tw}✓ Theme switched to Apple MacOS X Classic Liquid Glass (M)!${NC}"; sleep 0.8 ;;
         0|[bB]|[qQ]|ESC) return 0 ;;
         *) echo -e "\n${RED}Invalid choice!${NC}"; sleep 1.2 ;;
@@ -11640,7 +11611,6 @@ _menu_theme_label() {
         dreamworlds_ultra) printf '%s' "Dreamworlds Ultra" ;;
         dreamworlds|mplanetarian_dreamworlds|mplanetarian) printf '%s' "MPlanetarian Dreamworlds" ;;
         dynamic_rainbow_liquid_glass) printf '%s' "Dynamic Liquid Glass [Rainbow Colours]" ;;
-        dreamworlds_liquid) printf '%s' "Dreamworlds Liquid" ;;
         cosmic_supernova) printf '%s' "Cosmic Supernova" ;;
         dreamworlds_neon) printf '%s' "Dreamworlds Neon" ;;
         retro_studio) printf '%s' "Retro Studio" ;;
@@ -11655,16 +11625,9 @@ _menu_theme_label() {
         tokyo) printf '%s' "Tokyo Night" ;;
         monokai) printf '%s' "Monokai" ;;
         emerald) printf '%s' "Emerald" ;;
-        blood_moon) printf '%s' "Blood Moon [Crimson Eclipse]" ;;
         the_whitest_white) printf '%s' "The Whitest White" ;;
         ms_windows_95_gui) printf '%s' "MS Windows 95 GUI (Nostalgia Theme)" ;;
         apple_macos_x_classic) printf '%s' "Apple MacOS X Classic Liquid Glass (M)" ;;
-        dracula) printf '%s' "Dracula" ;;
-        nord) printf '%s' "Nord" ;;
-        matrix) printf '%s' "The Matrix" ;;
-        gruvbox) printf '%s' "Gruvbox" ;;
-        classic) printf '%s' "Classic ANSI" ;;
-        cyberpunk) printf '%s' "Cyberpunk" ;;
         "") printf '%s' "" ;;
         *) printf '%s' "${CURRENT_THEME//_/ }" ;;
     esac

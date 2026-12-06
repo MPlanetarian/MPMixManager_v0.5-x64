@@ -19,7 +19,6 @@ THEMES = (
     "dreamworlds_ultra",
     "dynamic_rainbow_liquid_glass",
     "cosmic_supernova",
-    "dreamworlds_liquid",
     "dreamworlds_neon",
     "retro_studio",
     "cyber_neon",
@@ -28,14 +27,9 @@ THEMES = (
     "retro_terminal",
     "sensorium",
     "retro_linux_memories",
-    "cyberpunk",
-    "dracula",
-    "nord",
-    "matrix",
     "solarized",
     "tokyo",
     "monokai",
-    "gruvbox",
     "emerald",
     "classic",
     "into_darkness_void_out",
@@ -84,9 +78,6 @@ class TestCliThemeBackground(unittest.TestCase):
         self.assertEqual(seen["stream_of_frequency"], (12, 13, 23))
         self.assertEqual(seen["dynamic_rainbow_liquid_glass"], (20, 12, 32))
         self.assertEqual(seen["cosmic_supernova"], (10, 8, 20))
-        self.assertEqual(seen["dreamworlds_liquid"], (6, 20, 28))
-        self.assertEqual(seen["matrix"], (0, 0, 0))
-        self.assertEqual(seen["nord"], (46, 52, 64))
         self.assertEqual(seen["solarized"], (140, 105, 0))
         alias = _bash(
             f"""
@@ -119,13 +110,10 @@ class TestCliThemeBackground(unittest.TestCase):
             dark = {
                 "into_darkness_void_out": (0, 0, 0),
                 "dreamworlds": (0, 0, 0),
-                "matrix": (0, 0, 0),
                 "retro_linux_memories": (45, 45, 45),
                 "stream_of_frequency": (12, 13, 23),
                 "dynamic_rainbow_liquid_glass": (20, 12, 32),
                 "cosmic_supernova": (10, 8, 20),
-                "dreamworlds_liquid": (6, 20, 28),
-                "nord": (46, 52, 64),
                 "solarized": (140, 105, 0),
             }
             if theme in dark:
@@ -140,19 +128,15 @@ class TestCliThemeBackground(unittest.TestCase):
         # field.
         shared = {
             "dreamworlds_ultra": "dreamworlds_ultra",
-            "dracula": "dreamworlds_neon",
-            "gruvbox": "retro_studio",
-            "cyberpunk": "cyber_neon",
             "classic": "retro_terminal",
         }
         for alias, canonical in shared.items():
             self.assertEqual(seen[alias], seen[canonical], alias)
         own = [rgb for theme, rgb in seen.items() if theme not in shared]
-        # Dreamworlds, The Matrix and Into Darkness are all the black pane by
-        # design, so two duplicates are expected; every other field stays
-        # distinct.
-        self.assertEqual(len(set(own)), len(own) - 2,
-                         "only Dreamworlds, The Matrix and Into Darkness may share the black pane")
+        # Dreamworlds and Into Darkness are both the black pane by design, so
+        # one duplicate is expected; every other field stays distinct.
+        self.assertEqual(len(set(own)), len(own) - 1,
+                         "only Dreamworlds and Into Darkness may share the black pane")
 
     def test_theme_switch_emits_osc11_for_windows_mac_and_linux(self):
         script = f"""
@@ -191,7 +175,7 @@ class TestCliThemeBackground(unittest.TestCase):
         eval "$(awk '/^set_theme_colors\\(\\)/{{f=1}} f{{print}} f&&/^}}/{{exit}}' "{MGR_SH}")"
         eval "$(awk '/^_apply_cli_theme_background\\(\\)/{{f=1}} f{{print}} f&&/^}}/{{exit}}' "{MGR_SH}")"
         export MP_CLI_THEME_BG_FORCE=1
-        set_theme_colors matrix
+        set_theme_colors phosphor
         MP_LIQUID_GLASS=1 _apply_cli_theme_background
         unset MP_LIQUID_GLASS
         _CLI_THEME_BG_HEX=""

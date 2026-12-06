@@ -6157,7 +6157,6 @@ def _present_frame(lines: List[str], width: int, height: int):
 _THEME_PALETTES = {
     "stream_of_frequency": {"highlight": "\033[38;2;0;242;255m", "active": "\033[38;2;76;217;123m", "border": "\033[38;2;48;49;131m", "accent": "\033[38;2;245;237;106m"},
     "dynamic_rainbow_liquid_glass": {"highlight": "\033[38;2;176;88;255m", "active": "\033[38;2;255;45;142m", "border": "\033[38;2;176;88;255m", "accent": "\033[38;2;0;242;254m"},
-    "dreamworlds_liquid": {"highlight": "\033[38;2;0;245;255m", "active": "\033[38;2;199;125;255m", "border": "\033[38;2;72;149;239m", "accent": "\033[38;2;0;245;212m"},
     "cosmic_supernova": {"highlight": "\033[38;2;224;86;253m", "active": "\033[38;2;0;245;212m", "border": "\033[38;2;224;86;253m", "accent": "\033[38;2;76;201;240m"},
     "dreamworlds_neon": {"highlight": COLOR_ELECTRIC_CYAN, "active": COLOR_NEON_PINK, "border": COLOR_NEON_PINK, "accent": COLOR_ELECTRIC_CYAN},
     "retro_studio": {"highlight": "\033[38;2;241;196;15m", "active": "\033[38;2;230;126;34m", "border": "\033[38;2;241;196;15m", "accent": "\033[38;2;243;156;18m"},
@@ -6170,9 +6169,6 @@ _THEME_PALETTES = {
     # 24-bit colour, so the bar used the theme's white text as the fill and
     # then picked black letters. A charcoal fill keeps the playlist white.
     "into_darkness_void_out": {"highlight": "\033[38;2;48;48;54m", "active": "\033[38;2;200;200;200m", "border": "\033[38;2;72;72;72m", "accent": "\033[1;37m"},
-    # Blood Moon: vivid crimson selection bar, deep ruby ink and a wine-tinted
-    # console field, matching scripts/mp_theme_palette.py exactly.
-    "blood_moon": {"highlight": "\033[38;2;255;32;64m", "active": "\033[38;2;255;90;95m", "border": "\033[38;2;180;0;32m", "accent": "\033[38;2;137;17;34m"},
     # Sensorium: the bright chartreuse stays on the selection fill, but the ink
     # and borders are darkened so they read on the light coral console pane.
     # The champagne-gold gradient lives in _base_theme_rgb.
@@ -6187,6 +6183,7 @@ _THEME_PALETTES = {
     # Golden Gate window: the Aqua gel fills the selected row. White text is
     # chosen from its luminance. The border is brushed aluminum.
     "apple_macos_x_classic": {"highlight": "\033[38;2;26;100;196m", "active": "\033[38;2;20;122;58m", "border": "\033[38;2;138;164;190m", "accent": "\033[38;2;0;79;158m"},
+    # Blood Moon: the selection bar is vivid blood crimson on the wine-tint pane.
 }
 _DEFAULT_PALETTE = {"highlight": COLOR_HOT_PURPLE, "active": COLOR_NEON_PINK, "border": COLOR_HOT_PURPLE, "accent": COLOR_ELECTRIC_CYAN}
 
@@ -6202,8 +6199,7 @@ _THEME_ALIASES = {
     "unix_terminal": "retro_terminal", "retro_unix": "retro_terminal", "white_on_black": "retro_terminal", "old_style_unix": "retro_terminal", "terminal": "retro_terminal", "classic": "retro_terminal",
     "cosmic": "cosmic_supernova", "supernova": "cosmic_supernova",
     "sensorium": "sensorium", "sensorium interface": "sensorium", "sensorium_interface": "sensorium",
-    "cyberpunk": "cyber_neon", "cyber": "cyber_neon",
-    "matrix": "phosphor", "nord": "ice_cold", "dracula": "dreamworlds_neon", "gruvbox": "retro_studio",
+    "cyber": "cyber_neon",
     "dreamworlds": "dreamworlds_ultra", "default": "dynamic_rainbow_liquid_glass", "mplanetarian": "dreamworlds_ultra",
     "dynamic_rainbow_liquid_glass": "dynamic_rainbow_liquid_glass",
     "dynamic_liquid_glass_rainbow": "dynamic_rainbow_liquid_glass",
@@ -6215,20 +6211,11 @@ _THEME_ALIASES = {
     "dynamic_liquid_glass_[rainbow_colours]": "dynamic_rainbow_liquid_glass",
     "dynamic liquid glass [rainbow colours] (new)": "dynamic_rainbow_liquid_glass",
     "dynamic liquid glass [rainbow colours]": "dynamic_rainbow_liquid_glass",
-    "mp_dreamworlds_liquid_transparency": "dreamworlds_liquid", "dreamworlds_liquid_transparency": "dreamworlds_liquid",
-    "liquid_transparency": "dreamworlds_liquid", "liquid": "dreamworlds_liquid", "glass": "dreamworlds_liquid",
-    "liquid_glass": "dreamworlds_liquid", "mp_liquid": "dreamworlds_liquid",
     "retro_linux_memories": "retro_linux_memories",
     "into_darkness_void_out": "into_darkness_void_out",
     "into darkness (void out)": "into_darkness_void_out",
     "into darkness": "into_darkness_void_out",
     "void out": "into_darkness_void_out",
-    "blood_moon": "blood_moon",
-    "blood moon": "blood_moon",
-    "blood-moon": "blood_moon",
-    "crimson": "blood_moon",
-    "vampire": "blood_moon",
-    "blood_ruby": "blood_moon",
     "ms_windows_95_gui": "ms_windows_95_gui",
     "ms_windows_95": "ms_windows_95_gui",
     "ms windows 95 gui": "ms_windows_95_gui",
@@ -6334,7 +6321,6 @@ class EqualizerVisualizer:
         "dreamworlds_ultra",
         "dynamic_rainbow_liquid_glass",
         "cosmic_supernova",
-        "dreamworlds_liquid",
         "dreamworlds_neon",
         "retro_studio",
         "cyber_neon",
@@ -6345,7 +6331,6 @@ class EqualizerVisualizer:
         "retro_linux_memories",
         "the_whitest_white",
         "into_darkness_void_out",
-        "blood_moon",
         "ms_windows_95_gui",
         "apple_macos_x_classic",
     ]
@@ -6354,7 +6339,6 @@ class EqualizerVisualizer:
         "dreamworlds_ultra": "Dreamworlds Ultra",
         "dynamic_rainbow_liquid_glass": "Dynamic Liquid Glass [Rainbow Colours] (New)",
         "cosmic_supernova": "Cosmic Supernova",
-        "dreamworlds_liquid": "MP Dreamworlds Liquid Transparency",
         "dreamworlds_neon": "Dreamworlds Neon",
         "retro_studio": "Retro Studio",
         "cyber_neon": "Cyber Neon",
@@ -6365,7 +6349,6 @@ class EqualizerVisualizer:
         "retro_linux_memories": "Retro Linux Memories",
         "the_whitest_white": "The Whitest White",
         "into_darkness_void_out": "Into Darkness (Void Out)",
-        "blood_moon": "Blood Moon [Crimson Eclipse]",
         "ms_windows_95_gui": "MS Windows 95 GUI (Nostalgia Theme)",
         "apple_macos_x_classic": "Apple MacOS X Classic Liquid Glass (M)",
     }
@@ -6475,7 +6458,7 @@ class EqualizerVisualizer:
     def set_theme(self, name: str):
         c = _THEME_ALIASES.get(str(name).strip().lower(), str(name).strip().lower())
         # A Liquid Mixer deck follows the shared theme file, which may name a
-        # theme this player's table does not carry (blood_moon, tokyo, ...).
+        # theme this player's table does not carry (tokyo, monokai, ...).
         # Map it to the closest accepted theme instead of leaving the deck on
         # whatever it booted with.
         if c not in self.THEMES:
@@ -6607,7 +6590,6 @@ class EqualizerVisualizer:
             if c_frac < 0.55: s = (c_frac - 0.25) / 0.30; return 0.30 + 0.58 * s, 0.79 - 0.45 * s, 0.94 + 0.05 * s
             if c_frac < 0.80: s = (c_frac - 0.55) / 0.25; return 0.88 + 0.12 * s, 0.34 - 0.14 * s, 0.99 - 0.59 * s
             s = (c_frac - 0.80) / 0.20; return 1.0, 0.20 - 0.10 * s, 0.40 - 0.25 * s
-        if t in ("dreamworlds_liquid", "liquid_transparency", "mp_dreamworlds_liquid_transparency"):
             if c_frac < 0.33: s = c_frac / 0.33; return 0.0, 0.96 - 0.16 * s, 1.0
             if c_frac < 0.66: s = (c_frac - 0.33) / 0.33; return 0.28 * s, 0.80 - 0.31 * s, 1.0 - 0.06 * s
             s = (c_frac - 0.66) / 0.34; return 0.28 + 0.50 * s, 0.49 * (1.0 - s), 0.94 + 0.06 * s
@@ -6925,7 +6907,6 @@ class EqualizerVisualizer:
             return "\033[38;2;0;242;255m" if fraction < 0.30 else ("\033[38;2;76;217;123m" if fraction < 0.60 else ("\033[38;2;245;237;106m" if fraction < 0.85 else "\033[38;2;240;32;24m"))
         if t == "cosmic_supernova":
             return "\033[38;2;0;245;212m" if fraction < 0.35 else ("\033[38;2;76;201;240m" if fraction < 0.65 else ("\033[38;2;224;86;253m" if fraction < 0.85 else "\033[38;2;255;51;102m"))
-        if t in ("dreamworlds_liquid", "liquid_transparency", "mp_dreamworlds_liquid_transparency"):
             return "\033[38;2;0;245;255m" if fraction < 0.45 else ("\033[38;2;0;245;212m" if fraction < 0.75 else "\033[38;2;199;125;255m")
         if t in ("dynamic_rainbow_liquid_glass", "dynamic_liquid_glass_rainbow", "dynamic_rainbow", "rainbow"):
             return "\033[38;2;0;242;254m" if fraction < 0.40 else ("\033[38;2;255;215;0m" if fraction < 0.70 else ("\033[38;2;255;45;142m" if fraction < 0.90 else "\033[38;2;176;88;255m"))

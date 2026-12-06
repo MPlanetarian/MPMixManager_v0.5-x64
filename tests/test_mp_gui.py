@@ -24,21 +24,15 @@ MANAGER_THEMES = (
     "dreamworlds",
     "sensorium",
     "dynamic_rainbow_liquid_glass",
-    "dreamworlds_liquid",
     "dreamworlds_ultra",
     "cosmic_supernova",
     "retro_linux_memories",
     "retro_terminal",
-    "dracula",
-    "nord",
-    "matrix",
     "solarized",
     "tokyo",
     "monokai",
-    "gruvbox",
     "emerald",
     "classic",
-    "cyberpunk",
 )
 
 
@@ -109,7 +103,7 @@ class TestGuiThemeKey(unittest.TestCase):
 save_theme() { printf '%s\\n' "$1"; }
 CURRENT_THEME=retro_linux_memories
 cycle_menu_theme
-CURRENT_THEME=dracula
+CURRENT_THEME=ara
 cycle_menu_theme
 CURRENT_THEME=dreamworlds
 cycle_menu_theme
@@ -123,9 +117,10 @@ cycle_menu_theme
             [
                 # the_whitest_white sits directly after retro_linux_memories
                 # and before into_darkness_void_out in both the manager's and
-                # the player's cycle list.
+                # the player's cycle list. An unknown name resets to the
+                # rainbow default's neighbour, which is stream_of_frequency.
                 "the_whitest_white",
-                "retro_studio",
+                "stream_of_frequency",
                 "dynamic_rainbow_liquid_glass",
                 "sensorium",
             ],

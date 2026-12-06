@@ -32,7 +32,6 @@ THEME_COLORS: Dict[str, Tuple[RGB, RGB, RGB]] = {
     "stream_of_frequency": ((0, 242, 255), (76, 217, 123), (245, 237, 106)),
     "dreamworlds_ultra": ((166, 77, 255), (247, 37, 133), (0, 229, 255)),
     "dynamic_rainbow_liquid_glass": ((176, 88, 255), (255, 45, 142), (0, 242, 254)),
-    "dreamworlds_liquid": ((0, 245, 255), (199, 125, 255), (72, 149, 239)),
     "cosmic_supernova": ((224, 86, 253), (0, 245, 212), (76, 201, 240)),
     "dreamworlds_neon": ((0, 229, 255), (247, 37, 133), (102, 102, 255)),
     "retro_studio": ((241, 196, 15), (230, 126, 34), (243, 156, 18)),
@@ -50,7 +49,6 @@ THEME_COLORS: Dict[str, Tuple[RGB, RGB, RGB]] = {
     "tokyo": ((247, 118, 142), (122, 162, 247), (187, 154, 247)),
     "monokai": ((249, 38, 114), (166, 226, 46), (102, 217, 239)),
     "emerald": ((46, 204, 113), (26, 188, 156), (0, 168, 132)),
-    "blood_moon": ((255, 32, 64), (255, 90, 95), (180, 0, 32)),
     # Windows 95: the classic title-bar navy, the teal desktop and the silver
     # 3D window face. The glass mixes down to the pale blue-grey water field;
     # the console paints the silver face directly (see _EXPLICIT_FIELDS).
@@ -58,6 +56,7 @@ THEME_COLORS: Dict[str, Tuple[RGB, RGB, RGB]] = {
     # Golden Gate window: Aqua gel, liquid-glass specular, and the lit
     # pinstripe. The console paints that pinstripe directly.
     "apple_macos_x_classic": ((26, 100, 196), (186, 220, 255), (228, 238, 248)),
+    # Blood Moon: vivid blood crimson, scarlet, and dark ruby.
 }
 
 # "The Whitest White" existed as a .theme file and a btop palette but was never
@@ -69,7 +68,6 @@ THEME_LABELS: Dict[str, str] = {
     "stream_of_frequency": "Stream of Frequency",
     "dreamworlds_ultra": "Dreamworlds Ultra",
     "dynamic_rainbow_liquid_glass": "Dynamic Liquid Glass [Rainbow Colours]",
-    "dreamworlds_liquid": "Dreamworlds Liquid",
     "cosmic_supernova": "Cosmic Supernova",
     "dreamworlds_neon": "Dreamworlds Neon",
     "retro_studio": "Retro Studio",
@@ -84,7 +82,6 @@ THEME_LABELS: Dict[str, str] = {
     "tokyo": "Tokyo Night",
     "monokai": "Monokai",
     "emerald": "Emerald",
-    "blood_moon": "Blood Moon [Crimson Eclipse]",
     "the_whitest_white": "The Whitest White",
     "ms_windows_95_gui": "MS Windows 95 GUI (Nostalgia Theme)",
     "apple_macos_x_classic": "Apple MacOS X Classic Liquid Glass (M)",
@@ -115,11 +112,7 @@ THEME_ALIASES: Dict[str, str] = {
     "dreamworlds ultra (mplanetarian biomech)": "dreamworlds_ultra",
     "biomech": "dreamworlds_ultra",
     "ultra": "dreamworlds_ultra",
-    "dreamworlds_liquid": "dreamworlds_liquid",
-    "dreamworlds liquid": "dreamworlds_liquid",
-    "liquid": "dreamworlds_liquid",
     "dreamworlds_neon": "dreamworlds_neon",
-    "dracula": "dreamworlds_neon",
     # Rainbow / dynamic
     "dynamic_rainbow_liquid_glass": "dynamic_rainbow_liquid_glass",
     "dynamic_liquid_glass_rainbow": "dynamic_rainbow_liquid_glass",
@@ -147,16 +140,11 @@ THEME_ALIASES: Dict[str, str] = {
     "retro_terminal": "retro_terminal",
     "retro linux memories": "retro_linux_memories",
     "retro_linux_memories": "retro_linux_memories",
-    "mp_liquid": "dreamworlds_liquid",
-    "cyberpunk": "cyber_neon",
     "cyber": "cyber_neon",
     "cyber_neon": "cyber_neon",
-    "matrix": "phosphor",
     "phosphor": "phosphor",
-    "nord": "ice_cold",
     "ice_cold": "ice_cold",
     "ice cold": "ice_cold",
-    "gruvbox": "retro_studio",
     "retro_studio": "retro_studio",
     "solarized": "solarized",
     "tokyo": "tokyo",
@@ -187,20 +175,6 @@ THEME_ALIASES: Dict[str, str] = {
     "whitest_white": "the_whitest_white",
     "the whitest white (mp mix manager)": "the_whitest_white",
     "white": "the_whitest_white",
-    # Blood Moon
-    "blood_moon": "blood_moon",
-    "blood-moon": "blood_moon",
-    "blood moon": "blood_moon",
-    "bloodmoon": "blood_moon",
-    "crimson": "blood_moon",
-    "crimson_eclipse": "blood_moon",
-    "crimson eclipse": "blood_moon",
-    "vampire": "blood_moon",
-    "blood": "blood_moon",
-    "blood_ruby": "blood_moon",
-    "blood ruby": "blood_moon",
-    "blood moon [crimson eclipse]": "blood_moon",
-    "blood moon mp mix manager": "blood_moon",
     # MS Windows 95 GUI (Nostalgia Theme)
     "ms_windows_95_gui": "ms_windows_95_gui",
     "ms windows 95 gui": "ms_windows_95_gui",
@@ -233,15 +207,14 @@ THEME_ALIASES: Dict[str, str] = {
 DEFAULT_THEME = "dreamworlds_ultra"
 
 # Ids the manager's THEME_BG table paints. Aliases that the glass collapses
-# (dreamworlds, dracula, nord, …) are listed so the shell and this dict can
-# be compared one key at a time.
+# (dreamworlds, …) are listed so the shell and this dict can be compared one
+# key at a time.
 _CONSOLE_THEME_IDS: Tuple[str, ...] = (
     "stream_of_frequency",
     "dreamworlds",
     "dreamworlds_ultra",
     "dynamic_rainbow_liquid_glass",
     "cosmic_supernova",
-    "dreamworlds_liquid",
     "dreamworlds_neon",
     "retro_studio",
     "cyber_neon",
@@ -250,16 +223,10 @@ _CONSOLE_THEME_IDS: Tuple[str, ...] = (
     "retro_terminal",
     "sensorium",
     "retro_linux_memories",
-    "blood_moon",
     "into_darkness_void_out",
-    "cyberpunk",
-    "dracula",
-    "nord",
-    "matrix",
     "solarized",
     "tokyo",
     "monokai",
-    "gruvbox",
     "emerald",
     "classic",
     "the_whitest_white",
@@ -369,22 +336,19 @@ def theme_colors(name: Optional[str]) -> Tuple[RGB, RGB, RGB]:
 
 
 # Retro Linux Memories paints the charcoal field #2d2d2d. The glass shader
-# detects that highlight and uses the same grey. Dreamworlds, The Matrix and
-# Into Darkness are black. Nord (#2e3440) and Solarized (deep amber) keep dark
-# terminal fields of their own. Four themes on the manager's C cycle keep a
-# dark terminal field too, so pressing C shows more than the void-out panes;
-# the rest use the pale still-water mix.
+# detects that highlight and uses the same grey. Dreamworlds and Into Darkness
+# are black. Solarized (deep amber) keeps a dark terminal field of its own.
+# Four themes on the manager's C cycle keep a dark terminal field too, so
+# pressing C shows more than the void-out panes; the rest use the pale
+# still-water mix.
 _CHARCOAL_FIELD: RGB = (45, 45, 45)
 # theme id -> native dark terminal field. Their menu ink is set in
 # Mix_Archive_Manager.sh (set_theme_colors) to stay readable on these panes:
-# the four glass themes lighten their hue, while Matrix, Nord and Solarized
-# use white ink.
+# the four glass themes lighten their hue, while Solarized uses white ink.
 _DARK_FIELDS: Dict[str, RGB] = {
     "stream_of_frequency": (12, 13, 23),            # Stream #0c0d17
     "dynamic_rainbow_liquid_glass": (20, 12, 32),   # deep violet
     "cosmic_supernova": (10, 8, 20),                # Cosmic #0a0814
-    "dreamworlds_liquid": (6, 20, 28),              # deep teal
-    "nord": (46, 52, 64),                           # Nord #2e3440
     "solarized": (140, 105, 0),                     # deep solar amber
 }
 
@@ -400,7 +364,7 @@ _EXPLICIT_FIELDS: Dict[str, RGB] = {
 }
 THEME_BACKGROUNDS: Dict[str, RGB] = {
     name: (
-        (0, 0, 0) if name in ("dreamworlds", "into_darkness_void_out", "matrix")
+        (0, 0, 0) if name in ("dreamworlds", "into_darkness_void_out")
         else _CHARCOAL_FIELD if name == "retro_linux_memories"
         else _EXPLICIT_FIELDS[name] if name in _EXPLICIT_FIELDS
         else _DARK_FIELDS[name] if name in _DARK_FIELDS
@@ -429,7 +393,6 @@ def cycle_order() -> List[str]:
         "sensorium",
         "cosmic_supernova",
         "dynamic_rainbow_liquid_glass",
-        "dreamworlds_liquid",
         "dreamworlds_neon",
         "cyber_neon",
         "phosphor",
@@ -443,7 +406,6 @@ def cycle_order() -> List[str]:
         "emerald",
         "the_whitest_white",
         "into_darkness_void_out",
-        "blood_moon",
         "ms_windows_95_gui",
         "apple_macos_x_classic",
     ]

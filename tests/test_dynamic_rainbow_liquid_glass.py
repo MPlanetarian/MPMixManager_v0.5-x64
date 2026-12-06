@@ -230,10 +230,10 @@ class TestDynamicRainbowLiquidGlass(unittest.TestCase):
         plain = render_html_page(next(th for tid, th in WEB_THEMES.items() if tid != "dynamic_rainbow_liquid_glass"))
         self.assertNotIn('class="dynamic-rainbow-glass-active"', plain)
 
-    def test_manager_themes_menu_includes_option_16(self):
-        """Verify Mix_Archive_Manager.sh includes option 16 for Dynamic Liquid Glass."""
+    def test_manager_themes_menu_includes_the_rainbow_row(self):
+        """Verify Mix_Archive_Manager.sh includes the Dynamic Liquid Glass row."""
         mgr_sh = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
-        self.assertIn("16|Dynamic Liquid Glass [Rainbow Colours] [Default] (New)", mgr_sh)
+        self.assertIn("10|Dynamic Liquid Glass [Rainbow Colours] [Default] (New)", mgr_sh)
         self.assertIn("dynamic_rainbow_liquid_glass", mgr_sh)
 
 

@@ -4,7 +4,7 @@
 The theme existed in the palette tables, the player's ``C`` cycle, the Liquid
 Glass renderers and the Liquid Mixer, but it was never a row in
 **Manager Settings → Themes & Color Palette Switcher**, so a user could only
-reach it with the ``C`` key. It is now row 22.
+reach it with the ``C`` key. It is now row 15.
 """
 
 import subprocess
@@ -24,9 +24,9 @@ def _bash(script: str) -> subprocess.CompletedProcess:
 class TestIntoDarknessPicker(unittest.TestCase):
     def test_picker_offers_and_switches_to_it(self):
         text = MGR_SH.read_text(encoding="utf-8")
-        self.assertIn("22|Into Darkness (Void Out)|", text)
+        self.assertIn("15|Into Darkness (Void Out)|", text)
         self.assertIn('save_theme "into_darkness_void_out"', text)
-        self.assertIn("into_darkness_void_out)         m22=", text)
+        self.assertIn("into_darkness_void_out)         m15=", text)
 
     def test_picker_row_selects_the_void_out_theme(self):
         script = f"""
@@ -40,9 +40,9 @@ class TestIntoDarknessPicker(unittest.TestCase):
             local -n _o="$1"
             if [ "$_picks" -eq 0 ]; then
                 for _r in "${{_o[@]}}"; do
-                    case "$_r" in 22\\|*) _row="$_r" ;; esac
+                    case "$_r" in 15\\|*) _row="$_r" ;; esac
                 done
-                REPLY=22
+                REPLY=15
             else
                 REPLY=0
             fi
@@ -54,7 +54,7 @@ class TestIntoDarknessPicker(unittest.TestCase):
         """
         res = _bash(script)
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn("ROW=22|Into Darkness (Void Out)|", res.stdout)
+        self.assertIn("ROW=15|Into Darkness (Void Out)|", res.stdout)
         self.assertIn("ACTIVE (INTO DARKNESS)", res.stdout)
         # save_theme was called with the canonical void-out id.
         self.assertIn("into_darkness_void_out", res.stdout.splitlines())
@@ -62,7 +62,7 @@ class TestIntoDarknessPicker(unittest.TestCase):
     def test_picker_row_marks_the_theme_active(self):
         text = MGR_SH.read_text(encoding="utf-8")
         self.assertIn(
-            'into_darkness_void_out)         m22=" ${_tw}★ ACTIVE (INTO DARKNESS)${NC}"',
+            'into_darkness_void_out)         m15=" ${_tw}★ ACTIVE (INTO DARKNESS)${NC}"',
             text,
         )
 

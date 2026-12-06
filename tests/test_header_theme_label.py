@@ -100,10 +100,16 @@ class HeaderThemeLabelTest(unittest.TestCase):
         self.assertIn(") - Dreamworlds Ultra", ultra)
         self.assertNotIn("Dreamworlds Ultra", dream)
 
-    def test_manager_alias_uses_the_menu_title(self):
-        self.assertIn(") - Dracula", _title(_render("dracula")))
-        self.assertIn(") - Nord", _title(_render("nord")))
-        self.assertIn(") - Cyberpunk", _title(_render("cyberpunk")))
+    def test_retired_aliases_use_the_surviving_label(self):
+        # Dracula, Nord and Cyberpunk were removed. A stale setting that still
+        # names them must render the theme it now resolves to, with no blank
+        # suffix or leftover label.
+        self.assertIn(") - Dynamic Liquid Glass [Rainbow Colours]",
+                      _title(_render("dracula")))
+        self.assertIn(") - Dynamic Liquid Glass [Rainbow Colours]",
+                      _title(_render("nord")))
+        self.assertIn(") - Dynamic Liquid Glass [Rainbow Colours]",
+                      _title(_render("cyberpunk")))
 
     def test_long_name_stays_inside_a_narrow_panel(self):
         title = _title(_render("dynamic_rainbow_liquid_glass", width=86))

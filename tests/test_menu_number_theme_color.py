@@ -17,17 +17,15 @@ MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
 # One truecolor hue per theme. These replace the shared light-blue menu-number cyan.
 # The same hues, pulled toward black so the numbers stay readable on the
 # pale still-water field. Sensorium was already dark enough. Stream of
-# Frequency, Dynamic Liquid Glass, Cosmic Supernova and Dreamworlds Liquid sit
-# on dark native fields, so their hues are lightened instead. Nord and
-# Solarized moved to dark panes, so their numbers use their own frost cyan and
-# solar cream. The Matrix's numbers follow its phosphor green.
+# Frequency, Dynamic Liquid Glass and Cosmic Supernova sit on dark native
+# fields, so their hues are lightened instead. Solarized moved to a dark pane,
+# so its numbers use its own solar cream.
 EXPECTED = {
     "stream_of_frequency": "76;217;123",
     "dreamworlds": "150;95;225",
     "dreamworlds_ultra": "80;67;95",
     "dynamic_rainbow_liquid_glass": "255;45;142",
     "cosmic_supernova": "224;86;253",
-    "dreamworlds_liquid": "199;125;255",
     "dreamworlds_neon": "129;12;151",
     "retro_studio": "99;77;11",
     "cyber_neon": "152;12;12",
@@ -36,14 +34,9 @@ EXPECTED = {
     "retro_terminal": "87;87;87",
     "sensorium": "92;36;0",
     "retro_linux_memories": "255;183;20",
-    "cyberpunk": "139;0;126",
-    "dracula": "152;12;45",
-    "nord": "136;192;208",
-    "matrix": "57;255;20",
     "solarized": "253;246;227",
     "tokyo": "144;42;11",
     "monokai": "20;89;7",
-    "gruvbox": "138;53;15",
     "emerald": "7;91;33",
     "classic": "99;86;35",
 }
@@ -92,7 +85,7 @@ class TestMenuNumberThemeColor(unittest.TestCase):
         set -e
         eval "$(awk '/^set_theme_colors\\(\\)/{{f=1}} f{{print}} f&&/^}}/{{exit}}' "{MGR_SH}")"
         eval "$(sed -n '/^highlight_menu_line() {{/,/^}}/p' "{MGR_SH}")"
-        set_theme_colors cyberpunk
+        set_theme_colors dreamworlds_ultra
         for idx in 0 1 2 3; do
             line=""
             highlight_menu_line "0" "Play Mix" "" "$idx" line 74 100

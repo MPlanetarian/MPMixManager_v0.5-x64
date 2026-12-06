@@ -125,9 +125,9 @@ class TestWindows95Theme(unittest.TestCase):
 
     def test_manager_picker_offers_windows_95(self):
         text = MGR_SH.read_text(encoding="utf-8")
-        self.assertIn("23|MS Windows 95 GUI (Nostalgia Theme)|", text)
+        self.assertIn("16|MS Windows 95 GUI (Nostalgia Theme)|", text)
         self.assertIn('save_theme "ms_windows_95_gui"', text)
-        self.assertIn("ms_windows_95_gui)              m23=", text)
+        self.assertIn("ms_windows_95_gui)              m16=", text)
 
     def test_cycling_visits_windows_95(self):
         text = MGR_SH.read_text(encoding="utf-8")
@@ -135,7 +135,7 @@ class TestWindows95Theme(unittest.TestCase):
         fn = text[start:text.index("_sync_btop_theme()", start)]
         script = fn + """
         save_theme() { printf '%s\\n' "$1"; }
-        CURRENT_THEME=blood_moon
+        CURRENT_THEME=into_darkness_void_out
         cycle_menu_theme
         CURRENT_THEME=ms_windows_95_gui
         cycle_menu_theme

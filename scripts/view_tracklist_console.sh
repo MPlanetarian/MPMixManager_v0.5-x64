@@ -36,17 +36,11 @@ TRACKLIST_THEMES=(
     "dreamworlds"
     "dreamworlds_ultra"
     "cosmic_supernova"
-    "dreamworlds_liquid"
     "dynamic_rainbow_liquid_glass"
     "sensorium"
-    "cyberpunk"
-    "dracula"
-    "nord"
-    "matrix"
     "solarized"
     "tokyo"
     "monokai"
-    "gruvbox"
     "emerald"
     "classic"
     "retro_terminal"
@@ -108,16 +102,6 @@ set_theme_colors() {
             CYAN='\033[38;2;76;201;240m'
             CURRENT_THEME="cosmic_supernova"
             THEME_DISPLAY_NAME="Cosmic Supernova"
-            ;;
-        dreamworlds_liquid|mp_dreamworlds_liquid_transparency|dreamworlds_liquid_transparency|liquid_transparency|liquid|glass|liquid_glass|mp_liquid|"mp dreamworlds liquid transparency"|"mp dreamworlds liquid transparency [special edition]")
-            RED='\033[38;2;255;75;130m'
-            GREEN='\033[38;2;0;245;212m'
-            YELLOW='\033[38;2;255;215;0m'
-            BLUE='\033[38;2;72;149;239m'
-            MAGENTA='\033[38;2;199;125;255m'
-            CYAN='\033[38;2;0;245;255m'
-            CURRENT_THEME="dreamworlds_liquid"
-            THEME_DISPLAY_NAME="MP Dreamworlds Liquid Transparency"
             ;;
         dynamic_rainbow_liquid_glass|dynamic_liquid_glass_rainbow|dynamic_rainbow|rainbow_liquid_glass|rainbow|dynamic_liquid_glass|"dynamic_liquid_glass_[rainbow_colours]_(new)"|"dynamic_liquid_glass_[rainbow_colours]"|"dynamic liquid glass [rainbow colours] (new)"|"dynamic liquid glass [rainbow colours]"|"dynamic liquid glass")
             RED='\033[38;2;255;45;142m'
@@ -235,36 +219,6 @@ set_theme_colors() {
             CURRENT_THEME="apple_macos_x_classic"
             THEME_DISPLAY_NAME="Apple MacOS X Classic Liquid Glass (M)"
             ;;
-        dracula)
-            RED='\033[38;5;212m'
-            GREEN='\033[38;5;84m'
-            YELLOW='\033[38;5;228m'
-            BLUE='\033[38;5;62m'
-            MAGENTA='\033[38;5;141m'
-            CYAN='\033[38;5;117m'
-            CURRENT_THEME="dracula"
-            THEME_DISPLAY_NAME="Dracula"
-            ;;
-        nord)
-            RED='\033[38;5;167m'
-            GREEN='\033[38;5;108m'
-            YELLOW='\033[38;5;221m'
-            BLUE='\033[38;5;110m'
-            MAGENTA='\033[38;5;139m'
-            CYAN='\033[38;5;117m'
-            CURRENT_THEME="nord"
-            THEME_DISPLAY_NAME="Nord"
-            ;;
-        matrix|"the matrix")
-            RED='\033[38;5;124m'
-            GREEN='\033[38;5;46m'
-            YELLOW='\033[38;5;190m'
-            BLUE='\033[38;5;29m'
-            MAGENTA='\033[38;5;35m'
-            CYAN='\033[38;5;120m'
-            CURRENT_THEME="matrix"
-            THEME_DISPLAY_NAME="The Matrix"
-            ;;
         solarized|"solarized dark")
             RED='\033[38;5;166m'
             GREEN='\033[38;5;64m'
@@ -295,16 +249,6 @@ set_theme_colors() {
             CURRENT_THEME="monokai"
             THEME_DISPLAY_NAME="Monokai"
             ;;
-        gruvbox|"gruvbox dark")
-            RED='\033[38;5;167m'
-            GREEN='\033[38;5;142m'
-            YELLOW='\033[38;5;214m'
-            BLUE='\033[38;5;109m'
-            MAGENTA='\033[38;5;175m'
-            CYAN='\033[38;5;108m'
-            CURRENT_THEME="gruvbox"
-            THEME_DISPLAY_NAME="Gruvbox"
-            ;;
         emerald|emerald_isle|"emerald isle")
             RED='\033[38;5;204m'
             GREEN='\033[38;5;48m'
@@ -324,16 +268,6 @@ set_theme_colors() {
             CYAN='\033[0;36m'
             CURRENT_THEME="classic"
             THEME_DISPLAY_NAME="Classic ANSI"
-            ;;
-        cyberpunk|cyber)
-            RED='\033[38;5;196m'
-            GREEN='\033[38;5;48m'
-            YELLOW='\033[38;5;226m'
-            BLUE='\033[38;5;45m'
-            MAGENTA='\033[38;5;198m'
-            CYAN='\033[38;5;51m'
-            CURRENT_THEME="cyberpunk"
-            THEME_DISPLAY_NAME="Cyberpunk"
             ;;
         *)
             RED='\033[38;2;255;0;0m'

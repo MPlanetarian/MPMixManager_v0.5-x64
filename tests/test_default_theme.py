@@ -104,16 +104,16 @@ class TestRainbowIsDefault(unittest.TestCase):
 
         text = MGR_SH.read_text(encoding="utf-8")
         self.assertIn('[ -n "$saved_theme" ] || saved_theme="dynamic_rainbow_liquid_glass"', text)
-        self.assertIn("16|Dynamic Liquid Glass [Rainbow Colours] [Default] (New)", text)
+        self.assertIn("10|Dynamic Liquid Glass [Rainbow Colours] [Default] (New)", text)
         self.assertNotIn("2|Dreamworlds Ultra MP Mix Manager [Default]", text)
         self.assertIn("1|MPlanetarian Dreamworlds|", text)
         self.assertNotIn("1|MPlanetarian Dreamworlds [Default]", text)
 
         # An empty call and a name this build does not know both land on the
-        # rainbow default. Cyberpunk stays available when asked for by name.
+        # rainbow default. A retired theme name resolves to it too.
         for name, expect in (("", "dynamic_rainbow_liquid_glass"),
                              ("not-a-theme", "dynamic_rainbow_liquid_glass"),
-                             ("cyberpunk", "cyberpunk")):
+                             ("cyberpunk", "dynamic_rainbow_liquid_glass")):
             probe = subprocess.run(
                 ["bash", "-c", script.replace('set_theme_colors\n', f'set_theme_colors "{name}"\n', 1)],
                 capture_output=True, text=True, cwd=str(ROOT),
