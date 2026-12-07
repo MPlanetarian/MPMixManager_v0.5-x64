@@ -2238,6 +2238,13 @@ def _visualizer_env(companion: bool = False) -> dict:
                         "MP_VISUALIZER_MATCH_GUI")}
     if companion:
         env["MP_VISUALIZER_COMPANION"] = "1"
+        # The companion's owner, as a PID. The visualizer exits when this
+        # process is gone, so closing the player with Escape, Q, Alt+F4 or a
+        # crash can never leave the background window behind. It travels in the
+        # environment rather than the shared state file: MP Gui and the Liquid
+        # Player each own a companion but share that file, so a PID there would
+        # let whichever host wrote last adopt the other's window.
+        env["MP_VISUALIZER_HOST_PID"] = str(os.getpid())
         # An MP Gui companion belongs behind MP Gui, not behind whichever
         # Liquid Player is open. The flag selects the GUI record and the GUI
         # window for geometry and stacking.

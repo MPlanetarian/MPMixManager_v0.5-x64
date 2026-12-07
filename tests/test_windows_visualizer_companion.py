@@ -17,6 +17,56 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class WindowsVisualizerCompanionTest(unittest.TestCase):
+    def test_the_companion_exits_when_its_player_has_gone(self):
+        """Closing the player must never leave its background window behind.
+
+        The host retires its companion on the way out, but Escape, Q, Alt+F4
+        or a crash can skip that call: the visualizer stayed on the desktop.
+        The host now passes its PID to the companion and the companion exits
+        when that process is gone, whatever the reason.
+        """
+        host = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        self.assertIn('env["MP_VISUALIZER_HOST_PID"] = str(os.getpid())', host)
+
+        vis = (ROOT / "scripts" / "mp_liquid_visualizer_vulkan.py").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        self.assertIn("def _companion_host_pid", vis)
+        self.assertIn("def _companion_host_gone", vis)
+        # Both render loops, not just one.
+        self.assertGreaterEqual(vis.count("_companion_host_gone(companion_host)"), 2)
+
+    def test_a_window_the_user_opened_is_never_tied_to_a_host(self):
+        """Z / the desktop shortcut outlive the player; only companions follow it."""
+        import os
+        import sys
+
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import mp_liquid_visualizer_vulkan as vis
+
+        old = {k: os.environ.get(k) for k in
+               ("MP_VISUALIZER_HOST_PID", "MP_VISUALIZER_DETACHED")}
+        try:
+            os.environ.pop("MP_VISUALIZER_DETACHED", None)
+            os.environ["MP_VISUALIZER_HOST_PID"] = "4242"
+            self.assertEqual(vis._companion_host_pid(), 4242)
+            os.environ["MP_VISUALIZER_DETACHED"] = "1"
+            self.assertEqual(vis._companion_host_pid(), 0)
+            # A companion must not treat its own pid as an owner.
+            os.environ.pop("MP_VISUALIZER_DETACHED", None)
+            os.environ["MP_VISUALIZER_HOST_PID"] = str(os.getpid())
+            self.assertEqual(vis._companion_host_pid(), 0)
+            # No owner at all is never "gone".
+            self.assertFalse(vis._companion_host_gone(0))
+        finally:
+            for key, value in old.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
     def test_launcher_and_host_do_not_match_their_own_query(self):
         host = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
             encoding="utf-8", errors="replace"

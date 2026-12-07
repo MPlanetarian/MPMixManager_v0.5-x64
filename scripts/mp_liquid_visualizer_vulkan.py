@@ -3586,9 +3586,13 @@ def _saver_loop(renderer, dwell: float, cycle_to_next: bool,
     session_started = float((shared_session or {}).get("started_at") or 0.0)
     pace = [last_t + _FRAME_INTERVAL, monitor_refresh_interval(renderer)]
     update, draw = bridge.update, renderer.draw
+    companion_host = _companion_host_pid()
     try:
         while not renderer.should_close:
             if stop_flag and stop_flag.get("flag"):
+                break
+            # The player this window belongs behind has exited: go with it.
+            if _companion_host_gone(companion_host):
                 break
             now = monotonic()
             dt = now - last_t
@@ -4110,10 +4114,14 @@ def run_visualizer(preset_name: Optional[str] = None, max_seconds: Optional[floa
     active_interval = monitor_refresh_interval(renderer)
     pace = [last_t + _FRAME_INTERVAL, active_interval]
     update, draw = bridge.update, renderer.draw
+    companion_host = _companion_host_pid()
     try:
         while not renderer.should_close:
             control.pump(renderer)
             if stop_flag and stop_flag.get("flag"):
+                break
+            # The player this window belongs behind has exited: go with it.
+            if _companion_host_gone(companion_host):
                 break
             now = monotonic()
             dt = now - last_t
@@ -4132,6 +4140,41 @@ def run_visualizer(preset_name: Optional[str] = None, max_seconds: Optional[floa
         control.closed()
         renderer.close()
     return 0
+
+
+def _companion_host_pid() -> int:
+    """PID of the host that owns this companion window, or 0.
+
+    Set by the glass host when it spawns its companion (the Liquid Player or
+    MP Gui). A window the user opened with Z or from the desktop shortcut has
+    no such owner and must outlive the player, so it never reports one.
+    """
+    if os.environ.get("MP_VISUALIZER_DETACHED") == "1":
+        return 0
+    raw = (os.environ.get("MP_VISUALIZER_HOST_PID") or "").strip()
+    try:
+        pid = int(raw)
+    except (TypeError, ValueError):
+        return 0
+    return pid if pid > 1 and pid != os.getpid() else 0
+
+
+def _companion_host_gone(host_pid: int) -> bool:
+    """True when the owning host has exited.
+
+    The companion is the background of the host's window, so it must never
+    outlive it. Closing the player used to leave the visualizer on the
+    desktop: the host retires its companion on the way out, but any path that
+    skips that call -- Escape, Q, Alt+F4, a crash, a killed process -- left
+    the window behind. Polling the owner's PID makes the companion clean up
+    after itself whatever the reason.
+    """
+    if host_pid <= 0:
+        return False
+    try:
+        return not pid_alive(host_pid)
+    except Exception:
+        return False
 
 
 def _window_control():
