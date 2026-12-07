@@ -3828,9 +3828,11 @@ PY
     fi
     if [[ "$UNAME_S" =~ (MINGW|MSYS|CYGWIN) ]]; then
         powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*MP_Audio_Player*' -or \$_.CommandLine -like '*mp_audio_player*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" &>/dev/null || true
-        taskkill.exe /F /FI "WINDOWTITLE eq MP Audio Player*" &>/dev/null || true
-        taskkill.exe /F /FI "WINDOWTITLE eq MP Mini Audio Player*" &>/dev/null || true
-        taskkill.exe /F /FI "WINDOWTITLE eq MP Micro Audio Player*" &>/dev/null || true
+        # No window-title sweep here: the player titles its console
+        # "MP Audio Player", and it runs inside this manager's own terminal, so
+        # `taskkill /FI "WINDOWTITLE eq MP Audio Player*"` matched the manager
+        # and closed the window on the user. The command-line match above is
+        # enough.
     else
         local cur_pid="$$" cur_bpid="${BASHPID:-$$}" mgr_pid="${MANAGER_MAIN_PID:-0}"
         local _pids_to_kill=()

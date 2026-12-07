@@ -8597,9 +8597,20 @@ def _set_konsole_pixel_size(service: str, window: str, width: int, height: int) 
 _LAST_TERMINAL_TITLE = ""
 
 def _set_terminal_title(title: str) -> None:
-    """Publish a console title once. Repeating the same OSC makes macOS tabs flicker."""
+    """Publish a console title once. Repeating the same OSC makes macOS tabs flicker.
+
+    The player can be embedded inside the Mix Manager's own terminal (the
+    manager's "Play" menu options run it in that console). Retitling then
+    renames the manager's window, and window-title kills aimed at the player
+    -- `taskkill /FI "WINDOWTITLE eq MP Audio Player*"` -- matched the manager
+    and closed it. A host that owns the console sets
+    ``MP_KEEP_HOST_WINDOW_TITLE=1`` so the player leaves the title alone.
+    """
     global _LAST_TERMINAL_TITLE
     if not title or title == _LAST_TERMINAL_TITLE:
+        return
+    if os.environ.get("MP_KEEP_HOST_WINDOW_TITLE") == "1":
+        _LAST_TERMINAL_TITLE = title
         return
     _LAST_TERMINAL_TITLE = title
     try:

@@ -1814,7 +1814,10 @@ class LiquidVisualizerVulkanRenderer(MonitorSpanMixin, RandomPresetMixin, Player
             self._open_black_glass_pane()
         elif key == 75 and (_mods & 1):
             if is_windows():
-                subprocess.run('taskkill /F /FI "WINDOWTITLE eq MP Audio Player*" >nul 2>&1', shell=True)
+                # No WINDOWTITLE sweep: the player titles its console "MP Audio
+                # Player" and runs inside the manager's terminal, so that filter
+                # matched the manager and closed its window. Stop the process by
+                # its command line instead.
                 subprocess.run('powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like \'*MP_Audio_Player*\' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1', shell=True)
             else:
                 subprocess.run('pkill -9 -f "MP_Audio_Player"', shell=True)

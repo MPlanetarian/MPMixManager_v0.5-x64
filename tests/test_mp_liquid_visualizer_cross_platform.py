@@ -234,13 +234,16 @@ class TestCrossPlatformKeyHandlingAndLaunchers(unittest.TestCase):
     def test_shift_k_kill_command_cross_platform(self):
         renderer = vis.LiquidVisualizerVulkanRenderer()
 
-        # On Windows: uses taskkill and PowerShell
+        # On Windows: stops the player by command line, never by window title.
+        # The player titles its console "MP Audio Player" and runs inside the
+        # manager's terminal, so a WINDOWTITLE kill also closed the manager.
         with patch("sys.platform", "win32"), patch("platform.system", return_value="Windows"):
             with patch("subprocess.run") as mock_run:
                 renderer._on_key(None, 75, 0, vis.GLFW_PRESS, 1)  # Shift+K
-                self.assertEqual(mock_run.call_count, 2)
+                self.assertEqual(mock_run.call_count, 1)
                 first_call = str(mock_run.call_args_list[0])
-                self.assertIn("taskkill", first_call)
+                self.assertIn("MP_Audio_Player", first_call)
+                self.assertNotIn("WINDOWTITLE", first_call)
 
         # On macOS / Linux: uses pkill
         with patch("sys.platform", "darwin"), patch("platform.system", return_value="Darwin"):

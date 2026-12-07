@@ -433,6 +433,12 @@ def _child_env(as_dict=False):
         # different open player.
         "MP_HOST_PID": str(os.getpid()),
     })
+    if os.environ.get("MP_GUI_SESSION") == "1" or os.environ.get("MP_LIQUID_GLASS_MANAGER") == "1":
+        # MP Gui embeds this terminal inside the manager's own window. The
+        # player would otherwise retitle the console "MP Audio Player", which
+        # renames the manager's window and made window-title kills aimed at the
+        # player close the manager instead.
+        env["MP_KEEP_HOST_WINDOW_TITLE"] = "1"
     if sys.platform == "win32":
         # Default console color. The host punches this exact RGB out of the console window.
         env["MP_LIQUID_GLASS_COLORKEY"] = "ff00ff"

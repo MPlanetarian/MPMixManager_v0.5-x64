@@ -212,10 +212,13 @@ KILLED_COUNT=0
 if [[ "$UNAME_S" =~ (MINGW|MSYS|CYGWIN) ]]; then
     # Windows native termination
     powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*MP_Audio_Player*' -or \$_.CommandLine -like '*Liquid_Glass*' -or \$_.CommandLine -like '*Liquid_Visualizer*' -or \$_.CommandLine -like '*dj_s4_midi*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" &>/dev/null || true
-    taskkill.exe /F /FI "WINDOWTITLE eq MP Audio Player*" &>/dev/null || true
-    taskkill.exe /F /FI "WINDOWTITLE eq MP Mini Audio Player*" &>/dev/null || true
-    taskkill.exe /F /FI "WINDOWTITLE eq MP Micro Audio Player*" &>/dev/null || true
-    taskkill.exe /F /FI "WINDOWTITLE eq MP Liquid*" &>/dev/null || true
+    # Never kill these by window title. The player sets its console title to
+    # "MP Audio Player" with OSC 0, and the player runs inside the Mix Manager's
+    # own terminal, so that terminal's window carries the same title. A
+    # `taskkill /FI "WINDOWTITLE eq MP Audio Player*"` therefore matches the
+    # manager itself and closes the whole window -- the reported "MP Mix Manager
+    # closes when I use the menu". The command-line match above already stops
+    # the player; no window-title sweep is needed.
     KILLED_COUNT=${#UNIQUE_PIDS[@]}
 else
     # Linux & macOS termination
