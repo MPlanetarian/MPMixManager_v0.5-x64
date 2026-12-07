@@ -125,12 +125,16 @@ class PlayerBondMixin:
 
     # -- eligibility ------------------------------------------------------
     def _bonding_applies(self) -> bool:
-        """True when this window may bond to the Liquid Player.
+        """True when this window may bond to its host.
 
-        Only the Linux desktop has the separate companion window. A VR
-        backdrop places itself, and a spawned F10/F11 window is pinned to its
-        own monitor, so neither bonds. A window the user opened separately is
-        detached on purpose and never bonds.
+        Linux, Windows and macOS all show the standalone MP Visualizer as a
+        separate window bonded onto the host's rectangle. macOS used to be
+        excluded here, which left the companion free-floating at its own
+        160,80 origin while the player sat somewhere else; the background then
+        looked like a different window rather than the scene behind the glass.
+        A VR backdrop places itself, and a spawned F10/F11 window is pinned to
+        its own monitor, so neither bonds. A window the user opened separately
+        is detached on purpose and never bonds.
         """
         if getattr(self, "_bond_detached", False):
             return False
@@ -138,9 +142,7 @@ class PlayerBondMixin:
             from mp_liquid_visualizer_vulkan import _IS_LINUX, _vr_visualizer_side
         except ImportError:
             from scripts.mp_liquid_visualizer_vulkan import _IS_LINUX, _vr_visualizer_side
-        # Windows uses the same separate companion window as Linux. macOS has
-        # its own placement path, so it stays out of this bond.
-        if not _IS_LINUX and sys.platform != "win32":
+        if not _IS_LINUX and sys.platform not in ("win32", "darwin"):
             return False
         try:
             if _vr_visualizer_side():
@@ -526,6 +528,9 @@ class PlayerBondMixin:
                 except Exception:
                     pass
             return
+        if sys.platform == "darwin":
+            self._lower_below_player_macos()
+            return
         try:
             import ctypes
             from ctypes import c_char_p, c_int, c_uint, c_uint64, c_void_p
@@ -580,6 +585,53 @@ class PlayerBondMixin:
             finally:
                 x11.XCloseDisplay.argtypes = [c_void_p]
                 x11.XCloseDisplay(display)
+        except Exception:
+            pass
+
+    def _lower_below_player_macos(self) -> None:
+        """Order this window directly behind the host's window on macOS.
+
+        ``CGSOrderWindow(connection, wid, -1, host_wid)`` places ``wid``
+        immediately below ``host_wid`` in the window server's stack, which is
+        exactly "behind the player" without sending the companion under every
+        other application. Both window numbers come from the window server, so
+        this works for the glass host's borderless window even though its own
+        ``NSWindow windowNumber`` reads as 0.
+        """
+        try:
+            import ctypes
+        except Exception:
+            return
+        try:
+            from liquid_player_visualizer import macos_window_for_pid
+        except ImportError:
+            from scripts.liquid_player_visualizer import macos_window_for_pid
+        # Both ids come from the window server: it is the only source that has
+        # the glass host's borderless window and the form CGSOrderWindow takes.
+        try:
+            info = macos_window_for_pid(os.getpid())
+        except Exception:
+            info = None
+        mine = int(info[0]) if info else 0
+        if not mine:
+            return
+        try:
+            host = int(self._bond_read_host_window_id() or 0)
+        except Exception:
+            host = 0
+        if not host:
+            return
+        try:
+            sky = ctypes.CDLL(
+                "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight")
+            sky.CGSMainConnectionID.restype = ctypes.c_int
+            sky.CGSOrderWindow.argtypes = [
+                ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+            sky.CGSOrderWindow.restype = ctypes.c_int
+            connection = int(sky.CGSMainConnectionID())
+            if connection:
+                # place = -1 means "below the relative window".
+                sky.CGSOrderWindow(connection, mine, -1, host)
         except Exception:
             pass
 
@@ -668,6 +720,19 @@ class PlayerBondMixin:
     # -- geometry ---------------------------------------------------------
     def _bond_apply_geometry(self, x: int, y: int, width: int, height: int) -> None:
         """Move and resize this window onto the player's rectangle."""
+        if sys.platform == "darwin":
+            # The published rectangle is in points and GLFW's window size is in
+            # points, so applying it directly is correct on Retina; going
+            # through a framebuffer-based path would double every dimension.
+            try:
+                self._set_windowed_size(width, height, apply=True)
+            except Exception:
+                pass
+            try:
+                self.set_window_pos(int(x), int(y))
+            except Exception:
+                pass
+            return
         self._set_windowed_size(width, height, apply=True)
         self.set_window_pos(int(x), int(y))
 

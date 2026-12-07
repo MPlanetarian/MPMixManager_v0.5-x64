@@ -47,6 +47,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     hours. `--batch-resolve` resolves a folder in a single process.
 
 ### Fixed
+- **The macOS MP Liquid Player now looks like the Windows one, and its MP
+  Visualizer sits behind it** (`MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py`,
+  `scripts/visualizer_player_bond.py`, `tests/test_macos_player_render_parity.py`,
+  `tests/test_macos_companion_start.py`):
+  - **Symptom.** After the Windows 10 fixes the same player rendered completely
+    differently on macOS: the text looked bold and washed out, the spectrum
+    equaliser came out as dark grey mud instead of the cyan/lime/magenta wall
+    the Windows console shows, and the header had a missing-glyph box on every
+    line that carries an icon.
+  - **Bold text: every glyph was painted twice.** `TerminalOverlay.render`
+    drew a black copy of each glyph offset by one pixel and then the coloured
+    copy on top. On the Windows console a glyph is drawn once, so the doubled
+    stroke on the Mac read as a bold face. The overlay now draws one pass, like
+    the console.
+  - **The face was the wrong size for the cell.** The overlay pinned the font
+    at 13 pt and then multiplied by the Retina scale, so Menlo advanced about
+    7.8 px in a 9 px cell. Glyphs never sat on the grid the player draws into,
+    and the equaliser columns did not line up with their cells. The face is now
+    chosen from the cell (`overlay_font_size`), so the advance is the 9 px pitch.
+  - **The equaliser lost its colour.** The pale-pane rule darkened anything
+    with a high luma, so every bright spectrum hue — cyan `(0, 242, 255)`
+    became `(0, 51, 54)` — collapsed toward black. The rule now only corrects
+    near-*neutral* white ink (which is what disappears on the glass) and leaves
+    saturated colours alone, so the spectrum keeps its hue like it does on
+    Windows.
+  - **The equaliser bars were striped.** `U+2581..U+2588` were drawn from the
+    font, whose block glyphs leave a pixel of gap above and below; the console
+    fills the cell completely. Block glyphs are now filled rectangles on the
+    cell grid, with correct eighth-height steps and translucent shades, so a
+    column reads as one solid bar.
+  - **No MP Visualizer on macOS at all.** The host never started a companion;
+    it relied on the shell launcher, so any launch that skipped the wrapper
+    (the tray, an interpreter run) opened a player with nothing behind it. The
+    host now spawns its own companion with `MP_VISUALIZER_COMPANION=1` (and
+    strips the glass-console variables, which stopped the child creating its
+    window), and the bond gate admits `darwin` so the companion takes the
+    player's exact rectangle. The host publishes a real window-server id
+    (`NSWindow windowNumber` reads 0 for the borderless window) and orders the
+    companion directly beneath itself with `CGSOrderWindow`.
+  - **Verified on the Mac.** Player and visualizer both report `1094x734` at
+    `72,64`, with the player on window layer 1 and the visualizer on layer 0 —
+    i.e. the scene is behind the glass, filling the same rectangle.
+  - Tests: `tests/test_macos_player_render_parity.py` pins the single-pass glyph,
+    the cell-sized font, the hue-preserving ink and the solid blocks;
+    `tests/test_macos_companion_start.py` pins the auto-start, the environment,
+    the bond eligibility and the window-server stacking.
+
 - **`--force` no longer replaces a valid tracklist with a placeholder**
   (`scripts/Check_Find_Tracklists.sh`, `tests/test_traktor_history.py`):
   - **Symptom.** Running the scan with `--force` rewrote every tracklist in the

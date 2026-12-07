@@ -9,6 +9,7 @@ import re
 import select
 import signal
 import struct
+import subprocess
 import sys
 import termios
 import time
@@ -66,12 +67,69 @@ def ansi256_rgb(index: int) -> tuple:
 # Mono faces that actually carry the playlist marks (► ★ ◆). SFNSMono is the
 # last resort: it renders those glyphs as blank boxes, which is why the
 # playlist looked like it had no cursor on macOS.
+# Consolas is the Windows console face the player is compared against, so a
+# bundled copy (if the user installed one) wins, then the metric-compatible
+# Mac mono faces.
 OVERLAY_FONT_CANDIDATES = [
     "/System/Library/Fonts/Menlo.ttc",
-    "/System/Library/Fonts/SFNSMono.ttf",
     "/System/Library/Fonts/Supplemental/Andale Mono.ttf",
+    "/System/Library/Fonts/Monaco.ttf",
+    "/System/Library/Fonts/SFNSMono.ttf",
     "/Library/Fonts/Arial Unicode.ttf",
 ]
+# Consolas lives outside the system font directory on a Mac (Office / manual
+# install). It is checked first so a machine that has it matches Windows
+# pixel for pixel.
+OVERLAY_FONT_OPTIONAL = [
+    "/Library/Fonts/Consolas.ttf",
+    "/Library/Fonts/consola.ttf",
+    "/System/Library/Fonts/Supplemental/Consolas.ttf",
+]
+
+# Block glyphs are drawn as solid rectangles, not as font glyphs. A terminal
+# font's block characters leave a pixel of gap above and below the ink, so a
+# column of them reads as a striped bar. The Windows console fills the whole
+# cell, and the equaliser is built from these glyphs, so the overlay fills the
+# cell too.
+LOWER_BLOCK_GLYPHS = {
+    0x2581: 1, 0x2582: 2, 0x2583: 3, 0x2584: 4,
+    0x2585: 5, 0x2586: 6, 0x2587: 7, 0x2588: 8,
+}
+UPPER_BLOCK_GLYPHS = {
+    0x2580: 8, 0x2594: 1,
+}
+SHADE_BLOCK_GLYPHS = {
+    0x2591: 0.30,  # ░ light shade
+    0x2592: 0.55,  # ▒ medium shade
+    0x2593: 0.80,  # ▓ dark shade
+}
+
+
+def overlay_font_size(cell_w: int, cell_h: int, start: int = 15) -> int:
+    """Largest point size whose advance and line box fit one terminal cell.
+
+    The old fixed 13 pt left Menlo advancing 7.8 px in a 9 px cell, so every
+    glyph floated a pixel or two short of the next cell and the grid never
+    lined up with the equaliser columns the player draws into. Sizing from the
+    cell keeps the advance on the 9 px pitch the Windows console uses.
+    """
+    cell_w = max(4, int(cell_w))
+    cell_h = max(8, int(cell_h))
+    best = 8
+    for size in range(max(8, int(start) + 4), max(8, int(start) - 6) - 1, -1):
+        try:
+            probe = load_overlay_font(size)
+        except Exception:
+            continue
+        try:
+            advance = float(probe.getlength("M"))
+            ascent, descent = probe.getmetrics()
+        except Exception:
+            continue
+        if advance <= cell_w + 0.35 and (ascent + descent) <= cell_h:
+            best = size
+            break
+    return best
 
 
 def load_overlay_font(size: int):
@@ -81,7 +139,7 @@ def load_overlay_font(size: int):
     without them renders a blank box instead of a mark. Menlo is preferred
     because it carries both.
     """
-    for path in OVERLAY_FONT_CANDIDATES:
+    for path in OVERLAY_FONT_OPTIONAL + OVERLAY_FONT_CANDIDATES:
         try:
             return ImageFont.truetype(path, size)
         except Exception:
@@ -315,7 +373,6 @@ from liquid_glass_opengl import (
     LiquidGlassRendererOpenGL,
     read_player_theme,
     get_dynamic_theme_state,
-    glass_text_rgb,
     theme_text_rgb,
     theme_uses_dark_glass,
     raise_macos_process_detached,
@@ -542,9 +599,12 @@ class TerminalOverlay:
         self._last_scale_x = 1.0
         self._last_scale_y = 1.0
         self._glyph_cache: dict[tuple, any] = {}
+        # Which theme's pane the text is drawn on, so ``set_ink`` can tell a
+        # pale still-water field from an opaque dark one.
+        self._dark_glass = False
 
         try:
-            self.font = load_overlay_font(13)
+            self.font = load_overlay_font(overlay_font_size(self.char_w, self.char_h))
 
             self.image = Image.new("RGBA", (self.img_w, self.img_h), (0, 0, 0, 0))
         except Exception:
@@ -866,16 +926,145 @@ class TerminalOverlay:
     def set_ink(self, theme_name, on_light_glass=True):
         """Darken body text only while it sits on the pale glass pane."""
         use_dark = bool(on_light_glass) and not theme_uses_dark_glass(theme_name)
-        if self._use_dark_ink == use_dark:
+        dark_glass = bool(theme_uses_dark_glass(theme_name))
+        if self._use_dark_ink == use_dark and self._dark_glass == dark_glass:
             return
         self._use_dark_ink = use_dark
+        self._dark_glass = dark_glass
         self._glyph_cache.clear()
         self.dirty = True
 
     def ink_for_cell(self, color, background):
+        """Text ink for the glass pane.
+
+        The Windows console panel stays dark, so the player's own body ink is
+        already readable there and the host re-colours nothing. Moving the same
+        console onto the pale Mac pane exposed two problems with the old
+        "darken anything light" rule:
+
+          * it darkened the equaliser. Every bright spectrum hue, cyan through
+            lime, has a high luma, so the whole block was dragged to roughly
+            rgb(30, 40, 30) and the visualisation came out as dark mud;
+          * it flattened the pink/magenta header accents into near-black.
+
+        What actually disappears on the pale pane is near-*neutral* bright ink
+        - white and pale grey. A vivid colour is legible at any luma because
+        its saturation carries it, so only low-saturation colours are pulled
+        down. Hue is preserved either way.
+        """
         if not self._use_dark_ink or background is not None:
             return color
-        return glass_text_rgb(color[0], color[1], color[2])
+        r, g, b = color
+        luma = 0.299 * r + 0.587 * g + 0.114 * b
+        if luma < 205:
+            return color
+        high = max(r, g, b)
+        low = min(r, g, b)
+        saturation = 0.0 if high <= 0 else (high - low) / float(high)
+        if saturation > 0.45:
+            # Vivid ink (the spectrum, the pink accents) reads on the pane.
+            return color
+        # Mix toward black by how bright and how neutral the source is. A pure
+        # white glyph lands near #16161a; a pale tint keeps some of its hue.
+        strength = min(1.0, (luma - 205.0) / 50.0) * (1.0 - saturation / 0.45)
+        target = (22, 22, 26)
+        return (
+            int(round(r + (target[0] - r) * strength)),
+            int(round(g + (target[1] - g) * strength)),
+            int(round(b + (target[2] - b) * strength)),
+        )
+
+    def _block_rects(self, ch, x, y, cw, ch_h, color):
+        """Solid rectangles for the block glyphs, or None for a normal glyph.
+
+        The equaliser is drawn with U+2581..U+2588. A terminal font leaves a
+        pixel of gap above and below its block ink, so a stack of them reads
+        as horizontal stripes; the Windows console fills the cell completely.
+        Filling the cell here makes the Mac bars match, and removes the
+        moire that came from the font's own partial-height blocks.
+        """
+        try:
+            code = ord(ch)
+        except TypeError:
+            return None
+        alpha = 255
+        if code in LOWER_BLOCK_GLYPHS:
+            eighths = LOWER_BLOCK_GLYPHS[code]
+            height = max(1, int(round(ch_h * eighths / 8.0)))
+            return [(x, y + ch_h - height, x + cw, y + ch_h, color, alpha)]
+        if code in UPPER_BLOCK_GLYPHS:
+            eighths = UPPER_BLOCK_GLYPHS[code]
+            height = max(1, int(round(ch_h * eighths / 8.0)))
+            return [(x, y, x + cw, y + height, color, alpha)]
+        if code in SHADE_BLOCK_GLYPHS:
+            shade = SHADE_BLOCK_GLYPHS[code]
+            return [(x, y, x + cw, y + ch_h, color, int(round(255 * shade)))]
+        return None
+
+    def _rasterise(self, scale_x: float, scale_y: float) -> None:
+        """Paint the cell grid into ``self.image``.
+
+        Kept separate from ``render`` so the exact production path can be
+        exercised offscreen (no GL context) and compared against the Windows
+        reference. ``render`` only uploads the finished image.
+        """
+        if self.image is None:
+            return
+        self.image.paste((0, 0, 0, 0), [0, 0, self.img_w, self.img_h])
+        draw = ImageDraw.Draw(self.image)
+        s_char_w = self.char_w * scale_x
+        s_char_h = self.char_h * scale_y
+        cell_w_px = max(1, int(round(s_char_w)))
+        cell_h_px = max(1, int(round(s_char_h)))
+        # One pixel of slack: a glyph can overhang its cell by a pixel, and the
+        # block rectangles fill the cell exactly.
+        tw_base = cell_w_px + 2
+        th_base = cell_h_px + 2
+
+        for r in range(self.rows):
+            y = int(round(r * s_char_h))
+            for c in range(self.cols):
+                ch = self.grid[r][c]
+                bg = self.bg_colors[r][c]
+                col = self.ink_for_cell(self.colors[r][c], bg)
+
+                if bg is not None:
+                    x = int(round(c * s_char_w))
+                    draw.rectangle(
+                        [x, y, x + cell_w_px - 1, y + cell_h_px - 1],
+                        fill=(bg[0], bg[1], bg[2], 255),
+                    )
+                if ch == " ":
+                    continue
+                x = int(round(c * s_char_w))
+                blocks = self._block_rects(ch, x, y, cell_w_px, cell_h_px, col)
+                if blocks is not None:
+                    for bx0, by0, bx1, by1, bcol, balpha in blocks:
+                        draw.rectangle(
+                            [bx0, by0, bx1 - 1, by1 - 1],
+                            fill=(bcol[0], bcol[1], bcol[2], balpha),
+                        )
+                    continue
+                cache_key = (ch, col[0], col[1], col[2])
+                if cache_key not in self._glyph_cache:
+                    if len(self._glyph_cache) > 512:
+                        self._glyph_cache.clear()
+                    g_img = Image.new("RGBA", (tw_base, th_base), (0, 0, 0, 0))
+                    self._glyph_cache[cache_key] = self._draw_glyph(
+                        g_img, ch, self.font, col)
+                self.image.paste(self._glyph_cache[cache_key], (x, y))
+
+    def _draw_glyph(self, g_img, ch, font, color):
+        """Draw one glyph into its cell image.
+
+        A single pass at the cell origin, exactly like the Windows console.
+        The old overlay drew every glyph twice (a black copy at (1, 1) under the
+        coloured one), which doubled each stroke and is why the Mac text read as
+        bold next to the same text on Windows.
+        """
+        ImageDraw.Draw(g_img).text(
+            (1, 1), ch, fill=(color[0], color[1], color[2], 255), font=font)
+        return g_img
 
     def render(self, fw, fh, ww, wh):
         if not self._initialized_gl:
@@ -895,7 +1084,14 @@ class TerminalOverlay:
             self._last_scale_x = scale_x
             self._last_scale_y = scale_y
             self._glyph_cache.clear()
-            scaled_font_size = max(8, int(13 * scale_y))
+            # Size the face from the scaled cell, not from the point size. On
+            # a Retina framebuffer the old code multiplied 13 by the scale and
+            # the advance then overshot the cell, so glyphs overlapped and the
+            # text read as bold.
+            scaled_font_size = overlay_font_size(
+                int(round(self.char_w * scale_x)),
+                int(round(self.char_h * scale_y)),
+            )
             try:
                 self.font = load_overlay_font(scaled_font_size)
             except Exception:
@@ -947,37 +1143,7 @@ class TerminalOverlay:
             import numpy as np
 
             if self.dirty and self.image:
-                self.image.paste((0, 0, 0, 0), [0, 0, self.img_w, self.img_h])
-                draw = ImageDraw.Draw(self.image)
-                s_char_w = self.char_w * scale_x
-                s_char_h = self.char_h * scale_y
-                tw_base = int(s_char_w) + 2
-                th_base = int(s_char_h) + 2
-
-                for r in range(self.rows):
-                    y = int(r * s_char_h)
-                    for c in range(self.cols):
-                        ch = self.grid[r][c]
-                        bg = self.bg_colors[r][c]
-                        col = self.ink_for_cell(self.colors[r][c], bg)
-
-                        if bg is not None or ch != " ":
-                            x = int(c * s_char_w)
-                            if bg is not None:
-                                draw.rectangle([x, y, x + int(s_char_w) + 1, y + int(s_char_h) + 1], fill=(bg[0], bg[1], bg[2], 255))
-                            if ch != " ":
-                                cache_key = (ch, col[0], col[1], col[2])
-                                if cache_key not in self._glyph_cache:
-                                    if len(self._glyph_cache) > 512:
-                                        self._glyph_cache.clear()
-                                    g_img = Image.new("RGBA", (tw_base, th_base), (0, 0, 0, 0))
-                                    d = ImageDraw.Draw(g_img)
-                                    d.text((1, 1), ch, fill=(0, 0, 0, 240), font=self.font)
-                                    d.text((0, 0), ch, fill=(col[0], col[1], col[2], 255), font=self.font)
-                                    self._glyph_cache[cache_key] = g_img
-
-                                self.image.paste(self._glyph_cache[cache_key], (x, y))
-
+                self._rasterise(scale_x, scale_y)
                 glBindTexture(GL_TEXTURE_2D, self.texture_id)
                 glTexImage2D(
                     GL_TEXTURE_2D,
@@ -1518,7 +1684,21 @@ class OpenGLGlassHost:
             self._sync_panels()
 
     def _host_window_number(self) -> int:
-        """CGWindowID of this host window (the NSWindow number), or 0."""
+        """CGWindowID of this host window, or 0.
+
+        ``NSWindow windowNumber`` reads 0 for the borderless GLFW window on
+        this macOS, so the published ``wid`` was always 0 and the companion
+        could not stack against it. The window server's on-screen list has the
+        real number, which is also the id ``CGSOrderWindow`` accepts, so it is
+        asked first and the NSWindow query stays as the fallback.
+        """
+        try:
+            from liquid_player_visualizer import macos_window_for_pid
+            info = macos_window_for_pid(os.getpid())
+            if info:
+                return int(info[0])
+        except Exception:
+            pass
         try:
             r = self.renderer
             glfw = getattr(r, "_glfw", None)
@@ -1600,12 +1780,19 @@ class OpenGLGlassHost:
             pass
 
     def _order_visualizer_behind(self, level: int = 0) -> None:
-        """Raise the glass host above normal windows.
+        """Raise the glass host above normal windows and its companion beneath it.
 
-        The companion sits at the same level and is ordered behind it. macOS
-        ignores cross-process ``CGSOrderWindow`` in practice, so a shared level
-        above Finder/Terminal is what keeps the visualizer directly behind the
-        glass instead of behind unrelated apps.
+        Two things are needed and both live here, on the host side:
+
+          * the host window is lifted to level 1 (above the normal level) and
+            moved to the active Space, so it is the window the user sees when
+            the shortcut is launched from a background shell;
+          * every MP Visualizer window is ordered immediately *below* that
+            host with ``CGSOrderWindow(wid, -1, host_wid)``.
+
+        The companion could not do the second half itself: a cross-process
+        reorder is ignored when it is issued from the window being moved, so
+        the visualizer was left wherever its own ``glfwSetWindowPos`` put it.
         """
         self._present_macos_glass()
         try:
@@ -1844,14 +2031,151 @@ class OpenGLGlassHost:
                     stop_player_audio()
 
 
+def _visualizer_env(companion: bool = False) -> dict:
+    """Environment for a spawned MP Visualizer child.
+
+    The host runs inside a pty whose environment carries MP_LIQUID_GLASS and
+    MP_LIQUID_GLASS_BACKEND. A visualizer that inherits those is treated as a
+    glass console and never creates its GLFW window, so they are stripped.
+    ``MP_VISUALIZER_COMPANION=1`` marks the window this host owns, which is
+    what lets the bond keep it on the player's rectangle and behind it.
+    """
+    drop = {
+        "GDK_BACKEND",
+        "PYOPENGL_PLATFORM",
+        "MP_LIQUID_GLASS",
+        "MP_LIQUID_GLASS_BACKEND",
+        "MP_LIQUID_GLASS_COLORKEY",
+        "MP_VISUALIZER_COMPANION",
+        "MP_VISUALIZER_DETACHED",
+        "MP_VISUALIZER_MATCH_GUI",
+        "MP_VISUALIZER_CASCADE_INDEX",
+    }
+    env = {key: value for key, value in os.environ.items() if key not in drop}
+    if companion:
+        env["MP_VISUALIZER_COMPANION"] = "1"
+        if _host_is_manager():
+            env["MP_VISUALIZER_MATCH_GUI"] = "1"
+    else:
+        env["MP_VISUALIZER_DETACHED"] = "1"
+    return env
+
+
+def _host_is_manager() -> bool:
+    """True when this host is MP Gui rather than the MP Liquid Player."""
+    return (os.environ.get("MP_GUI_SESSION") == "1"
+            or os.environ.get("MP_LIQUID_GLASS_MANAGER") == "1")
+
+
+def _companion_already_running() -> bool:
+    """True when a visualizer window is already up on this machine."""
+    try:
+        from liquid_visualizer_session import visualizer_pids
+    except ImportError:
+        from scripts.liquid_visualizer_session import visualizer_pids
+    try:
+        return bool(visualizer_pids())
+    except Exception:
+        return False
+
+
+def ensure_random_visualizer_started() -> bool:
+    """Start the MP Visualizer behind this host when it is not already up.
+
+    The macOS host used to rely on the desktop launcher to do this, so any
+    launch that skipped the .sh wrapper - the tray, a direct interpreter run,
+    an IDE - opened the player with no visualizer behind it at all. The
+    companion is spawned here the same way Linux and Windows do it.
+    """
+    try:
+        from liquid_visualizer_session import companion_visualizer_enabled
+        if not companion_visualizer_enabled():
+            return False
+    except Exception:
+        pass
+    if _companion_already_running():
+        return False
+    try:
+        root = Path(__file__).resolve().parent
+        vis_script = next(
+            (p for p in (root / "MP_Liquid_Visualizer.py",
+                         root / "scripts" / "mp_liquid_visualizer_vulkan.py")
+             if p.is_file()),
+            None,
+        )
+        if not vis_script:
+            return False
+        config_dir = Path.home() / ".config" / "mix-manager"
+        config_dir.mkdir(parents=True, exist_ok=True)
+        # Mark the window active before the child starts, so its first poll
+        # already knows it belongs behind this host. A fresh player shows its
+        # background, so ``visible`` is reset to True; MP Gui must not undo a
+        # choice the player made.
+        try:
+            from liquid_player_visualizer import mark_player_visualizer_attached
+            mark_player_visualizer_attached(
+                visible=None if _host_is_manager() else True)
+        except Exception:
+            pass
+        with (config_dir / "liquid_visualizer.log").open("a", encoding="utf-8") as log:
+            subprocess.Popen(
+                [sys.executable, str(vis_script), "--preset", "random",
+                 "--backend", "auto"],
+                cwd=str(root),
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=log,
+                start_new_session=True,
+                env=_visualizer_env(companion=True),
+            )
+        return True
+    except Exception:
+        return False
+
+
+def spawn_new_visualizer() -> bool:
+    """Open a detached MP Visualizer window. This backs the Z hotkey."""
+    try:
+        root = Path(__file__).resolve().parent
+        vis_script = next(
+            (p for p in (root / "MP_Liquid_Visualizer.py",
+                         root / "scripts" / "mp_liquid_visualizer_vulkan.py")
+             if p.is_file()),
+            None,
+        )
+        if not vis_script:
+            return False
+        config_dir = Path.home() / ".config" / "mix-manager"
+        config_dir.mkdir(parents=True, exist_ok=True)
+        with (config_dir / "liquid_visualizer.log").open("a", encoding="utf-8") as log:
+            subprocess.Popen(
+                [sys.executable, str(vis_script), "--preset", "random",
+                 "--backend", "auto"],
+                cwd=str(root),
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=log,
+                start_new_session=True,
+                env=_visualizer_env(companion=False),
+            )
+        return True
+    except Exception:
+        return False
+
+
 def main():
     theme_arg = None
     manager = False
+    embed = False
     i = 1
     while i < len(sys.argv):
         arg = sys.argv[i]
         if arg == "--manager":
             manager = True
+            i += 1
+            continue
+        if arg == "--embed-check":
+            embed = True
             i += 1
             continue
         if arg in ("--theme", "-t") and i + 1 < len(sys.argv):
@@ -1880,6 +2204,11 @@ def main():
         # closes when the clip ends. A second window of that same kind never
         # shows it.
         play_player_intro(mode)
+        # Start the companion before the glass opens, so the scene is already
+        # behind it for the first frame. A launcher-started companion is found
+        # by the probe and left alone.
+        if not embed and "--no-visualizer" not in sys.argv:
+            ensure_random_visualizer_started()
         host.run()
     finally:
         # The companion is already retired when host.run() returns normally;

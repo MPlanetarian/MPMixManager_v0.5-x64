@@ -68,12 +68,18 @@ class WindowsVisualizerCompanionTest(unittest.TestCase):
         applies = source.split("def _bonding_applies", 1)[1].split(
             "\n    def ", 1
         )[0]
-        self.assertIn('sys.platform != "win32"', applies)
+        # Windows and macOS both use the separate companion window, so the
+        # eligibility gate must admit them alongside Linux.
+        self.assertIn('"win32"', applies)
+        self.assertIn('"darwin"', applies)
+        self.assertNotIn('if not _IS_LINUX and sys.platform != "win32"', applies)
         lower = source.split("def _lower_below_player", 1)[1].split(
             "\n    def ", 1
         )[0]
         self.assertIn("SetWindowPos", lower)
         self.assertIn("win32_window()", lower)
+        # macOS stacks through the window server, not X11.
+        self.assertIn("CGSOrderWindow", source)
 
 
 if __name__ == "__main__":
