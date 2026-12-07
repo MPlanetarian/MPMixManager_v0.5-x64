@@ -7,12 +7,15 @@ that arrives in that gap is written by the terminal as the four characters
 for the whole screen and puts the previous settings back when it leaves.
 """
 
-import fcntl
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import os
-import pty
 import select
 import struct
-import termios
 import time
 import unittest
 from pathlib import Path
@@ -40,6 +43,7 @@ def _read_for(master, seconds):
     return buf
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class MenuArrowEchoTest(unittest.TestCase):
     def _run(self, script, after_ready):
         pid, master = pty.fork()

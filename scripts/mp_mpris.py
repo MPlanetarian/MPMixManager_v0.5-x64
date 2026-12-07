@@ -85,9 +85,9 @@ def claim_headset_action(
     target = Path(path) if path is not None else debounce_file()
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-        import fcntl
+        from mp_flock import LOCK_EX, flock
         with open(target, "a+", encoding="utf-8") as handle:
-            fcntl.flock(handle, fcntl.LOCK_EX)
+            flock(handle, LOCK_EX)
             handle.seek(0)
             raw = handle.read()
             try:

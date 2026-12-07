@@ -57,6 +57,16 @@ class TestWindowsConsoleScroll(unittest.TestCase):
         self.assertTrue(found.endswith("bash.exe"))
         self.assertTrue(Path(found).is_file())
 
+    def test_suite_bash_name_is_not_the_store_alias(self):
+        """Importing the tests package puts Git Bash ahead of WindowsApps."""
+        if sys.platform != "win32":
+            self.skipTest("windows")
+        import shutil
+        found = (shutil.which("bash") or "").lower()
+        self.assertNotIn("windowsapps", found)
+        self.assertTrue(found.endswith("bash.exe"))
+        self.assertTrue(Path(found).is_file())
+
     def test_player_and_hosts_hide_the_bar(self):
         """A windowed restore must refit the console, not just hide the bar.
 

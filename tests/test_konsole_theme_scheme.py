@@ -8,7 +8,12 @@ generated scheme and the sequence it sends.
 """
 
 import os
-import pty
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import subprocess
 import tempfile
 import textwrap
@@ -76,6 +81,7 @@ def _run_in_pty(home: Path, body: str):
 
 @unittest.skipUnless(__import__("shutil").which("konsole"),
                      "konsole is not installed on this host")
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestKonsoleThemeScheme(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

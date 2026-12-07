@@ -168,8 +168,10 @@ class TestGuiLauncher(unittest.TestCase):
     def test_mp_gui_starts_the_manager_host(self):
         path = ROOT / "MP_Gui.sh"
         self.assertTrue(path.is_file())
-        mode = path.stat().st_mode
-        self.assertTrue(mode & stat.S_IXUSR)
+        # Windows stat does not carry the Unix executable bit. bash still
+        # runs the script; bash -n below is the check that matters here.
+        if sys.platform != "win32":
+            self.assertTrue(path.stat().st_mode & stat.S_IXUSR)
         text = path.read_text(encoding="utf-8")
         self.assertIn("--manager", text)
         self.assertIn("windows_find_python.cmd", text)

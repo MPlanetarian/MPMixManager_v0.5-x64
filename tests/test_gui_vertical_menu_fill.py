@@ -15,15 +15,18 @@ options, so the result does not depend on the live header cache, the weather
 line or cloud-backup status of the machine running the tests.
 """
 
-import fcntl
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import os
-import pty
 import re
 import select
 import struct
 import subprocess
 import tempfile
-import termios
 import time
 import unittest
 from pathlib import Path
@@ -239,6 +242,7 @@ mp_screen_query_widths() {{ :; }}
     return _screen("\x1b[H" + frames[-1], rows, cols)
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class VerticalMenuFillsTheWindowTest(unittest.TestCase):
     def test_vertical_footer_sits_on_the_last_row(self):
         lines = _run_menu(74, 109, shape="VERTICAL")
@@ -310,6 +314,7 @@ class VerticalMenuFillsTheWindowTest(unittest.TestCase):
         )
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class VerticalMenuHelperTest(unittest.TestCase):
     def test_helper_reads_only_the_current_pid(self):
         script = r"""

@@ -2,9 +2,13 @@
 
 import io
 import os
-import pty
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import sys
-import termios
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
@@ -32,6 +36,7 @@ def _stable(attrs):
     return attrs
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestTtyRuntime(unittest.TestCase):
     def test_cbreak_keeps_signals_and_restores_termios(self):
         master, slave = pty.openpty()
@@ -95,6 +100,7 @@ class TestTtyRuntime(unittest.TestCase):
             write_ndjson({"blob": "x" * 5000}, io.StringIO())
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestPlayerTTYPaint(unittest.TestCase):
     def test_player_clears_only_after_a_resize_in_tty_mode(self):
         os.environ["MP_MIX_MANAGER_TTY_MODE"] = "1"

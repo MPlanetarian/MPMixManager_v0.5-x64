@@ -30,12 +30,17 @@
 from __future__ import annotations
 
 import errno
-import fcntl
 import os
 import sys
 import time
 from pathlib import Path
 from typing import Optional
+
+try:
+    from mp_flock import LOCK_EX, LOCK_NB, LOCK_UN, flock
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from mp_flock import LOCK_EX, LOCK_NB, LOCK_UN, flock
 
 DEFAULT_LOCK = Path(
     os.environ.get("MP_SPEECH_LOCK", "")
@@ -62,7 +67,7 @@ class SpeechLock:
         warned = False
         while True:
             try:
-                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                flock(fh, LOCK_EX | LOCK_NB)
                 self._fh = fh
                 return True
             except OSError as exc:
@@ -116,7 +121,7 @@ class SpeechLock:
                 fh.truncate()
             except Exception:
                 pass
-            fcntl.flock(fh, fcntl.LOCK_UN)
+            flock(fh, LOCK_UN)
         finally:
             fh.close()
 
@@ -141,8 +146,8 @@ def _describe_holder(path: Path) -> str:
     try:
         fh = open(path, "a+")
         try:
-            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            fcntl.flock(fh, fcntl.LOCK_UN)
+            flock(fh, LOCK_EX | LOCK_NB)
+            flock(fh, LOCK_UN)
             return "free"
         except OSError:
             return "held by another process"

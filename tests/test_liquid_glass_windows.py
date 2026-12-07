@@ -94,8 +94,12 @@ class TestWindowsOpenGLRenderer(unittest.TestCase):
     def test_root_pointer_win32_fallback(self):
         renderer = liquid_glass_opengl.LiquidGlassRendererOpenGL(800, 600)
         renderer._cur_pos = (120, 140)
-        with patch("sys.platform", "win32"):
-            # When ctypes.windll.user32.GetCursorPos is unavailable or fails, returns window_pos
+        # On a real Windows desktop GetCursorPos succeeds and returns the
+        # live cursor. The fallback under test is the failure path.
+        user32 = MagicMock()
+        user32.GetCursorPos.return_value = 0
+        with patch("sys.platform", "win32"), \
+             patch("liquid_glass_opengl.ctypes.windll", MagicMock(user32=user32), create=True):
             pos = renderer.root_pointer()
             self.assertEqual(pos, (120, 140))
 

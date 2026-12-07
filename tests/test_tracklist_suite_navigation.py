@@ -11,7 +11,12 @@ Verifies:
 from __future__ import annotations
 
 import os
-import pty
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import re
 import select
 import subprocess
@@ -29,8 +34,6 @@ def run_bash_pty(script_body: str, key_sequence=None, timeout: float = 4.0) -> t
     if pid == 0:
         os.close(master)
         os.setsid()
-        import fcntl
-        import termios
         fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
         os.dup2(slave, 0)
         os.dup2(slave, 1)
@@ -93,6 +96,7 @@ def run_bash_pty(script_body: str, key_sequence=None, timeout: float = 4.0) -> t
         return clean_out, exit_code
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestTracklistSuiteNavigation(unittest.TestCase):
     def test_detect_active_music_player_fast(self):
         """Verifies detect_active_music_player completes in < 1.5s without any hanging subprocesses."""

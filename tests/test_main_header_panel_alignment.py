@@ -8,6 +8,7 @@ and .probe_mgr.sh matches the MP Audio Player panel window below:
 - Matches panel window width of box_w + 2 (with 2 spaces indent)
 """
 
+import os
 import unittest
 import subprocess
 import re
@@ -15,6 +16,26 @@ from pathlib import Path
 from tests.mp_test_bash import BASH
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _bash(script: str) -> subprocess.CompletedProcess:
+    """Run bash with character widths, not UTF-8 byte widths, on Windows."""
+    env = os.environ.copy()
+    kwargs = {}
+    if os.name == "nt":
+        env["LANG"] = "C.UTF-8"
+        env["LC_ALL"] = "C.UTF-8"
+        kwargs["encoding"] = "utf-8"
+    return subprocess.run(
+        [BASH, "-c", script],
+        cwd=str(BASE_DIR),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+        check=True,
+        **kwargs,
+    )
 
 
 def strip_ansi(text: str) -> str:
@@ -42,14 +63,7 @@ class TestMainHeaderPanelAlignment(unittest.TestCase):
             echo "BOX:$box_w:${#row1}:${#row2}:${#row3}:$row1"
         done
         """
-        proc = subprocess.run(
-            [BASH, "-c", bash_script],
-            cwd=str(BASE_DIR),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            check=True
-        )
+        proc = _bash(bash_script)
 
         for line in proc.stdout.strip().splitlines():
             if line.startswith("BOX:"):
@@ -89,14 +103,7 @@ class TestMainHeaderPanelAlignment(unittest.TestCase):
             echo "PROBE:$box_w:${#row1}:${#row2}:${#row3}"
         done
         """
-        proc = subprocess.run(
-            [BASH, "-c", bash_script],
-            cwd=str(BASE_DIR),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            check=True
-        )
+        proc = _bash(bash_script)
 
         for line in proc.stdout.strip().splitlines():
             if line.startswith("PROBE:"):

@@ -6,6 +6,7 @@ Player panel's right edge is the theme border colour and lands on the same
 column as the header panel above it.
 """
 
+import os
 import unittest
 import subprocess
 from pathlib import Path
@@ -134,12 +135,22 @@ for box_w in 100 116 120 140 160 170 190; do
   done
 done
 """
+        # Git Bash on Windows defaults to the C locale, so ${#string} counts
+        # UTF-8 bytes. A box-drawing dash is three bytes and the section rule
+        # comes out at 247 instead of 101. C.UTF-8 makes the width a character
+        # count, and the pipe is decoded as those same UTF-8 bytes.
+        env = os.environ.copy()
+        if os.name == "nt":
+            env["LANG"] = "C.UTF-8"
+            env["LC_ALL"] = "C.UTF-8"
         proc = subprocess.run(
             ["bash", "-c", bash_script],
             cwd=str(BASE_DIR),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
+            env=env,
             check=True,
         )
         lines = [line for line in proc.stdout.splitlines() if line.startswith("WIDTH:")]

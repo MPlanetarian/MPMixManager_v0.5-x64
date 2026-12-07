@@ -7,7 +7,12 @@ Verifies keyboard navigation (Up/Down arrow keys + Enter to activate), direct ho
 from __future__ import annotations
 
 import os
-import pty
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import re
 import select
 import subprocess
@@ -25,8 +30,6 @@ def run_bash_pty(script_body: str, key_sequence = None, timeout: float = 3.0) ->
     if pid == 0:
         os.close(master)
         os.setsid()
-        import fcntl
-        import termios
         fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
         os.dup2(slave, 0)
         os.dup2(slave, 1)
@@ -101,6 +104,7 @@ def run_bash_pty(script_body: str, key_sequence = None, timeout: float = 3.0) ->
         return out.decode("utf-8", "replace"), exit_code
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestOption2Submenus(unittest.TestCase):
     def test_syntax_check(self):
         """Verify bash syntax check passes for both scripts."""

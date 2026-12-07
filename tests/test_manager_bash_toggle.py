@@ -2,7 +2,12 @@
 """B in Mix Manager opens a Bash prompt in the same terminal. B at that prompt returns."""
 
 import os
-import pty
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import select
 import time
 import unittest
@@ -75,6 +80,7 @@ def _pty_session(script: str, steps, timeout=8.0):
     return ok, code, buf.decode("utf-8", "replace")
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestManagerBashToggle(unittest.TestCase):
     def test_menu_hooks_b_to_the_shell(self):
         text = MANAGER.read_text(encoding="utf-8")

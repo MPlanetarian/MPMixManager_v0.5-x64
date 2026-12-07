@@ -8,15 +8,18 @@ inside a padded content box, and the header title is centred on that box using
 real terminal cell widths so the emoji cannot push it off centre.
 """
 
-import fcntl
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import os
-import pty
 import re
 import select
 import signal
 import struct
 import tempfile
-import termios
 import time
 import unicodedata
 import unittest
@@ -141,6 +144,7 @@ def frame_lines(raw: str):
     return [strip_ansi(line).rstrip("\r") for line in raw.split("\n")]
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestTracklistViewerLayout(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

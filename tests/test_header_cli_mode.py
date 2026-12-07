@@ -2,7 +2,12 @@
 """The main header names the session: CLI Mode, TTY CLI Mode, or neither."""
 
 import os
-import pty
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import re
 import subprocess
 import tempfile
@@ -82,6 +87,7 @@ def _fake_tty_env(name: str, **extra) -> dict:
     return env
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class HeaderCliModeTest(unittest.TestCase):
     def test_a_pipe_shows_no_mode(self):
         visible = _visible(_render(env=_base_env()))

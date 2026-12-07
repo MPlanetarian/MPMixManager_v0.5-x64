@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import signal
 import sys
 import time
 import unittest
@@ -97,6 +98,23 @@ def configure_environment(full: bool) -> None:
             path_parts.insert(0, prefix)
     os.environ["PATH"] = os.pathsep.join(path_parts)
 
+    # The Microsoft Store bash.exe is a WSL alias. Tests that run `bash` by
+    # name must inherit a PATH where that name is Git Bash.
+    # Git Bash writes UTF-8 once its locale is C.UTF-8, and ${#string} then
+    # counts characters. The child interpreter has to start in UTF-8 mode or
+    # text=True decodes that output as cp1252 and the reader thread dies on
+    # the first box-drawing byte.
+    if sys.platform == "win32":
+        try:
+            from mp_test_bash import prefer_on_path
+        except ImportError:
+            from tests.mp_test_bash import prefer_on_path
+        prefer_on_path()
+        os.environ["PYTHONUTF8"] = "1"
+        os.environ["PYTHONIOENCODING"] = "utf-8"
+        os.environ["LANG"] = "C.UTF-8"
+        os.environ["LC_ALL"] = "C.UTF-8"
+
 
 def discover(pattern: str | None = None) -> unittest.TestSuite:
     loader = unittest.TestLoader()
@@ -142,6 +160,11 @@ def count_tests(suite) -> int:
 
 
 def main(argv=None) -> int:
+    # A detached suite has no console of its own. Ignore a stray Ctrl+C from
+    # the session that launched it; that signal aborted earlier Windows runs
+    # in the middle of a module and lost the rest of the results.
+    if os.environ.get("MP_TEST_DETACHED") == "1":
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
     parser = argparse.ArgumentParser(description="Run the MP Mix Manager test suite")
     parser.add_argument("pattern", nargs="?", help="only modules matching this prefix")
     parser.add_argument("-p", "--pattern", dest="pattern_opt", help=argparse.SUPPRESS)
@@ -247,11 +270,16 @@ def _run_module(name: str, verbose: bool, failfast: bool):
     if failfast:
         cmd.insert(-1, "-f")
     try:
-        proc = subprocess.run(cmd, cwd=str(ROOT), env=env, capture_output=True,
-                              text=True, timeout=300)
+        proc = subprocess.run(
+            cmd, cwd=str(ROOT), env=env, capture_output=True,
+            text=True, encoding="utf-8", errors="replace", timeout=300,
+        )
     except subprocess.TimeoutExpired:
         return 124, {"run": 0, "skipped": 0, "failures": [], "errors": []}
-    output = proc.stdout + proc.stderr
+    # A decode error in the reader thread used to leave stdout as None and
+    # raise TypeError here, which aborted every module after the first one
+    # that printed a non-cp1252 byte.
+    output = (proc.stdout or "") + (proc.stderr or "")
     if verbose:
         print(output)
     run = skipped = 0

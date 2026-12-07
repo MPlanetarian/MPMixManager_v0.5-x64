@@ -8,15 +8,18 @@ wheel. Both the viewer and MP_Audio_Player.py export to
 ``<program folder>/TRACKLIST_EXPORTS``.
 """
 
-import fcntl
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import os
-import pty
 import re
 import select
 import struct
 import sys
 import tempfile
-import termios
 import time
 import unittest
 from pathlib import Path
@@ -106,6 +109,7 @@ def viewport(output: str):
     return tuple(int(v) for v in matches[-1]) if matches else None
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestTracklistViewport(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -171,6 +175,7 @@ class TestTracklistViewport(unittest.TestCase):
             self.assertIn(token, text)
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestTracklistExport(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

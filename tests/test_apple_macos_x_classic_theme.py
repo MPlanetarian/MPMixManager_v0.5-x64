@@ -6,11 +6,14 @@ selection is one Aqua gel bar with white text. The title bar carries the
 three traffic lights. It does not use the pink/blue/orange/grey rotation.
 """
 
+import os
 import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+
+from tests.mp_test_bash import BASH
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -43,8 +46,20 @@ ANSI = re.compile(r"\033\[[0-9;]*m")
 
 
 def _bash(script: str) -> subprocess.CompletedProcess:
+    env = os.environ.copy()
+    if sys.platform == "win32":
+        # Git Bash in the C locale counts UTF-8 bytes, and the Windows
+        # text decoder is cp1252, which rejects the box-drawing bytes.
+        env["LANG"] = "C.UTF-8"
+        env["LC_ALL"] = "C.UTF-8"
     return subprocess.run(
-        ["bash", "-c", script], capture_output=True, text=True, cwd=str(ROOT)
+        [BASH, "-c", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=str(ROOT),
+        env=env,
     )
 
 

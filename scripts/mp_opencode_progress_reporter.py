@@ -48,13 +48,20 @@ import argparse
 import platform
 import subprocess
 import textwrap
-import fcntl
 import urllib.error
 import urllib.parse
 import urllib.request
 import smtplib
 from datetime import datetime, timedelta
 from pathlib import Path
+
+try:
+    import mp_flock as fcntl
+    from mp_flock import LOCK_EX, LOCK_NB, LOCK_UN, flock
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import mp_flock as fcntl
+    from mp_flock import LOCK_EX, LOCK_NB, LOCK_UN, flock
 from email import utils as email_utils
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -1130,7 +1137,7 @@ def execute_dispatch(force: bool = False, dry_run: bool = False) -> bool:
         try:
             STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
             lock_handle = open(lock_path, "w")
-            fcntl.flock(lock_handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            flock(lock_handle, LOCK_EX | LOCK_NB)
         except (IOError, BlockingIOError, OSError):
             if lock_handle is not None:
                 lock_handle.close()
@@ -1141,7 +1148,7 @@ def execute_dispatch(force: bool = False, dry_run: bool = False) -> bool:
     finally:
         if lock_handle is not None:
             try:
-                fcntl.flock(lock_handle, fcntl.LOCK_UN)
+                flock(lock_handle, LOCK_UN)
                 lock_handle.close()
             except Exception:
                 pass

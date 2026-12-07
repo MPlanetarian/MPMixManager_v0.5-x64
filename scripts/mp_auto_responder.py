@@ -63,7 +63,6 @@ Usage
 
 import argparse
 import base64
-import fcntl
 import json
 import os
 import re
@@ -86,6 +85,12 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from html import escape as html_escape
 from pathlib import Path
+
+try:
+    from mp_flock import LOCK_EX, LOCK_NB, LOCK_UN, flock
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from mp_flock import LOCK_EX, LOCK_NB, LOCK_UN, flock
 
 # No repository ships preconfigured: the monitor stays dormant until
 # AUTO_RESPONDER_GITHUB_REPO names an owner/name or github.com URL to watch.
@@ -1314,7 +1319,7 @@ def execute_dispatch(force: bool = False, dry_run: bool = False) -> bool:
         try:
             STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
             lock_handle = open(lock_path, "w")
-            fcntl.flock(lock_handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            flock(lock_handle, LOCK_EX | LOCK_NB)
         except (IOError, BlockingIOError, OSError):
             if lock_handle is not None:
                 lock_handle.close()
@@ -1326,7 +1331,7 @@ def execute_dispatch(force: bool = False, dry_run: bool = False) -> bool:
     finally:
         if lock_handle is not None:
             try:
-                fcntl.flock(lock_handle, fcntl.LOCK_UN)
+                flock(lock_handle, LOCK_UN)
                 lock_handle.close()
             except Exception:
                 pass

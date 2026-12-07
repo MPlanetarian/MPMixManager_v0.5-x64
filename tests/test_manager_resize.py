@@ -7,14 +7,17 @@ updates _TERM_LINES, _TERM_COLS, LINES, and COLUMNS, and automatically
 rescales box width and header dimensions.
 """
 
-import fcntl
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import os
-import pty
 import re
 import select
 import struct
 import subprocess
-import termios
 import time
 import unittest
 
@@ -70,6 +73,7 @@ def _run_menu_at(rows: int, cols: int, seconds: float = 20.0) -> str:
     return _visible(b"".join(chunks).decode("utf-8", "replace"))
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestManagerResize(unittest.TestCase):
     def test_syntax_valid(self):
         result = subprocess.run(["bash", "-n", MANAGER_SH], capture_output=True, text=True)

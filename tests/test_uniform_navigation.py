@@ -17,7 +17,12 @@ These tests lock in the unified behaviour:
 """
 
 import os
-import pty
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import re
 import select
 import time
@@ -123,6 +128,7 @@ def reachable(found):
     return seen
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestUniformNavigation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -295,6 +301,7 @@ def _row_of(text, label):
     return None
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class TestMouseInteraction(unittest.TestCase):
     def setUp(self):
         self.script = HARNESS.replace("__BASE__", str(BASE_DIR))

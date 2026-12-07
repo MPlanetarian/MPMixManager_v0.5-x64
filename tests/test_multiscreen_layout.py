@@ -9,13 +9,16 @@ Checks that:
   * arrow keys move the highlight inside its own panel
 """
 
-import fcntl
+try:
+    import fcntl
+    import pty
+    import termios
+except ImportError:
+    fcntl = pty = termios = None
 import os
-import pty
 import re
 import select
 import struct
-import termios
 import subprocess
 import sys
 import time
@@ -137,6 +140,7 @@ def _set_winsize(fd, rows, cols, xpix=0, ypix=0):
         pass
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class MultiScreenMenuTest(unittest.TestCase):
     def _run(self, layout, cols, rows, px, keys=None, fixed_n=3):
         env = dict(os.environ)
@@ -330,6 +334,7 @@ class MultiScreenMenuTest(unittest.TestCase):
             self.assertNotIn("│", line, "single screen must not draw a divider")
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class MultiScreenNavigationTest(unittest.TestCase):
     """Arrow keys must move the highlight by one option across panels."""
 
@@ -358,6 +363,7 @@ class MultiScreenNavigationTest(unittest.TestCase):
         self.assertEqual(_selected_key(text), "3")
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class MultiScreenDetectionTest(unittest.TestCase):
     """Unit coverage for the display grouping and column maths."""
 
@@ -478,6 +484,7 @@ esac
             self.assertTrue(token.isdigit(), out)
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class MultiScreenFrameHeightTest(unittest.TestCase):
     """The frame must never be taller than the terminal, or its top scrolls away."""
 
@@ -573,6 +580,7 @@ fi
                         "a tall banner should be trimmed to make room")
 
 
+@unittest.skipUnless(pty is not None, "needs a POSIX terminal")
 class MultiScreenWindowGeometryTest(unittest.TestCase):
     """Window geometry must survive the startup escapes.
 

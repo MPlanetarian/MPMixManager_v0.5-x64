@@ -669,7 +669,16 @@ def connect_folder(f: Dict[str, Any], config: Dict[str, Any], interactive: bool 
         except Exception as exc:
             return False, f"net use failed: {exc}"
         p, label = access_path(f, config)
-        return (True, f"Connected ({p})") if p else (False, f"Could not connect to {share_unc}.")
+        if p:
+            return True, f"Connected ({p})"
+        # Same words as the Linux rclone path. A share that never answers
+        # must not keep a half-open net use session, or the next launch
+        # treats the dead mapping as the folder.
+        disconnect_folder(f, config)
+        return False, (
+            f"{display_path(f)} is offline (share not responding). "
+            "Its tracks will be skipped."
+        )
 
     binary = rclone_bin()
     if not binary:
