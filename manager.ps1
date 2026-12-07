@@ -5,6 +5,12 @@
     Launches MP Mix Archive Manager within Git Bash, MSYS2, or WSL2.
 #>
 
+# The tray asks for a fullscreen window. It passes this on the command line
+# as well as the environment, because the tray clears the environment value
+# as soon as the hand-off returns and that races the child process.
+param(
+    [switch]$FullScreen
+)
 $ErrorActionPreference = "Stop"
 $Dir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 if (-not $Dir) { $Dir = (Get-Location).Path }
@@ -142,6 +148,12 @@ try {
         # a plain console host when wt.exe is absent (Windows 10 without the
         # Terminal app). The bash invocation is identical either way.
         $Wt = (Get-Command wt.exe -ErrorAction SilentlyContinue).Source
+        # The tray asks for a fullscreen terminal. A desktop shortcut leaves
+        # this unset and the window opens at its normal size. The -FullScreen
+        # switch is checked too: the tray clears the environment value as soon
+        # as its hand-off returns.
+        # Defined before the wt/conhost split, because both branches use it.
+        $fullscreen = ($FullScreen -or $env:MP_TRAY_MANAGER_FULLSCREEN -eq "1")
         if ($Wt) {
             # wt consumes the rest of its command line; give bash a login
             # shell running the manager script in the app directory.
@@ -152,22 +164,30 @@ try {
             # (hit 2026-12-01). Git Bash needs no WSL.
             # -p selects the 15pt profile (125% of the 12pt default).
             Install-MpMixManagerZoomProfile -AppDir $Dir
-            # The tray asks for a fullscreen terminal. A desktop shortcut
-            # leaves this unset and the window opens at its normal size.
-            $fullscreen = $env:MP_TRAY_MANAGER_FULLSCREEN -eq "1"
             if ($quiet) {
                 $wtArgs = "--title `"MP Mix Archive Manager`" -p `"MP Mix Archive Manager`" `"$Bash`" -c `"cd '$UnixDir' && ./Mix_Archive_Manager.sh`""
                 if ($fullscreen) { $wtArgs = "-F " + $wtArgs }
+                # -w -1 always opens a new Terminal *window*. Without it the
+                # windowing behaviour comes from settings.json, so on a machine
+                # set to "useExisting" a launch can become a tab in whichever
+                # Terminal window is already open. The manager then shares its
+                # lifetime with an unrelated session: closing that window
+                # takes the menu with it, with nothing logged, which looks
+                # exactly like the program closing by itself.
+                $wtArgs = "-w -1 " + $wtArgs
                 Start-Process -FilePath $Wt -WorkingDirectory $Dir -ArgumentList $wtArgs | Out-Null
             } else {
+                # -w -1 as in the quiet branch. It pins "new window" instead of
+                # inheriting the windowingBehaviour setting, so the manager
+                # never shares its lifetime with an unrelated Terminal session.
                 if ($fullscreen) {
-                    & $Wt -F --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+                    & $Wt -w -1 -F --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
                 } else {
-                    & $Wt --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+                    & $Wt -w -1 --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
                 }
             }
         } elseif ($quiet) {
-            if ($env:MP_TRAY_MANAGER_FULLSCREEN -eq "1") {
+            if ($fullscreen) {
                 Start-Process -FilePath $Bash -WorkingDirectory $Dir -ArgumentList "`"$UnixDir/Mix_Archive_Manager.sh`"" -WindowStyle Maximized | Out-Null
             } else {
                 Start-Process -FilePath $Bash -WorkingDirectory $Dir -ArgumentList "`"$UnixDir/Mix_Archive_Manager.sh`"" | Out-Null

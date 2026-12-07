@@ -804,6 +804,10 @@ def get_playlist_paths(target: str, config: Dict[str, Any]) -> Tuple[Path, Path]
     stem = ALL_PLAYLIST_STEM if target.upper() == ALL_TARGET else f"DJ_Tracks_{target.upper()}"
     return config["playlists_dir"] / f"{stem}.m3u8", config["playlists_dir"] / f"{stem}.json"
 
+# Track counts per playlist file, keyed by (path, mtime, size). The menu only
+# wants the count; see check_playlist_status.
+_PLAYLIST_COUNT_CACHE: Dict[Tuple[str, float, int], int] = {}
+
 def check_playlist_status(target: str, config: Dict[str, Any]) -> Dict[str, Any]:
     m3u_path, json_path = get_playlist_paths(target, config)
     exists = m3u_path.is_file() and json_path.is_file()
@@ -811,10 +815,29 @@ def check_playlist_status(target: str, config: Dict[str, Any]) -> Dict[str, Any]
     if exists:
         try:
             mtime = m3u_path.stat().st_mtime
-            with open(json_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, list):
-                    track_count = len(data)
+            # The menu only needs the number of tracks, but the playlists are
+            # large: the ALL playlist alone is ~28 MB and the configured set
+            # totals ~57 MB of JSON. Loading all of that on every redraw made
+            # one menu pass take about 1.1 s, so the music-folder menu felt
+            # sluggish and option 2 seemed not to respond.
+            # Keyed on the file's identity and mtime, the count is read once
+            # per change; a regenerated playlist has a new mtime and size.
+            stat = json_path.stat()
+            key = (str(json_path), stat.st_mtime, stat.st_size)
+            cached = _PLAYLIST_COUNT_CACHE.get(key)
+            if cached is not None:
+                track_count = cached
+            else:
+                with open(json_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    if isinstance(data, list):
+                        track_count = len(data)
+                _PLAYLIST_COUNT_CACHE[key] = track_count
+                # The playlists are regenerated, never edited, so entries for
+                # other mtimes can never be used again.
+                if len(_PLAYLIST_COUNT_CACHE) > 64:
+                    _PLAYLIST_COUNT_CACHE.clear()
+                    _PLAYLIST_COUNT_CACHE[key] = track_count
         except Exception:
             pass
     return {

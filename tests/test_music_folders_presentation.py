@@ -127,6 +127,48 @@ class TestMusicFolderConfiguration(unittest.TestCase):
         self.assertFalse(check_playlist_status(added["id"], self.config)["exists"])
         self.assertFalse(check_playlist_status("ALL", self.config)["exists"])
 
+    def test_playlist_track_count_is_cached_until_the_file_changes(self):
+        """The menu only needs the count, so it must not re-parse the playlists.
+
+        The configured playlist JSON totals ~57 MB (the ALL playlist alone is
+        ~28 MB). Re-reading all of it on every redraw cost about 1.1 s per
+        menu pass, which made the music-folder menu and option 2 feel
+        unresponsive. The count is cached by (path, mtime, size).
+        """
+        music = self.root / "Desk"
+        music.mkdir()
+        for name in ("a.flac", "b.flac", "c.flac"):
+            (music / name).write_bytes(b"")
+        folders = []
+        added = add_folder(str(music), folders, name="Desk")
+        tracks = scan_folder_tracks(added, self.config, interactive=False)
+        save_playlist_files(tracks, added["id"], self.config, title="Desk")
+
+        _, json_path = mfm.get_playlist_paths(added["id"], self.config)
+        real_load = json.load
+        calls = []
+
+        def counting_load(handle, *a, **kw):
+            calls.append(handle)
+            return real_load(handle, *a, **kw)
+
+        with patch.object(mfm.json, "load", counting_load):
+            first = check_playlist_status(added["id"], self.config)
+            second = check_playlist_status(added["id"], self.config)
+            third = check_playlist_status(added["id"], self.config)
+
+        self.assertEqual(first["track_count"], 3)
+        self.assertEqual(second["track_count"], 3)
+        self.assertEqual(third["track_count"], 3)
+        self.assertEqual(len(calls), 1, "the playlist was re-parsed on every pass")
+
+        # A regenerated playlist has a new mtime and must be re-read.
+        os.utime(json_path, (1000000000, 1000000000))
+        with patch.object(mfm.json, "load", counting_load):
+            after = check_playlist_status(added["id"], self.config)
+        self.assertEqual(after["track_count"], 3)
+        self.assertEqual(len(calls), 2, "a changed playlist was not re-read")
+
     def test_a_file_cannot_be_added_as_a_folder(self):
         audio = self.root / "one.flac"
         audio.write_bytes(b"")

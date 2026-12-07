@@ -610,20 +610,31 @@ function Start-MpRole {
             $env:MP_VISUALIZER_CASCADE_INDEX = $cascade
         }
         try {
+            # Both forms are set. The environment value keeps an older
+            # windows_quiet_launch.vbs working, and the -FullScreen switch
+            # below survives the finally block clearing the environment.
             if ($managerFullscreen) { $env:MP_TRAY_MANAGER_FULLSCREEN = "1" }
+            # -FullScreen goes on the command line as well as in the
+            # environment. The finally block below clears the environment
+            # value as soon as this hand-off returns, which races a child that
+            # has not started yet; the switch does not depend on that timing.
+            $launchRole = $Role
+            if ($managerFullscreen) { $launchRole = "$launchRole -FullScreen" }
+            if ($null -ne $cascade) {
+                $launchRole = "$launchRole --cascade-index $cascade"
+            }
             if ((Test-Path -LiteralPath $quiet) -and (Test-Path -LiteralPath $wscript)) {
-                # The index goes on the command line as well as in the
-                # environment. The quiet launcher copies the environment onto
-                # its own cmd line; --cascade-index still arrives if that
-                # copy is lost on the way to pythonw.
-                $launchRole = $Role
-                if ($null -ne $cascade) {
-                    $launchRole = "$Role --cascade-index $cascade"
-                }
+                # The virtualizer index and the fullscreen flag also go on the
+                # command line. The quiet launcher copies the environment onto
+                # its own cmd line; the switches still arrive if that copy is
+                # lost on the way to pythonw.
                 Start-Process -FilePath $wscript -ArgumentList "//nologo `"$quiet`" $launchRole" -WorkingDirectory $Root | Out-Null
             } else {
-                if ($null -ne $cascade) {
-                    Start-Process -FilePath $target -ArgumentList "--cascade-index $cascade" -WorkingDirectory $Root | Out-Null
+                $extraArgs = @()
+                if ($managerFullscreen) { $extraArgs += "-FullScreen" }
+                if ($null -ne $cascade) { $extraArgs += "--cascade-index", $cascade }
+                if ($extraArgs.Count -gt 0) {
+                    Start-Process -FilePath $target -ArgumentList $extraArgs -WorkingDirectory $Root | Out-Null
                 } else {
                     Start-Process -FilePath $target -WorkingDirectory $Root | Out-Null
                 }

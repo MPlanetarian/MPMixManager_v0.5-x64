@@ -63,6 +63,13 @@ If role = "manager" Then
     If shell.Environment("PROCESS")("MP_TRAY_MANAGER_FULLSCREEN") = "1" Then
         full = " set MP_TRAY_MANAGER_FULLSCREEN=1&&"
     End If
+    ' The tray clears MP_TRAY_MANAGER_FULLSCREEN as soon as this hand-off
+    ' returns, so an environment-only flag races the child. Pass it on the
+    ' command line too: manager.ps1 reads -FullScreen directly, and the
+    ' environment form stays for an older manager.ps1.
+    If shell.Environment("PROCESS")("MP_TRAY_MANAGER_FULLSCREEN") = "1" Then
+        extra = extra & " -FullScreen"
+    End If
     cmd = "cmd.exe /c set MP_QUIET_LAUNCH=1&& set MP_APP_USER_MODEL_ID=" & AppIdFor(role) & "&&" & full & " " & Quote(ps) & " -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " & Quote(root & "\manager.ps1") & extra
     shell.Run cmd, 0, False
     WScript.Quit 0
