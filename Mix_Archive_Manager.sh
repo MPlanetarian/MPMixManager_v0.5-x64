@@ -5966,7 +5966,7 @@ echo -e "  ${DIM}Mix tracklists are built from Traktor's history_*.nml files.${N
 echo -e "  ${DIM}When Traktor runs on another machine, point the manager at that${NC}"
 echo -e "  ${DIM}machine's History folder over SMB. Only new files are copied.${NC}\n"
 [ -n "$current_unc" ] && echo -e "  ${BOLD}${CYAN}Current source:${NC} ${current_unc}\n"
-echo -e "  ${BOLD}${CYAN}Example:${NC} \\\\192.168.1.138\\mplanetarian\\Documents\\Native Instruments\\Traktor 3.11.1\\History"
+echo -e "  ${BOLD}${CYAN}Example:${NC} \\\\\\\\192.168.1.138\\\\mplanetarian\\\\Documents\\\\Native Instruments\\\\Traktor 3.11.1\\\\History"
 echo -e "  ${DIM}Leave the folder off to search the usual Traktor locations.${NC}\n"
 local in_path in_user in_pass
 read -r -p "Traktor History path or host: " in_path
@@ -5997,7 +5997,7 @@ press_enter
 return 1
 fi
 echo -e "\n${BOLD}${GREEN}✔ Traktor history source saved and verified.${NC}"
-printf '%s\n' "$out" | sed -n 's/.*"count": \([0-9]*\).*/    History files found: \1/p' | head -n 1
+printf '%s\n' "$out" | sed -n 's/.*"count": *\([0-9][0-9]*\).*/    History files found: \1/p' | head -n 1
 if [ -z "$in_pass" ]; then
 echo -e "    ${YELLOW}No password was entered; if the share needs one, set it here.${NC}"
 fi
