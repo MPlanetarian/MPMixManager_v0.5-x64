@@ -294,7 +294,11 @@ def _proc_table_from_windows() -> list[tuple[int, str]]:
             check=False,
             # The close path calls this from pythonw, where a visible console
             # would flash on the desktop for every window that closes.
+            # stdin is pinned because the glass host FreeConsole()s after
+            # reading the embedded console, leaving an invalid inherited
+            # stdin handle that made Popen raise WinError 6.
             creationflags=0x08000000,
+            stdin=subprocess.DEVNULL,
         )
     except (OSError, subprocess.SubprocessError):
         return []

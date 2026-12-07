@@ -78,14 +78,24 @@ def companion_visualizer_enabled(path: Optional[Path] = None) -> bool:
 
 
 def _quiet_kwargs() -> dict:
-    """Keep helper consoles invisible on Windows.
+    """Keep helper consoles invisible, and detach helpers from a dead console.
 
     These run while a glass window is closing, from a pythonw process that
     has no console of its own. Without CREATE_NO_WINDOW every PowerShell or
     taskkill call allocates a console window that flashes on the desktop.
+
+    ``stdin`` is pinned to DEVNULL on Windows. The glass host attaches to the
+    embedded player's console (``AttachConsole``) to read its HWND and colour
+    key, then calls ``FreeConsole``. That leaves the host's standard handles
+    pointing at a console this process no longer owns: ``GetStdHandle`` still
+    returns the old values, but they are no longer valid, so ``subprocess``
+    fails while duplicating the inherited stdin handle.
+    ``OSError: [WinError 6] The handle is invalid`` was raised from
+    ``taskkill`` on the close path and surfaced as "MP Gui could not start".
+    An explicit DEVNULL never inherits that stale handle.
     """
     if sys.platform == "win32":
-        return {"creationflags": 0x08000000}
+        return {"creationflags": 0x08000000, "stdin": subprocess.DEVNULL}
     return {}
 
 

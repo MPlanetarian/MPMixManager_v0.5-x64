@@ -34,6 +34,44 @@ class CloseNoConsoleWindowsTest(unittest.TestCase):
         )[0]
         self.assertIn("creationflags=0x08000000", block)
 
+    def test_close_helpers_do_not_inherit_a_dead_stdin(self):
+        """A FreeConsole'd host has an invalid inherited stdin handle.
+
+        The glass host attaches to the embedded player's console to read its
+        HWND and colour key, then calls FreeConsole. GetStdHandle still returns
+        the old handle values, but they no longer point at a console this
+        process owns, so subprocess fails while duplicating stdin:
+
+            OSError: [WinError 6] The handle is invalid
+
+        It was raised by taskkill on the close path and shown as
+        "MP Gui could not start". Every helper must pin stdin to DEVNULL.
+        """
+        session = (ROOT / "scripts" / "liquid_visualizer_session.py").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        quiet = session.split("def _quiet_kwargs", 1)[1].split(
+            "\ndef ", 1
+        )[0]
+        self.assertIn("stdin", quiet)
+        self.assertIn("subprocess.DEVNULL", quiet)
+
+        limit = (ROOT / "scripts" / "mp_instance_limit.py").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        block = limit.split("def _proc_table_from_windows", 1)[1].split(
+            "\ndef ", 1
+        )[0]
+        self.assertIn("stdin=subprocess.DEVNULL", block)
+
+        host = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        scan = host.split("def ensure_random_visualizer_started", 1)[1].split(
+            "\n    vis_script", 1
+        )[0]
+        self.assertIn("stdin=subprocess.DEVNULL", scan)
+
     def test_exit_video_hides_the_bash_helper(self):
         source = (ROOT / "scripts" / "exit_video.py").read_text(
             encoding="utf-8", errors="replace"

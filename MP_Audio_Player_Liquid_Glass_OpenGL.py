@@ -2344,6 +2344,10 @@ def ensure_random_visualizer_started() -> bool:
                 out = subprocess.check_output(
                     ["powershell.exe", "-NoProfile", "-Command",
                      'Get-CimInstance Win32_Process | Where-Object { $_.Name -like "python*" -and ($_.CommandLine -like "*MP_Liquid_Visualizer*" -or $_.CommandLine -like "*mp_liquid_visualizer_vulkan*") } | Select-Object -ExpandProperty ProcessId'],
+                    # stdin pinned: the console helpers FreeConsole this host,
+                    # which leaves the inherited stdin handle invalid and made
+                    # subprocess fail with WinError 6. See _quiet_kwargs().
+                    stdin=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL, text=True,
                     creationflags=0x08000000,
                 ).strip()

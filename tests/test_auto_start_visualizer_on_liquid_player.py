@@ -11,6 +11,7 @@ Verifies:
 
 import os
 import signal
+import subprocess
 import sys
 import unittest
 from tests.mp_test_display import HAS_DISPLAY
@@ -290,6 +291,25 @@ class TestAutoStartVisualizerOnLiquidPlayer(unittest.TestCase):
             self, _other, _is_gui, _pids, _alive, signal_vis):
         vis_session.stop_companion_visualizer()
         signal_vis.assert_not_called()
+
+    def test_quiet_kwargs_pin_stdin_so_a_dead_console_handle_is_not_inherited(self):
+        """The close path must never inherit the host's stale stdin handle.
+
+        The glass host AttachConsole()s the embedded player and then
+        FreeConsole()s. GetStdHandle keeps returning the old values, but they
+        are no longer valid for this process, so subprocess raises
+            OSError: [WinError 6] The handle is invalid
+        while duplicating stdin. It hit taskkill on exit and was reported as
+        "MP Gui could not start".
+        """
+        with patch.object(vis_session.sys, "platform", "win32"):
+            kwargs = vis_session._quiet_kwargs()
+        self.assertEqual(kwargs.get("stdin"), subprocess.DEVNULL)
+        self.assertEqual(kwargs.get("creationflags"), 0x08000000)
+
+    def test_non_windows_quiet_kwargs_add_no_windows_only_keys(self):
+        with patch.object(vis_session.sys, "platform", "darwin"):
+            self.assertEqual(vis_session._quiet_kwargs(), {})
 
 
 if __name__ == "__main__":
