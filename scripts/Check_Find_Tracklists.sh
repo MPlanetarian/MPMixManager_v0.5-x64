@@ -15,6 +15,16 @@ for cfg in "${MP_CONFIG:-}" "$SCRIPT_DIR/config.env" "$PARENT_DIR/config.env" "$
     fi
 done
 
+# The installer asks before this is turned on. A "no" must not scan history
+# or write fallback tracklists. An unset value keeps the previous behaviour.
+case "$(printf '%s' "${TRAKTOR_TRACKLIST_ENABLED:-true}" | tr '[:upper:]' '[:lower:]')" in
+    0|false|no|n|off|disabled)
+        echo "Traktor tracklist search and create is turned off (TRAKTOR_TRACKLIST_ENABLED)."
+        echo "Run the installer again and accept the prompt to choose a History folder."
+        exit 0
+        ;;
+esac
+
 OUTPUT_DIR="${OUTPUT_DIR:-FLAC_CONVERTED_OUTPUTS}"
 ARCHIVE_DIR="${ARCHIVE_DIR:-CONVERTED_WAV_FILES}"
 

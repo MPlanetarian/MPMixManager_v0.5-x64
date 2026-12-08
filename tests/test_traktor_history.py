@@ -10,6 +10,7 @@ for a mix, and copy only the missing files - without a network in the tests.
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -267,6 +268,160 @@ class TestCommandLine(unittest.TestCase):
         self.assertEqual(
             parsed["DJ_SMB_HISTORY_DIR"], "Documents/Native Instruments/Traktor 3.11.1/History"
         )
+
+
+def _make_history(root: Path, product: str, count: int) -> Path:
+    """Create ``root/<product>/History`` with ``count`` session files."""
+    history = root / product / "History"
+    history.mkdir(parents=True)
+    for index in range(count):
+        (history / "history_{:02d}.nml".format(index)).write_text("<NML/>", encoding="utf-8")
+    return history
+
+
+class TestHistoryDiscovery(unittest.TestCase):
+    def test_any_traktor_version_under_documents_is_found(self):
+        with tempfile.TemporaryDirectory(prefix="mp-traktor-") as tmp:
+            home = Path(tmp)
+            native = home / "Documents" / "Native Instruments"
+            pro3 = _make_history(native, "Traktor Pro 3", 1)
+            traktor2 = _make_history(native, "Traktor 2", 1)
+            found = [os.path.normpath(item) for item in th.discover_history_dirs(home=str(home))]
+            self.assertIn(os.path.normpath(str(pro3)), found)
+            self.assertIn(os.path.normpath(str(traktor2)), found)
+
+    def test_onedrive_personal_documents_are_found(self):
+        with tempfile.TemporaryDirectory(prefix="mp-traktor-") as tmp:
+            home = Path(tmp)
+            history = _make_history(
+                home / "OneDrive - Personal" / "Documents" / "Native Instruments",
+                "Traktor 4",
+                2,
+            )
+            found = th.discover_history_dirs(home=str(home))
+            self.assertEqual(found, [os.path.normpath(str(history))])
+
+    def test_application_support_is_scanned(self):
+        with tempfile.TemporaryDirectory(prefix="mp-traktor-") as tmp:
+            home = Path(tmp)
+            history = _make_history(
+                home / "Library" / "Application Support" / "Native Instruments",
+                "Traktor 4",
+                1,
+            )
+            found = th.discover_history_dirs(home=str(home))
+            self.assertEqual(found, [os.path.normpath(str(history))])
+
+    def test_empty_new_traktor_loses_to_the_folder_that_has_sessions(self):
+        with tempfile.TemporaryDirectory(prefix="mp-traktor-") as tmp:
+            native = Path(tmp) / "Documents" / "Native Instruments"
+            _make_history(native, "Traktor 4", 0)
+            dj = _make_history(native, "DJ 3.11.1", 3)
+            chosen = th.best_history_dir(th.discover_history_dirs(home=tmp))
+            self.assertEqual(os.path.normpath(chosen), os.path.normpath(str(dj)))
+
+    def test_a_traktor_folder_with_sessions_beats_a_larger_dj_copy(self):
+        with tempfile.TemporaryDirectory(prefix="mp-traktor-") as tmp:
+            native = Path(tmp) / "Documents" / "Native Instruments"
+            traktor = _make_history(native, "Traktor 4", 1)
+            _make_history(native, "DJ 3.11.1", 6)
+            chosen = th.best_history_dir(th.discover_history_dirs(home=tmp))
+            self.assertEqual(os.path.normpath(chosen), os.path.normpath(str(traktor)))
+
+    def test_the_traktor_folder_with_the_most_sessions_wins(self):
+        with tempfile.TemporaryDirectory(prefix="mp-traktor-") as tmp:
+            native = Path(tmp) / "Documents" / "Native Instruments"
+            _make_history(native, "Traktor 4", 1)
+            older = _make_history(native, "Traktor 2", 4)
+            chosen = th.best_history_dir(th.discover_history_dirs(home=tmp))
+            self.assertEqual(os.path.normpath(chosen), os.path.normpath(str(older)))
+
+    def test_a_higher_version_breaks_a_tie(self):
+        with tempfile.TemporaryDirectory(prefix="mp-traktor-") as tmp:
+            native = Path(tmp) / "Documents" / "Native Instruments"
+            newer = _make_history(native, "Traktor 4", 2)
+            _make_history(native, "Traktor 3.11.1", 2)
+            chosen = th.best_history_dir(th.discover_history_dirs(home=tmp))
+            self.assertEqual(os.path.normpath(chosen), os.path.normpath(str(newer)))
+
+    def test_a_home_scan_does_not_see_an_archive_unless_config_names_it(self):
+        with tempfile.TemporaryDirectory(prefix="mp-traktor-") as tmp:
+            base = Path(tmp)
+            home = base / "home"
+            archive = base / "archive"
+            _make_history(home / "Documents" / "Native Instruments", "Traktor 4", 1)
+            copied = _make_history(archive, "DJ 3.11.1", 5)
+            home_only = th.discover_history_dirs(home=str(home))
+            self.assertNotIn(os.path.normpath(str(copied)), [os.path.normpath(item) for item in home_only])
+            with_archive = th.discover_history_dirs(
+                home=str(home), cfg={"MIX_ARCHIVE_DIR": str(archive)}
+            )
+            self.assertIn(os.path.normpath(str(copied)), [os.path.normpath(item) for item in with_archive])
+
+    def test_msys_drive_path_becomes_a_windows_path(self):
+        self.assertEqual(
+            th._msys_to_windows("/c/Users/dj/Documents"),
+            "C:/Users/dj/Documents",
+        )
+        self.assertEqual(th._msys_to_windows(r"/Users/dj"), "")
+
+    def test_portable_dir_keeps_a_posix_directory(self):
+        with tempfile.TemporaryDirectory(prefix="mp-traktor-") as tmp:
+            text = th.portable_dir(Path(tmp))
+            self.assertNotIn("\\", text)
+            self.assertNotRegex(text, r"^[A-Za-z]:")
+            self.assertTrue(os.path.isdir(text))
+
+    def test_portable_dir_rewrites_git_bash_when_windows_is_detected(self):
+        previous = os.environ.get("MSYSTEM")
+        os.environ["MSYSTEM"] = "MINGW64"
+        try:
+            text = th.portable_dir(
+                Path("/c/Users/dj/Documents/Native Instruments/Traktor 4/History")
+            )
+        finally:
+            if previous is None:
+                os.environ.pop("MSYSTEM", None)
+            else:
+                os.environ["MSYSTEM"] = previous
+        self.assertEqual(
+            text, "C:/Users/dj/Documents/Native Instruments/Traktor 4/History"
+        )
+
+    def test_best_cli_prints_one_folder_and_fails_when_there_is_none(self):
+        script = ROOT / "scripts" / "traktor_history.py"
+        with tempfile.TemporaryDirectory(prefix="mp-traktor-") as tmp:
+            empty = Path(tmp) / "empty"
+            empty.mkdir()
+            missing = subprocess.run(
+                [sys.executable, str(script), "--best", "--home", str(empty)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(missing.returncode, 3, missing.stderr)
+            self.assertEqual(missing.stdout.strip(), "")
+
+            history = _make_history(
+                Path(tmp) / "home" / "Documents" / "Native Instruments",
+                "Traktor 4",
+                1,
+            )
+            # A config that points at a larger archive must not win a --home scan.
+            archive = Path(tmp) / "archive"
+            _make_history(archive, "DJ 3.11.1", 4)
+            config = Path(tmp) / "config.env"
+            config.write_text('MIX_ARCHIVE_DIR="{}"\n'.format(archive), encoding="utf-8")
+            env = os.environ.copy()
+            env["MP_CONFIG"] = str(config)
+            found = subprocess.run(
+                [sys.executable, str(script), "--best", "--home", str(Path(tmp) / "home")],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(found.returncode, 0, found.stderr)
+            self.assertEqual(Path(found.stdout.strip()).resolve(), history.resolve())
+            self.assertNotIn("\\", found.stdout)
 
 
 if __name__ == "__main__":

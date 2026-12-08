@@ -80,9 +80,16 @@ for h in "${missing_list[@]}"; do if [ -f "$dest/$h" ]; then copied=$((copied + 
 else echo " -> WARNING: Copy from the DJ history share failed. Continuing with local files."; if [ -s "$smb_err" ]; then sed -n '1,3p' "$smb_err" | sed 's/^/    /'; fi; fi
 rm -f "$cred" "$remote_raw" "$smb_err" 2>/dev/null || true; return 0
 }
+_traktor_tracklists_on() { case "$(printf '%s' "${TRAKTOR_TRACKLIST_ENABLED:-true}" | tr '[:upper:]' '[:lower:]')" in 0|false|no|n|off|disabled) return 1 ;; *) return 0 ;; esac; }
+_discover_traktor_history_dir() { local py="" helper="" found=""; if command -v python3 >/dev/null 2>&1 && ! command -v python3 | grep -qi WindowsApps; then py="$(command -v python3)"; elif command -v python >/dev/null 2>&1 && ! command -v python | grep -qi WindowsApps; then py="$(command -v python)"; fi; for helper in "$SCRIPT_DIR/scripts/traktor_history.py" "$SCRIPT_DIR/traktor_history.py" "$PARENT_DIR/scripts/traktor_history.py"; do [ -f "$helper" ] && break; done; if [ -n "$py" ] && [ -f "${helper:-}" ]; then found="$("$py" "$helper" --best 2>/dev/null | tr -d '\r' | head -n 1 || true)"; if [ -n "$found" ] && [ -d "$found" ]; then printf '%s' "$found"; return 0; fi; fi; return 1; }
 LOCAL_HISTORY_DIR="${DJ_HISTORY_DIR:-}"
+if _traktor_tracklists_on; then
+if [ -z "$LOCAL_HISTORY_DIR" ] || [ ! -d "$LOCAL_HISTORY_DIR" ]; then LOCAL_HISTORY_DIR="$(_discover_traktor_history_dir 2>/dev/null || true)"; fi
 if [ -z "$LOCAL_HISTORY_DIR" ] || [ ! -d "$LOCAL_HISTORY_DIR" ]; then
 for cand in "${MIX_ARCHIVE_DIR:-$PWD}/DJ 3.11.1/History" "./DJ 3.11.1/History" "/run/media/$USER/WD BLACK B/MIX_ARCHIVE/DJ 3.11.1/History" "/run/media/mplanetarian/WD BLACK B/MIX_ARCHIVE/DJ 3.11.1/History" "/Volumes/WD BLACK B/MIX_ARCHIVE/DJ 3.11.1/History" "/Volumes/MIX_ARCHIVE/DJ 3.11.1/History" "/Volumes/DATAMAC3/MIX_ARCHIVE/DJ 3.11.1/History" "/d/MIX_ARCHIVE/DJ 3.11.1/History" "D:/MIX_ARCHIVE/DJ 3.11.1/History" "/mnt/d/MIX_ARCHIVE/DJ 3.11.1/History" "$HOME/Documents/Native Instruments/DJ 3.11.1/History" "$HOME/Native Instruments/DJ 3.11.1/History"; do if [ -d "$cand" ]; then LOCAL_HISTORY_DIR="$cand"; break; fi; done
+fi
+else
+LOCAL_HISTORY_DIR=""
 fi
 load_conversion_theme() {
 local mgr="" cand fn_src saved_theme="dreamworlds_ultra"
@@ -508,6 +515,7 @@ if [ "$was_nc" -eq 0 ]; then shopt -u nocasematch; fi; echo "$name"
 
 _write_tracklist_header() { printf '%s\n' "$S50" "RELEASE INFO & SOURCE MANIFEST" "$S50" "Artist:        MPlanetarian" "Album:         Stream of Frequency" "Title:         $readable_title" "Conversion Date: $START_TIME" "$D50" "Source Files Merged/Converted (${#current_wavs[@]} file(s)):"; for w in "${current_wavs[@]}"; do echo " - ${w##*/}"; done; printf '%s\n' "$S50" "$1" "$S50"; }
 build_session_tracklist() {
+if ! _traktor_tracklists_on; then tracklist_found=false; { _write_tracklist_header "TRACKLIST (Traktor tracklist features are off)"; echo "01. Live Mix Session - $readable_title"; } > "$tracklist_path"; echo " -> Traktor tracklist search and create is turned off."; return 0; fi
 tracklist_found=false; matched_history=""
 if [ -d "$LOCAL_HISTORY_DIR" ]; then
 if [[ "$base" == *"081"* && "$base" =~ [Jj]orn ]] || [[ "$ref_name" == *"2026-10-14_12h31m53"* ]] || [[ "$base" == *"2026-10-14_12h31m53"* ]]; then matched_history="$LOCAL_HISTORY_DIR/history_2026y10m14d_14h59m14s.nml"; fi
@@ -626,6 +634,7 @@ else cp "$backup" "$path"; rm -f "$backup"; echo "No text editor is available. T
 if [ ! -s "$path" ]; then cp "$backup" "$path"; echo "The edit was empty, so the previous tracklist was kept." >/dev/tty; else echo "Tracklist saved: $path" >/dev/tty; fi; rm -f "$backup"
 }
 review_converted_tracklist() {
+if ! _traktor_tracklists_on; then return 0; fi
 show_tracklist_file; if [ "$tracklist_found" = true ]; then return 0; fi
 echo "ALERT: No tracklist was found in the DJ history for this mix." >/dev/tty
 echo "The text above is a placeholder, not the tracks that were played." >/dev/tty

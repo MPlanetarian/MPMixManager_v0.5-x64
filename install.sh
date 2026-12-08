@@ -114,6 +114,10 @@ while [ $# -gt 0 ]; do
             echo "  --dry-run                 Reinstall: show what would change"
             echo "  --                        Pass every later option to --reinstall"
             echo "  MP_INSTALL_ACCOMPANIMENT=0  Run in silence (no theme track, no exit movie)"
+            echo "  MP_TRAKTOR_TRACKLIST=ask|always|never"
+            echo "                            Ask to enable Traktor tracklist search and"
+            echo "                            create, then find any Traktor version's"
+            echo "                            History folder (macOS, Linux, Windows 10/11)"
             echo "  -h, --help                Show this help"
             echo ""
             echo "Converted audio files are never deleted by a reinstall."
@@ -737,6 +741,28 @@ else
     if [ -w "$SCRIPT_DIR/config.env" ]; then
         chmod 600 "$SCRIPT_DIR/config.env" 2>/dev/null || true
     fi
+fi
+
+# Traktor tracklists. Ask before a History folder is written. The answer has
+# to come first: saying no must not save a directory. Saying yes scans for
+# every installed Traktor version, including OneDrive Documents on Windows
+# 10 and 11, and saves that folder as DJ_HISTORY_DIR.
+if [ -f "$SCRIPT_DIR/scripts/configure_traktor_tracklist.sh" ]; then
+    _mp_traktor_choice="${MP_TRAKTOR_TRACKLIST:-ask}"
+    _mp_traktor_cmd=(bash "$SCRIPT_DIR/scripts/configure_traktor_tracklist.sh" --choice "$_mp_traktor_choice" --home "${HOME}")
+    if [ -n "${MP_PYTHON:-}" ]; then
+        _mp_traktor_cmd+=(--python "$MP_PYTHON")
+    fi
+    if [ -f "$SCRIPT_DIR/config.env" ]; then
+        _mp_traktor_cmd+=(--config "$SCRIPT_DIR/config.env")
+    fi
+    if [ -f "$HOME/.config/mix-manager/config.env" ]; then
+        _mp_traktor_cmd+=(--config "$HOME/.config/mix-manager/config.env")
+    fi
+    if ! "${_mp_traktor_cmd[@]}"; then
+        echo -e "${YELLOW}      ⚠ The Traktor tracklist folder could not be saved. The rest of the install continues.${NC}"
+    fi
+    unset _mp_traktor_choice _mp_traktor_cmd
 fi
 
 # First install selects Dynamic Liquid Glass [Rainbow Colours]. The shared

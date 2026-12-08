@@ -10,6 +10,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The installer asks before it turns on Traktor tracklist search and create,
+  then finds the History folder for any Traktor version** (`install.sh`,
+  `scripts/configure_traktor_tracklist.sh`, `scripts/traktor_history.py`,
+  `Make_SOF_FLAC_CONVERSION.sh`, `scripts/Make_SOF_FLAC_CONVERSION.sh`,
+  `scripts/Check_Find_Tracklists.sh`, `tests/test_traktor_history.py`,
+  `tests/test_traktor_installer_prompt.py`):
+  - The question comes first: "Enable Traktor Tracklist Search and Create Features?"
+    Saying no saves `TRAKTOR_TRACKLIST_ENABLED=false` and does not write a
+    History folder. Mix conversion then skips the DJ-history search instead of
+    writing a one-line fallback.
+  - Saying yes scans Documents, OneDrive Documents (Windows 10 and 11), and
+    Application Support for every `Traktor*` / `DJ*` version and saves the
+    folder that holds the sessions as `DJ_HISTORY_DIR`.
+  - Mix conversion reads that folder. When it is empty and the feature is on,
+    it asks `traktor_history.py --best` so a renamed or newer Traktor still matches.
+
 - **Tracklists now build from the DJ Mac's Traktor history over SMB, and the
   host is asked for on a fresh install** (`scripts/traktor_history.py`,
   `scripts/traktor_history_configure.py`, `scripts/Check_Find_Tracklists.sh`,

@@ -282,26 +282,186 @@ def _expand(value: str) -> str:
     return os.path.expandvars(os.path.expanduser(str(value or "").strip().strip('"').strip("'")))
 
 
-def _detected_local_dirs(cfg: Dict[str, str]) -> List[str]:
-    found: List[str] = []
-    home = Path.home()
-    roots = [
-        home / "Documents" / "Native Instruments",
-        home / "Library" / "Application Support" / "Native Instruments",
-        home / "Native Instruments",
-        Path("/c/Users") / os.environ.get("USERNAME", "") / "Documents" / "Native Instruments",
-    ]
-    for root in roots:
-        if not root.is_dir():
-            continue
+def _msys_to_windows(text: str) -> str:
+    """Turn a Git Bash path ``/c/Users/...`` into ``C:/Users/...``."""
+    match = re.match(r"^/([a-zA-Z])/(.*)$", (text or "").replace("\\", "/"))
+    if not match:
+        return ""
+    return "{}:/{}".format(match.group(1).upper(), match.group(2))
+
+
+def coerce_existing_path(value: str) -> Path:
+    """Return a path that exists, accepting Windows, Git Bash and POSIX forms."""
+    raw = (value or "").strip().strip('"').strip("'")
+    if not raw:
+        return Path()
+    candidates = [Path(raw), Path(raw.replace("\\", "/"))]
+    win = _msys_to_windows(raw)
+    if win:
+        candidates.append(Path(win))
+    for cand in candidates:
         try:
-            for child in sorted(root.iterdir()):
-                hist = child / "History"
-                if hist.is_dir():
-                    found.append(str(hist))
+            if str(cand) and cand.exists():
+                return cand
         except OSError:
             continue
-    # Archive trees sometimes carry a synced "DJ x.y.z/History" copy.
+    if os.name == "nt" and win:
+        return Path(win)
+    return Path(raw)
+
+
+def portable_dir(path: Path) -> str:
+    """A directory string both Git Bash and Windows Python can open.
+
+    Windows Python does not open ``/c/Users/...``. Git Bash does open
+    ``C:/Users/...``. Forward slashes also survive being sourced from
+    config.env, where a backslash would be an escape.
+    """
+    try:
+        text = str(path.resolve())
+    except OSError:
+        text = str(path)
+    text = text.replace("\\", "/")
+    win = _msys_to_windows(text)
+    on_windows = os.name == "nt" or bool(os.environ.get("MSYSTEM")) or os.environ.get("OS", "").lower().startswith("windows")
+    if win and on_windows:
+        return win
+    return text
+
+
+def _history_file_count(directory: Path) -> int:
+    try:
+        return sum(1 for entry in directory.glob("history_*.nml") if entry.is_file())
+    except OSError:
+        return 0
+
+
+def _version_tuple(name: str) -> Tuple[int, ...]:
+    numbers = tuple(int(part) for part in re.findall(r"\d+", name))
+    return numbers or (0,)
+
+
+def best_history_dir(directories: Sequence[str]) -> str:
+    """Pick the History folder a conversion should use.
+
+    A Traktor folder that actually holds history files wins over a copied
+    ``DJ x.y.z`` tree. Among those, the one with the most sessions wins, and a
+    higher version number breaks a tie. An empty new install does not hide an
+    older folder that has the sessions.
+    """
+    existing = [directory for directory in directories if directory and os.path.isdir(directory)]
+    if not existing:
+        return ""
+
+    def traktor_named(directory: str) -> bool:
+        return "traktor" in Path(directory).parent.name.lower()
+
+    with_sessions = [directory for directory in existing if traktor_named(directory) and _history_file_count(Path(directory)) > 0]
+    pool = with_sessions or existing
+
+    def sort_key(directory: str) -> Tuple[int, int, Tuple[int, ...]]:
+        path = Path(directory)
+        return (
+            _history_file_count(path),
+            1 if traktor_named(directory) else 0,
+            _version_tuple(path.parent.name),
+        )
+
+    return max(pool, key=sort_key)
+
+
+def native_instruments_roots(home: Path) -> List[Path]:
+    """Every Native Instruments folder this home might keep a Traktor in.
+
+    Traktor's version is part of the folder name (``Traktor 3.11.1``,
+    ``Traktor Pro 3``, ``Traktor 4``). Windows 10 and 11 also redirect
+    Documents into ``OneDrive`` or ``OneDrive - Personal``.
+    """
+    roots: List[Path] = []
+
+    def add(path: Path) -> None:
+        if path not in roots:
+            roots.append(path)
+
+    add(home / "Documents" / "Native Instruments")
+    add(home / "My Documents" / "Native Instruments")
+    add(home / "Library" / "Application Support" / "Native Instruments")
+    add(home / "Native Instruments")
+    add(home / "OneDrive" / "Documents" / "Native Instruments")
+    add(home / "OneDrive" / "Native Instruments")
+    try:
+        for child in home.iterdir():
+            if child.name.lower().startswith("onedrive"):
+                add(child / "Documents" / "Native Instruments")
+                add(child / "Native Instruments")
+    except OSError:
+        pass
+    return roots
+
+
+def history_dirs_in_native_instruments(root: Path) -> List[str]:
+    """History folders for every product version under one Native Instruments dir."""
+    found: List[str] = []
+    if not root.is_dir():
+        return found
+    try:
+        children = list(root.iterdir())
+    except OSError:
+        return found
+    for child in children:
+        hist = child / "History"
+        try:
+            if hist.is_dir():
+                found.append(str(hist))
+        except OSError:
+            continue
+    return found
+
+
+def discover_history_dirs(
+    home: Optional[str] = None,
+    cfg: Optional[Dict[str, str]] = None,
+) -> List[str]:
+    """Local History folders for any Traktor or DJ version.
+
+    ``home`` limits the scan to one home directory (the installer passes the
+    user it is installing for). Without it, the current home and, on Windows,
+    ``USERPROFILE`` are both scanned. Archive trees are included only when
+    ``cfg`` carries them, so a test home cannot see this machine's mixes.
+    """
+    cfg = cfg if cfg is not None else {}
+    homes: List[Path] = []
+    if home:
+        homes.append(coerce_existing_path(home))
+    else:
+        homes.append(Path.home())
+        for key in ("USERPROFILE", "HOME"):
+            value = os.environ.get(key, "")
+            if value:
+                homes.append(coerce_existing_path(value))
+    found: List[str] = []
+
+    def add(directory: str) -> None:
+        if not directory or not os.path.isdir(directory):
+            return
+        norm = os.path.normpath(directory)
+        if norm not in found:
+            found.append(norm)
+
+    seen_homes = set()
+    for home_path in homes:
+        if not str(home_path):
+            continue
+        try:
+            key = os.path.normcase(os.path.normpath(str(home_path)))
+        except (OSError, ValueError):
+            continue
+        if key in seen_homes:
+            continue
+        seen_homes.add(key)
+        for root in native_instruments_roots(home_path):
+            for directory in history_dirs_in_native_instruments(root):
+                add(directory)
     for key in ("MIX_ARCHIVE_DIR", "EXTRA_MIX_ARCHIVE_DIRS", "MIX_ARCHIVE_DIRS"):
         raw = cfg.get(key, "")
         if not raw:
@@ -313,10 +473,14 @@ def _detected_local_dirs(cfg: Dict[str, str]) -> List[str]:
             try:
                 for child in Path(base).iterdir():
                     if child.is_dir() and (child / "History").is_dir():
-                        found.append(str(child / "History"))
+                        add(str(child / "History"))
             except OSError:
                 continue
     return found
+
+
+def _detected_local_dirs(cfg: Dict[str, str]) -> List[str]:
+    return discover_history_dirs(cfg=cfg)
 
 
 def local_history_dirs(
@@ -1334,6 +1498,8 @@ def build_parser() -> argparse.ArgumentParser:
     action.add_argument("--sync", action="store_true", help="Copy new history files into the local cache.")
     action.add_argument("--local-dirs", action="store_true", help="Print local history folders, one per line.")
     action.add_argument("--detect", action="store_true", help="Print detected local Traktor History folders.")
+    action.add_argument("--best", action="store_true",
+                        help="Print the one local History folder mix conversion should use.")
     action.add_argument("--find-history", metavar="STEM", help="Find the history file for one mix name.")
     action.add_argument("--batch-resolve", metavar="DIR",
                         help="Resolve every FLAC in one folder in a single pass.")
@@ -1359,12 +1525,28 @@ def build_parser() -> argparse.ArgumentParser:
                         help="History folder inside the share.")
     parser.add_argument("--smb-path", help="Full UNC path to the History folder.")
     parser.add_argument("--local-dir", help="Use a local History folder instead of SMB.")
+    parser.add_argument("--home", help="Home directory to scan for --best / --detect instead of the current user.")
     return parser
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     cfg = load_config()
+
+    if args.best or (args.detect and args.home):
+        # A --home scan must not also see this machine's mix archive.
+        scan_cfg = {} if args.home else cfg
+        dirs = discover_history_dirs(home=args.home or None, cfg=scan_cfg)
+        if args.best:
+            chosen = best_history_dir(dirs)
+            if not chosen:
+                return 3
+            print(portable_dir(Path(chosen)))
+            return 0
+        for directory in dirs:
+            count = _history_file_count(Path(directory))
+            print("{}  ({} history file(s))".format(portable_dir(Path(directory)), count))
+        return 0
 
     if args.save:
         updates: Dict[str, str] = {}
