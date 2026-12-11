@@ -7498,9 +7498,105 @@ _MP_CLEAN_BEFORE=()
 _MP_CLEAN_AFTER=()
 _MP_CLEAN_START_KB=0
 
+# ── Windows 10/11 cleanup helpers ────────────────────────────────────────────
+# Windows gets its own allow-listed menu instead of the Linux package-manager
+# page. The file work lives in scripts/windows_cleanup.ps1 so the same rules
+# are auditable in one place: caches, stale temp files, WER reports, Explorer
+# cache databases, crash dumps and MP Mix Manager's own logs. User documents,
+# music, mixes, playlists, settings, themes and archives are never targeted.
+_mp_win_system_root() {
+    local drive="${SystemDrive:-}" root=""
+    # SystemDrive is not exported into Git Bash, but WINDIR/SystemRoot are.
+    # Prefer them so a profile on D: still measures the Windows drive (C:).
+    if [ -z "$drive" ] && [ -n "${WINDIR:-}" ]; then drive="${WINDIR:0:2}"; fi
+    if [ -z "$drive" ] && [ -n "${SystemRoot:-}" ]; then drive="${SystemRoot:0:2}"; fi
+    if [ -z "$drive" ]; then
+        case "$HOME" in
+            /[a-zA-Z]/*) drive="${HOME:1:1}:" ;;
+            /mnt/[a-zA-Z]/*) printf '/mnt/%s' "${HOME:5:1}"; return 0 ;;
+            *) drive="C:" ;;
+        esac
+    fi
+    if command -v cygpath >/dev/null 2>&1; then
+        root=$(cygpath -u "$drive" 2>/dev/null) || root=""
+    elif command -v wslpath >/dev/null 2>&1; then
+        root=$(wslpath -u "$drive" 2>/dev/null) || root=""
+    fi
+    [ -n "$root" ] || root="/c"
+    printf '%s' "$root"
+}
+
+_mp_win_free_kb() {
+    local root avail
+    root=$(_mp_win_system_root)
+    avail=$(df -Pk "$root" 2>/dev/null | awk 'NR==2 {print $4}')
+    [[ "$avail" =~ ^[0-9]+$ ]] || avail=0
+    printf '%s' "$avail"
+}
+
+# Convert a MSYS/WSL path to the Windows path PowerShell's -File expects.
+_mp_win_to_path() {
+    local path="$1"
+    if command -v cygpath >/dev/null 2>&1; then
+        cygpath -w "$path" 2>/dev/null || printf '%s' "$path"
+    elif command -v wslpath >/dev/null 2>&1; then
+        wslpath -w "$path" 2>/dev/null || printf '%s' "$path"
+    else
+        printf '%s' "$path"
+    fi
+}
+
+_mp_win_powershell_bin() {
+    if command -v powershell.exe >/dev/null 2>&1; then command -v powershell.exe
+    elif command -v pwsh.exe >/dev/null 2>&1; then command -v pwsh.exe
+    elif command -v powershell >/dev/null 2>&1; then command -v powershell
+    elif command -v pwsh >/dev/null 2>&1; then command -v pwsh
+    fi
+}
+
+_mp_win_cleanup_ps() {
+    local ps_script ps_win ps_bin dry=() config_win root_win cache_win cache2_win
+    ps_script="$SCRIPT_DIR/scripts/windows_cleanup.ps1"
+    [ -f "$ps_script" ] || ps_script="$SCRIPT_DIR/windows_cleanup.ps1"
+    if [ ! -f "$ps_script" ]; then
+        echo -e "${YELLOW}     Windows cleanup helper not found: scripts/windows_cleanup.ps1${NC}"
+        return 1
+    fi
+    ps_bin=$(_mp_win_powershell_bin)
+    if [ -z "$ps_bin" ]; then
+        echo -e "${YELLOW}     Windows PowerShell was not found; this step was skipped.${NC}"
+        return 1
+    fi
+    [ "${MP_WIN_CLEAN_DRY_RUN:-0}" = "1" ] && dry=(-DryRun)
+    ps_win=$(_mp_win_to_path "$ps_script")
+    config_win=$(_mp_win_to_path "$HOME/.config/mix-manager")
+    root_win=$(_mp_win_to_path "$SCRIPT_DIR")
+    cache_win=$(_mp_win_to_path "$HOME/.cache/mix-manager")
+    cache2_win=$(_mp_win_to_path "$HOME/.cache/mp-mix-manager")
+    "$ps_bin" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$ps_win" \
+        "$@" "${dry[@]}" -ConfigDir "$config_win" -InstallRoot "$root_win" \
+        -CacheDir "$cache_win" -MpCacheDir "$cache2_win" 2>&1 | sed 's/\r$//'
+    return ${PIPESTATUS[0]}
+}
+
+_mp_win_clean_mp_cache()    { _mp_win_cleanup_ps -Action MpCache; }
+_mp_win_clean_temp()        { _mp_win_cleanup_ps -Action Temp -OlderThanHours 24; }
+_mp_win_clean_wer()         { _mp_win_cleanup_ps -Action Wer -OlderThanHours 24; }
+_mp_win_clean_thumbnails()  { _mp_win_cleanup_ps -Action Thumbnails; }
+_mp_win_clean_crash_dumps() { _mp_win_cleanup_ps -Action CrashDumps -OlderThanHours 24; }
+_mp_win_clean_recycle_bin() { _mp_win_cleanup_ps -Action RecycleBin; }
+_mp_win_optimize_volume()   { _mp_win_cleanup_ps -Action Trim; }
+_mp_win_open_disk_cleanup() { _mp_win_cleanup_ps -Action DiskCleanup; }
+
 _mp_free_kb() {
     local path="${1:-$HOME}" avail
-    avail=$(df -Pk "$path" 2>/dev/null | awk 'NR==2 {print $4}')
+    # On Windows the cleanup targets live on the system drive, not in $HOME
+    # when the manager runs from WSL. Measure the drive the files are on.
+    if [ "${OS_TYPE:-}" = "windows" ] || [ "${OS_TYPE:-}" = "wsl" ]; then
+        avail=$(_mp_win_free_kb)
+    else
+        avail=$(df -Pk "$path" 2>/dev/null | awk 'NR==2 {print $4}')
+    fi
     [[ "$avail" =~ ^[0-9]+$ ]] || avail=0
     printf '%s' "$avail"
 }
@@ -7586,7 +7682,12 @@ _mp_cleanup_summary() {
     else
         echo -e "  ${BOLD}${YELLOW}Net free space change: $(_mp_human_kb "$net") (other writes outpaced the cleanup)${NC}"
     fi
-    echo -e "${DIM}  Measured on $(df -Pk "$HOME" 2>/dev/null | awk 'NR==2 {print $6}'), the filesystem holding your home directory.${NC}"
+    local _measure_path="$HOME" _measure_desc="the filesystem holding your home directory"
+    if [ "${OS_TYPE:-}" = "windows" ] || [ "${OS_TYPE:-}" = "wsl" ]; then
+        _measure_path=$(_mp_win_system_root)
+        _measure_desc="the Windows system drive"
+    fi
+    echo -e "${DIM}  Measured on $(df -Pk "$_measure_path" 2>/dev/null | awk 'NR==2 {print $6}'), ${_measure_desc}.${NC}"
     echo -e "${DIM}  A step can report \"nothing to reclaim\" while the net figure still moves,${NC}"
     echo -e "${DIM}  because a background process writes to the same filesystem during the run.${NC}"
 }
@@ -7950,7 +8051,154 @@ mp_do_cleanup_suite() {
     echo -e "${BOLD}${GREEN}[✓] Complete cleanup finished.${NC}"
 }
 
+# ── Windows 10/11 cleanup pages ──────────────────────────────────────────────
+# Every action is the same measured wrapper the Linux page uses, so a Windows
+# run reports what was actually reclaimed instead of printing a fixed "done".
+mp_do_windows_mp_clean() {
+    echo -e "\n${BOLD}${YELLOW}=== MP MIX MANAGER CACHE & HISTORY CLEANUP ===${NC}"
+    echo -e "${DIM}Removes archive/header caches, MP_Error.log and diagnostic/history logs.${NC}"
+    echo -e "${DIM}Theme, settings, playlists, music and mix archives are kept.${NC}\n"
+    _mp_cleanup_begin
+    _mp_cleanup_step "MP cache, error log & history files" _mp_win_clean_mp_cache
+    _mp_cleanup_summary
+}
+
+mp_do_windows_temp_clean() {
+    echo -e "\n${BOLD}${YELLOW}=== WINDOWS TEMPORARY FILE CLEANUP ===${NC}"
+    echo -e "${DIM}Only stale items older than 24 hours are removed; locked files are skipped.${NC}\n"
+    _mp_cleanup_begin
+    _mp_cleanup_step "Stale user & Windows temp files (24h+)" _mp_win_clean_temp
+    _mp_cleanup_summary
+}
+
+mp_do_windows_wer_clean() {
+    echo -e "\n${BOLD}${YELLOW}=== WINDOWS ERROR REPORTING HISTORY ===${NC}"
+    echo -e "${DIM}Removes old WER ReportArchive / ReportQueue entries; Windows recreates them.${NC}\n"
+    _mp_cleanup_begin
+    _mp_cleanup_step "Windows Error Reporting history" _mp_win_clean_wer
+    _mp_cleanup_summary
+}
+
+mp_do_windows_thumbnail_clean() {
+    echo -e "\n${BOLD}${YELLOW}=== THUMBNAIL & ICON CACHE REBUILD ===${NC}"
+    echo -e "${DIM}Explorer regenerates these cache databases automatically.${NC}\n"
+    _mp_cleanup_begin
+    _mp_cleanup_step "Thumbnail & icon caches" _mp_win_clean_thumbnails
+    _mp_cleanup_summary
+}
+
+mp_do_windows_crash_dump_clean() {
+    echo -e "\n${BOLD}${YELLOW}=== USER CRASH DUMP CLEANUP ===${NC}"
+    echo -e "${DIM}Only dumps older than 24 hours are removed.${NC}\n"
+    _mp_cleanup_begin
+    _mp_cleanup_step "User crash dumps (24h+)" _mp_win_clean_crash_dumps
+    _mp_cleanup_summary
+}
+
+mp_do_windows_recycle_bin() {
+    echo -e "\n${BOLD}${YELLOW}=== EMPTY RECYCLE BIN (SYSTEM DRIVE) ===${NC}"
+    echo -e "${DIM}This affects the current user's Recycle Bin on the Windows system drive only.${NC}\n"
+    _mp_cleanup_begin
+    _mp_cleanup_step "Recycle Bin for the system drive" _mp_win_clean_recycle_bin
+    _mp_cleanup_summary
+}
+
+mp_do_windows_cleanup_suite() {
+    echo -e "\n${BOLD}${GREEN}=== COMPLETE SAFE WINDOWS CLEANUP SUITE ===${NC}\n"
+    echo -e "${DIM}Allow-list only: caches, stale temp files and diagnostic history.${NC}"
+    echo -e "${DIM}User files, documents, music, mixes and the Recycle Bin are left alone.${NC}\n"
+    _mp_cleanup_begin
+    echo -e "${BOLD}${BLUE}[1/5] MP Mix Manager cache & history${NC}"
+    _mp_cleanup_step "MP cache, error log & history files" _mp_win_clean_mp_cache
+    echo ""
+    echo -e "${BOLD}${BLUE}[2/5] Temporary files${NC}"
+    _mp_cleanup_step "Stale user & Windows temp files (24h+)" _mp_win_clean_temp
+    echo ""
+    echo -e "${BOLD}${BLUE}[3/5] Windows diagnostic history${NC}"
+    _mp_cleanup_step "Windows Error Reporting history" _mp_win_clean_wer
+    _mp_cleanup_step "User crash dumps (24h+)" _mp_win_clean_crash_dumps
+    echo ""
+    echo -e "${BOLD}${BLUE}[4/5] Explorer caches${NC}"
+    _mp_cleanup_step "Thumbnail & icon caches" _mp_win_clean_thumbnails
+    echo ""
+    echo -e "${BOLD}${BLUE}[5/5] SSD trim${NC}"
+    _mp_win_optimize_volume
+    echo ""
+    _mp_cleanup_summary
+    echo -e "${DIM}The Recycle Bin was not emptied; use menu option 6 if you want that.${NC}"
+    echo -e "${BOLD}${GREEN}[✓] Complete safe Windows cleanup finished.${NC}"
+}
+
+manage_windows_maintenance() {
+while true; do
+    local win_disp="Windows 10/11" win_build="" free_kb free_h cache_size=""
+    if [[ "$UNAME_S" =~ NT-10\.0-([0-9]+) ]]; then
+        win_build="${BASH_REMATCH[1]}"
+        if [ "${win_build:-0}" -ge 22000 ] 2>/dev/null; then
+            win_disp="Windows 11 (build ${win_build})"
+        else
+            win_disp="Windows 10 (build ${win_build})"
+        fi
+    fi
+    free_kb=$(_mp_win_free_kb)
+    free_h=$(_mp_human_kb "$free_kb")
+    if [ -d "$HOME/.config/mix-manager" ]; then
+        cache_size=$(du -sh "$HOME/.config/mix-manager" 2>/dev/null | awk '{print $1}')
+    fi
+    local m_hdr="  Windows Edition:             ${GREEN}${win_disp}${NC}\n"
+    m_hdr+="  System Drive Free Space:     ${GREEN}${free_h}${NC}\n"
+    [ -n "$cache_size" ] && m_hdr+="  MP Mix Manager Config/Cache: ${CYAN}${cache_size}${NC}\n"
+    m_hdr+="  ${DIM}Allow-list only: caches, stale temp files and diagnostic logs.${NC}\n"
+    m_hdr+="  ${DIM}Music, mixes, playlists, settings, themes and archives are never touched.${NC}\n"
+    local -a m_opts=(
+        "1|Clean MP Mix Manager Cache, Error Log & History Files|(archive/header caches, *.log, activity/import/backup/verify history)"
+        "2|Clear Stale Temporary Files|(%TEMP%, LocalAppData\\Temp, Windows\\Temp; older than 24 hours)"
+        "3|Clear Windows Error Reporting (WER) History|(ReportArchive / ReportQueue; older than 24 hours)"
+        "4|Rebuild Thumbnail & Icon Caches|(Explorer regenerates them automatically)"
+        "5|Clear User Crash Dumps|(%LOCALAPPDATA%\\CrashDumps; older than 24 hours)"
+        "6|Empty Recycle Bin for the System Drive|(asks for confirmation; other drives are left alone)"
+        "7|${BOLD}${YELLOW}Run Complete Safe Windows Cleanup Suite${NC}|(measured: MP caches, temp, WER, crash dumps, thumbnail caches, TRIM)"
+        "SEP|SEP|"
+        "8|Optimize / TRIM the System Drive|(${GREEN}Optimize-Volume${NC}; SSD re-trim, no disk-space claim)"
+        "9|Open Windows Update Settings|(${GREEN}ms-settings:windowsupdate${NC})"
+        "10|Open Windows Disk Cleanup|(${GREEN}cleanmgr${NC}; review and choose what Windows may remove)"
+        "11|Upgrade Installed Apps with winget|(${GREEN}winget upgrade --all${NC}; maintenance, not cleanup)"
+        "12|Check Drive Space Statistics|(${GREEN}Get_All_Drive_Space.sh${NC})"
+        "13|Monitor System Processes and Bash Commands|(${GREEN}MP_Monitor_Bash.sh${NC}, new terminal tab)"
+        "0|Return to Main Menu|(or Esc / q)"
+    )
+    run_interactive_submenu "WINDOWS 10/11 CLEANUP MENU" "$m_hdr" m_opts 0
+    case "$REPLY" in
+        1) mp_confirm_destructive "This clears MP Mix Manager caches, the error log and diagnostic/history logs. Theme, settings, playlists, music and archives are kept." || { press_enter; continue; }
+           mp_do_windows_mp_clean; press_enter ;;
+        2) mp_do_windows_temp_clean; press_enter ;;
+        3) mp_do_windows_wer_clean; press_enter ;;
+        4) mp_do_windows_thumbnail_clean; press_enter ;;
+        5) mp_do_windows_crash_dump_clean; press_enter ;;
+        6) mp_confirm_destructive "This empties the Recycle Bin for the Windows system drive. Files in it cannot be restored afterwards." || { press_enter; continue; }
+           mp_do_windows_recycle_bin; press_enter ;;
+        7) mp_confirm_destructive "The complete suite removes allow-listed caches, stale temp files, WER history, crash dumps and MP logs, then trims the system drive. The Recycle Bin is left alone." || { press_enter; continue; }
+           mp_do_windows_cleanup_suite; press_enter ;;
+        8) echo -e "\n${BOLD}${YELLOW}=== OPTIMIZE / TRIM SYSTEM DRIVE ===${NC}\n"; _mp_win_optimize_volume; echo -e "\n${DIM}TRIM returns unused blocks to the SSD; it does not change free-space figures.${NC}"; press_enter ;;
+        9) echo -e "\n${BOLD}${YELLOW}Opening Windows Update Settings...${NC}\n"; cmd.exe /c "start ms-settings:windowsupdate" 2>/dev/null || powershell.exe -NoProfile -Command "Start-Process 'ms-settings:windowsupdate'" 2>/dev/null || true; echo -e "${GREEN}✓ Windows Update settings opened.${NC}"; press_enter ;;
+        10) echo -e "\n${BOLD}${YELLOW}Opening Windows Disk Cleanup...${NC}\n"; _mp_win_open_disk_cleanup; press_enter ;;
+        11) echo -e "\n${BOLD}${YELLOW}Upgrading installed applications via winget...${NC}\n"; cmd.exe /c "winget upgrade --all" 2>/dev/null || echo -e "${RED}winget not found.${NC}"; press_enter ;;
+        12) local drive_sh="$SCRIPT_DIR/Get_All_Drive_Space.sh"; [ ! -f "$drive_sh" ] && drive_sh="$SCRIPT_DIR/scripts/Get_All_Drive_Space.sh"; if [ -f "$drive_sh" ]; then echo ""; bash "$drive_sh"; else echo -e "\n${RED}Drive space script not found: $drive_sh${NC}"; fi; echo ""; press_enter ;;
+        13|m|monitor|mp-monitor) manage_process_and_bash_monitor ;;
+        0|[qQ]|[eE][xX][iI][tT]|ESC) return 0 ;;
+        *) echo -e "\n${RED}Invalid choice!${NC}"; sleep 1.2 ;;
+    esac
+done
+}
+
 manage_system_maintenance() {
+# Windows 10/11 is not the Linux package-manager page. Hand off before the
+# generic menu is built, so a Windows user always lands in the allow-listed
+# Windows cleanup menu and can never trigger an APT/DNF/Flatpak branch.
+if [ "$OS_TYPE" = "windows" ] || [ "$OS_TYPE" = "wsl" ]; then
+    manage_windows_maintenance
+    return 0
+fi
 while true; do
     local m_hdr=""
     if [ "$OS_TYPE" = "macos" ]; then
@@ -7972,25 +8220,6 @@ while true; do
         m_choice="$REPLY"
 case "$m_choice" in 1) local drive_sh="$SCRIPT_DIR/Get_All_Drive_Space.sh"; [ ! -f "$drive_sh" ] && drive_sh="$SCRIPT_DIR/scripts/Get_All_Drive_Space.sh"; if [ -f "$drive_sh" ]; then echo ""; bash "$drive_sh"; else echo -e "\n${RED}Drive space script not found: $drive_sh${NC}"; fi; echo ""; press_enter ;; 2) echo -e "\n${BOLD}${YELLOW}Opening macOS Software Update Window in System Settings...${NC}\n"; open "x-apple.systempreferences:com.apple.preferences.softwareupdate" 2>/dev/null || open /System/Library/PreferencePanes/SoftwareUpdate.prefPane 2>/dev/null || true; echo -e "${GREEN}✓ macOS Software Update settings opened.${NC}"; press_enter ;; 3) echo -e "\n${BOLD}${YELLOW}Cleaning Homebrew...${NC}\n"; brew cleanup -s && brew autoremove; press_enter; ;; 4) echo -e "\n${BOLD}${YELLOW}Updating Homebrew & packages...${NC}\n"; brew update && brew upgrade; press_enter ;; 5) echo -e "\n${BOLD}${YELLOW}Purging inactive memory...${NC}\n"; sudo purge 2>/dev/null || purge 2>/dev/null || echo "Purge completed."; press_enter; ;; 6) mp_confirm_destructive "This deletes every file in ~/Library/Caches." || { press_enter; continue; }; echo -e "\n${BOLD}${YELLOW}Clearing user caches...${NC}\n"; rm -rf ~/Library/Caches/* 2>/dev/null || true
 echo -e "${GREEN}✓ User caches cleared.${NC}"; press_enter; ;; 7) mp_confirm_destructive "The full cleanup suite wipes ~/Library/Caches and runs sudo purge." || { press_enter; continue; }; echo -e "\n${BOLD}${GREEN}=== RUNNING COMPLETE macOS CLEANUP SUITE ===${NC}\n\n${BOLD}${BLUE}[1/4] Opening Software Update window...${NC}"; open "x-apple.systempreferences:com.apple.preferences.softwareupdate" 2>/dev/null || open /System/Library/PreferencePanes/SoftwareUpdate.prefPane 2>/dev/null || true; echo -e "${BOLD}${BLUE}[2/4] Cleaning Homebrew caches...${NC}"; command -v brew &>/dev/null && brew cleanup -s && brew autoremove; echo -e "${BOLD}${BLUE}[3/4] Clearing user caches...${NC}"; rm -rf ~/Library/Caches/* 2>/dev/null || true; echo -e "${BOLD}${BLUE}[4/4] Purging inactive RAM...${NC}"; sudo purge 2>/dev/null || true; echo -e "${GREEN}✓ Cleanup suite finished!${NC}"; press_enter; ;; 8|m|monitor|mp-monitor) manage_process_and_bash_monitor ;; 9|0|[qQ]|[eE][xX][iI][tT]|ESC) return 0; ;; *) echo -e "\n${RED}Invalid choice!${NC}"; sleep 1.2; ;; esac
-    elif [ "$OS_TYPE" = "windows" ] || [ "$OS_TYPE" = "wsl" ]; then
-        local win_disp="Windows 10/11"
-        if [[ "$UNAME_S" =~ MINGW.*NT-([0-9.]+) ]]; then win_disp="Windows NT ${BASH_REMATCH[1]}"; fi
-        m_hdr="  Windows Edition:             ${GREEN}${win_disp}${NC}\n"
-    local -a m_opts=(
-        "1|Check Drive Space Statistics (${GREEN}Get_All_Drive_Space.sh${NC}) [Mounted & Unmounted]|"
-        "2|Open Windows Update Window (${GREEN}ms-settings:windowsupdate${NC})|"
-        "3|Upgrade All Installed Packages (${GREEN}winget upgrade --all${NC})|"
-        "4|Clear Windows Temporary Files (${GREEN}%TEMP% & System Temp${NC})|"
-        "5|Empty Windows Recycle Bin (${GREEN}Clear-RecycleBin${NC})|"
-        "6|Optimize / TRIM Primary Drive C: (${GREEN}Optimize-Volume${NC})|"
-        "7|${BOLD}${YELLOW}Run Complete Windows Maintenance Suite${NC}|"
-        "8|Monitor System Processes and Bash Commands with System Info ${GREEN}(MP_Monitor_Bash.sh, new Terminal tab)${NC}|"
-        "0|Return to Main Menu|(or Esc / q)"
-    )
-        run_interactive_submenu "WINDOWS 10/11 MAINTENANCE & CLEANUP" "$m_hdr" m_opts 0
-        m_choice="$REPLY"
-case "$m_choice" in 1) local drive_sh="$SCRIPT_DIR/Get_All_Drive_Space.sh"; [ ! -f "$drive_sh" ] && drive_sh="$SCRIPT_DIR/scripts/Get_All_Drive_Space.sh"; if [ -f "$drive_sh" ]; then echo ""; bash "$drive_sh"; else echo -e "\n${RED}Drive space script not found: $drive_sh${NC}"; fi; echo ""; press_enter; ;; 2) echo -e "\n${BOLD}${YELLOW}Opening Windows Update Window in Settings...${NC}\n"; cmd.exe /c "start ms-settings:windowsupdate" 2>/dev/null || powershell.exe -Command "Start-Process 'ms-settings:windowsupdate'" 2>/dev/null || true; echo -e "${GREEN}✓ Windows Update window opened.${NC}"; press_enter; ;; 3) echo -e "\n${BOLD}${YELLOW}Upgrading packages via winget...${NC}\n"; cmd.exe /c "winget upgrade --all" 2>/dev/null || echo -e "${RED}winget not found.${NC}"; press_enter ;; 4) echo -e "\n${BOLD}${YELLOW}Clearing Windows temp directory...${NC}\n"; powershell.exe -Command "Remove-Item -Path \$env:TEMP\* -Recurse -Force -ErrorAction SilentlyContinue" 2>/dev/null || true; echo -e "${GREEN}✓ Temporary files removed.${NC}"
-press_enter ;; 5) echo -e "\n${BOLD}${YELLOW}Emptying Recycle Bin...${NC}\n"; powershell.exe -Command "Clear-RecycleBin -Force -ErrorAction SilentlyContinue" 2>/dev/null || true; echo -e "${GREEN}✓ Recycle bin emptied.${NC}"; press_enter ;; 6) echo -e "\n${BOLD}${YELLOW}Optimizing C: drive...${NC}\n"; powershell.exe -Command "Optimize-Volume -DriveLetter C -Verbose" 2>/dev/null || true; press_enter; ;; 7) echo -e "\n${BOLD}${GREEN}=== RUNNING COMPLETE WINDOWS CLEANUP SUITE ===${NC}\n\n${BOLD}${BLUE}[1/5] Opening Windows Update window...${NC}"; cmd.exe /c "start ms-settings:windowsupdate" 2>/dev/null || powershell.exe -Command "Start-Process 'ms-settings:windowsupdate'" 2>/dev/null || true; echo -e "${BOLD}${BLUE}[2/5] Clearing temporary files...${NC}"; powershell.exe -Command "Remove-Item -Path \$env:TEMP\* -Recurse -Force -ErrorAction SilentlyContinue" 2>/dev/null || true; echo -e "${BOLD}${BLUE}[3/5] Emptying Recycle Bin...${NC}"; powershell.exe -Command "Clear-RecycleBin -Force -ErrorAction SilentlyContinue" 2>/dev/null || true; echo -e "${BOLD}${BLUE}[4/5] Upgrading installed applications via winget...${NC}"; cmd.exe /c "winget upgrade --all" 2>/dev/null || true; echo -e "${BOLD}${BLUE}[5/5] Optimizing C: drive...${NC}"; powershell.exe -Command "Optimize-Volume -DriveLetter C -Verbose" 2>/dev/null || true; echo -e "${GREEN}✓ Windows maintenance suite finished!${NC}"; press_enter; ;; 8|m|monitor|mp-monitor) manage_process_and_bash_monitor ;; 9|0|[qQ]|[eE][xX][iI][tT]|ESC) return 0; ;; *) echo -e "\n${RED}Invalid choice!${NC}"; sleep 1.2; ;; esac
     elif [ "$OS_TYPE" = "freebsd" ]; then
         local pkg_count="N/A"
         if command -v pkg &>/dev/null; then pkg_count=$(pkg info 2>/dev/null | wc -l | tr -d ' '); fi
@@ -12158,7 +12387,7 @@ if mp_tty_audio_mode_active && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then :
 ensure_first_run_equalizer
 ensure_first_run_sample_track
 ensure_liquid_glass_first_run_reward
-_STOP_AUDIO_ON_EXIT=1; while true; do update_mp_bridge_menu "Main Console / Workstation Menu" "true"; update_terminal_geometry 0; _set_menu_box_width box_w "${_TERM_COLS:-80}"; main_header=""; main_opts=("SECTION|SECTION 1: Listen to Mixes & Tracks / Convert Audio / Import Mixes / Plus More|" "AI|Load MP Mix Manager AI Assistant (MP Harmony) (New)|(Shift+A • starts Ollama if needed • loads gpt-oss-pinned:latest)" "MP|MP GUI Mix Manager (New)|(Press G • Liquid Glass window • runs MP Gui)" "VR|Enter VR Mode with MP Liquid Player (BigScreen)|(Linux & Windows • Bigscreen VR through Steam • Windows centers the player)" "0|Run Any Desktop Shortcuts|(Games, Audio, Files, Tools, AI Servers — Linux/Windows/macOS)" "1|Play DJ Mixes (MP Audio Player - Mix Archive Mode)|(Built-in Player, Custom Animated EQ, FLAC/WAV/MP3)" "2|Play Tracks from MUSIC Folders using MP Audio Player|(Music Library • Local Drives & SMB Shares • Add / Remove Folders)" "3|MP Audio Player (Liquid Glass Mode)|(Liquid glass window • OpenGL [Default - All GPUs] or Vulkan • light theme reflections)" "4|Run Mix Conversion|(FLAC, MP3, WAV, or YouTube MP4)" "5|Audio Conversion, EBU R128 Mastering & CUE Sheets|(WAV, MP3, AAC, LUFS, CUE, Splitter)" "6|Retrieve Unconverted WAVs from Archive|(MOVE_NOT_CONVERTED_WAVS.sh)" "7|Search & Import Mixes from Local Drives & SMB|(search_and_import_mixes.sh / import_new_mixes.sh)" "8|Rename a Mix and Associated Assets|(FLAC, Tracklist, Spek)" "9|Find & Remove Duplicate Audio Files / Mixes|(Exact Content & Episode Match)" "10|Export / Copy Mixes to Specified Path|(Audio, Covers, Tracklists, Spek)" "11|Audio Integrity, Bit-Rot Scrub & FLAC Verification|(SHA-256, Bit-Rot Daemon, Fake FLAC)" "12|Cloud & Remote Backup Suite|(Google Drive, iCloud, Dropbox, Custom Folder)" "13|Storage Management & Multiple Mix Archives Setup|(Drive Space, Rescan, Configure Archives)" "SECTION|SECTION 2: STUDIO AUDIO, PLAYBACK, METADATA & VIDEO|" "14|Tracklist Management, Scanning & Metadata Suite|(Browse, Search, Picard, HTML Index)" "15|Audio Players & Retro Playback Suite|(cliamp, Strawberry, VLC, Audacity, Haruna, Winamp...)" "16|Configure Mix Archive Storage Locations|(Primary & Multiple Archives)" "17|Custom Mix Playlists & DJ History Suite|(.m3u, .m3u8, .xspf, DJ 3 Playlists)" "18|Digital Audio Workstations (DAWs) & Mix Dispatch|(Reaper, Logic, FL Studio, Ardour, DJ)" "19|Studio Hardware, Audio Interfaces & Master Volume Control|(PipeWire, ALSA, MIDI, Mute)" "20|Spectrogram Generation & Audio Frequency Analysis|(Single & Multiple Spek, SoX, Praat)" "21|Morning Alarm Clock & DJ Mix Playback Suite|(Steam Games, Wake-Up Mixes, Scheduler)" "22|YouTube Video Suite|(Generate 4K/1080p Videos & Shorts Promos)" "23|Visual Media, Cover Art & Companion Video Suite|(Cut/Split Video, Converters, PPM, Launchers)" "24|Record Video of DJ Mix using GPU Screen Recorder (Linux)|(New Desktop Window)" "25|Listen to Your Top 5 Tracks Right Now (Pre-Selected - Special Option)|${_CACHED_TOP_5_BADGE:-[Ready]}" "SECTION|SECTION 3: SYSTEM, NETWORK, AI & SETTINGS|" "26|Live Session, Stream & Transfer Monitors Suite|(Tracklist, DJ, Transfers, Uploads, Tasks)" "27|System & Hardware Process Monitors Suite|(btop, nvtop, top)" "28|MP Reporter Suite & Automated Reports Management|(Daily, Weekly, Monthly, Yearly, 12-Month Calendar & Email)" "29|Promotional Outreach, Syndication & Music Shopping|(Emails, RSS/Podcasts, Beatport/Bandcamp)" "30|Network Services, Congen & Internet Control|(SSH, Samba, FTP, Congen, Restart MP Web Audio Companion)" "31|Desktop Display Settings, Audio Routing & App Control|(Wayland/X11/macOS/Windows, Close Apps)" "32|Universal System Maintenance & Cleanup|(Drive space, OS Updates, Package Clean, Logs)" "33|Monitor System Processes and Bash Commands with System Info|(MP_Monitor_Bash.sh, new Terminal tab)" "34|Dynamic MOTD Banner Manager & Drive Burner|(Last 3 Mixes, Netpbm, ISO USB Burner)" "35|Manager Settings, Themes, Shell CLI & Reboot|(Themes, Migration, Reinstall/Reset, Bash CLI, Reboot)" "36|MP Mix Manager GUI|(Liquid Glass window • MP Liquid Player interface • Retro Linux Memories and built-in themes)" "SEP|SEP|"); if [ "${OS_TYPE:-}" = "linux" ]; then main_opts+=("37|Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)|(Text console • enables MP Mix Manager TTY Audio Mode)"); fi; main_opts+=("38|Exit Manager|(or q / exit)"); if [ -n "$CLI_INITIAL_ACTION" ]; then run_deferred_startup; choice="$CLI_INITIAL_ACTION"; CLI_INITIAL_ACTION=""; else run_interactive_submenu "" "$main_header" main_opts 0; choice="$REPLY"; fi; case $choice in AI|ai|"Load MP Mix Manager AI Assistant (MP Harmony) (New)"*) launch_mp_harmony_from_menu ;; MP|"MP GUI Mix Manager (New)"*) launch_mp_gui_from_menu ;; VR|vr|"Enter VR Mode with MP Liquid Player (BigScreen)"*|vr-mode|bigscreen|bigscreen-vr) enter_bigscreen_vr_mode ;; 1|p|P|play|Play|player|mp_player|mp-player|mpplayer|mp|"Play DJ Mixes (MP Audio Player - Mix Archive Mode)"*|"Play Mix/Audio File (MP Audio Player)"*)
+_STOP_AUDIO_ON_EXIT=1; while true; do update_mp_bridge_menu "Main Console / Workstation Menu" "true"; update_terminal_geometry 0; _set_menu_box_width box_w "${_TERM_COLS:-80}"; main_header=""; maintenance_label="Universal System Maintenance & Cleanup"; if [ "$OS_TYPE" = "windows" ] || [ "$OS_TYPE" = "wsl" ]; then maintenance_label="Windows 10/11 System Cleanup"; fi; main_opts=("SECTION|SECTION 1: Listen to Mixes & Tracks / Convert Audio / Import Mixes / Plus More|" "AI|Load MP Mix Manager AI Assistant (MP Harmony) (New)|(Shift+A • starts Ollama if needed • loads gpt-oss-pinned:latest)" "MP|MP GUI Mix Manager (New)|(Press G • Liquid Glass window • runs MP Gui)" "VR|Enter VR Mode with MP Liquid Player (BigScreen)|(Linux & Windows • Bigscreen VR through Steam • Windows centers the player)" "0|Run Any Desktop Shortcuts|(Games, Audio, Files, Tools, AI Servers — Linux/Windows/macOS)" "1|Play DJ Mixes (MP Audio Player - Mix Archive Mode)|(Built-in Player, Custom Animated EQ, FLAC/WAV/MP3)" "2|Play Tracks from MUSIC Folders using MP Audio Player|(Music Library • Local Drives & SMB Shares • Add / Remove Folders)" "3|MP Audio Player (Liquid Glass Mode)|(Liquid glass window • OpenGL [Default - All GPUs] or Vulkan • light theme reflections)" "4|Run Mix Conversion|(FLAC, MP3, WAV, or YouTube MP4)" "5|Audio Conversion, EBU R128 Mastering & CUE Sheets|(WAV, MP3, AAC, LUFS, CUE, Splitter)" "6|Retrieve Unconverted WAVs from Archive|(MOVE_NOT_CONVERTED_WAVS.sh)" "7|Search & Import Mixes from Local Drives & SMB|(search_and_import_mixes.sh / import_new_mixes.sh)" "8|Rename a Mix and Associated Assets|(FLAC, Tracklist, Spek)" "9|Find & Remove Duplicate Audio Files / Mixes|(Exact Content & Episode Match)" "10|Export / Copy Mixes to Specified Path|(Audio, Covers, Tracklists, Spek)" "11|Audio Integrity, Bit-Rot Scrub & FLAC Verification|(SHA-256, Bit-Rot Daemon, Fake FLAC)" "12|Cloud & Remote Backup Suite|(Google Drive, iCloud, Dropbox, Custom Folder)" "13|Storage Management & Multiple Mix Archives Setup|(Drive Space, Rescan, Configure Archives)" "SECTION|SECTION 2: STUDIO AUDIO, PLAYBACK, METADATA & VIDEO|" "14|Tracklist Management, Scanning & Metadata Suite|(Browse, Search, Picard, HTML Index)" "15|Audio Players & Retro Playback Suite|(cliamp, Strawberry, VLC, Audacity, Haruna, Winamp...)" "16|Configure Mix Archive Storage Locations|(Primary & Multiple Archives)" "17|Custom Mix Playlists & DJ History Suite|(.m3u, .m3u8, .xspf, DJ 3 Playlists)" "18|Digital Audio Workstations (DAWs) & Mix Dispatch|(Reaper, Logic, FL Studio, Ardour, DJ)" "19|Studio Hardware, Audio Interfaces & Master Volume Control|(PipeWire, ALSA, MIDI, Mute)" "20|Spectrogram Generation & Audio Frequency Analysis|(Single & Multiple Spek, SoX, Praat)" "21|Morning Alarm Clock & DJ Mix Playback Suite|(Steam Games, Wake-Up Mixes, Scheduler)" "22|YouTube Video Suite|(Generate 4K/1080p Videos & Shorts Promos)" "23|Visual Media, Cover Art & Companion Video Suite|(Cut/Split Video, Converters, PPM, Launchers)" "24|Record Video of DJ Mix using GPU Screen Recorder (Linux)|(New Desktop Window)" "25|Listen to Your Top 5 Tracks Right Now (Pre-Selected - Special Option)|${_CACHED_TOP_5_BADGE:-[Ready]}" "SECTION|SECTION 3: SYSTEM, NETWORK, AI & SETTINGS|" "26|Live Session, Stream & Transfer Monitors Suite|(Tracklist, DJ, Transfers, Uploads, Tasks)" "27|System & Hardware Process Monitors Suite|(btop, nvtop, top)" "28|MP Reporter Suite & Automated Reports Management|(Daily, Weekly, Monthly, Yearly, 12-Month Calendar & Email)" "29|Promotional Outreach, Syndication & Music Shopping|(Emails, RSS/Podcasts, Beatport/Bandcamp)" "30|Network Services, Congen & Internet Control|(SSH, Samba, FTP, Congen, Restart MP Web Audio Companion)" "31|Desktop Display Settings, Audio Routing & App Control|(Wayland/X11/macOS/Windows, Close Apps)" "32|${maintenance_label}|(Drive space, Windows Cleanup, Package Clean, Logs)" "33|Monitor System Processes and Bash Commands with System Info|(MP_Monitor_Bash.sh, new Terminal tab)" "34|Dynamic MOTD Banner Manager & Drive Burner|(Last 3 Mixes, Netpbm, ISO USB Burner)" "35|Manager Settings, Themes, Shell CLI & Reboot|(Themes, Migration, Reinstall/Reset, Bash CLI, Reboot)" "36|MP Mix Manager GUI|(Liquid Glass window • MP Liquid Player interface • Retro Linux Memories and built-in themes)" "SEP|SEP|"); if [ "${OS_TYPE:-}" = "linux" ]; then main_opts+=("37|Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)|(Text console • enables MP Mix Manager TTY Audio Mode)"); fi; main_opts+=("38|Exit Manager|(or q / exit)"); if [ -n "$CLI_INITIAL_ACTION" ]; then run_deferred_startup; choice="$CLI_INITIAL_ACTION"; CLI_INITIAL_ACTION=""; else run_interactive_submenu "" "$main_header" main_opts 0; choice="$REPLY"; fi; case $choice in AI|ai|"Load MP Mix Manager AI Assistant (MP Harmony) (New)"*) launch_mp_harmony_from_menu ;; MP|"MP GUI Mix Manager (New)"*) launch_mp_gui_from_menu ;; VR|vr|"Enter VR Mode with MP Liquid Player (BigScreen)"*|vr-mode|bigscreen|bigscreen-vr) enter_bigscreen_vr_mode ;; 1|p|P|play|Play|player|mp_player|mp-player|mpplayer|mp|"Play DJ Mixes (MP Audio Player - Mix Archive Mode)"*|"Play Mix/Audio File (MP Audio Player)"*)
 manage_mp_audio_player --mix-archive-mode ;; 2|music|MUSIC|"Play Tracks from MUSIC Folders using MP Audio Player"*|"NEW Feature - Play Tracks from MUSIC Folders using MP Audio Player"*)
 manage_music_folders_menu ;; 3|liquid|liquid-glass|glass|"MP Audio Player (Liquid Glass Mode)"*) launch_liquid_glass_from_menu ;; liquid-config|glass-config|liquid-backend|glass-backend) configure_liquid_glass_backend ;; 4|convert|mix-conversion|flac-conversion|"Run Mix Conversion"*)
 manage_mix_conversion ;; 5) manage_audio_conversion ;; 6) echo -e "\n${BOLD}${YELLOW}Retrieving unconverted WAV files...${NC}\n"; run_sub_script "MOVE_NOT_CONVERTED_WAVS.sh"; press_enter; ;; 7) manage_mix_search_and_import ;; 8) rename_mix; press_enter ;; 9) find_duplicate_audio_mixes; ;; 10) export_mixes_to_path ;; 11) manage_integrity_and_verification; ;; 12|backup|cloud-backup) manage_cloud_backup_suite ;; 13) play_sound_effect "storage"; manage_storage_and_archive_config ;;

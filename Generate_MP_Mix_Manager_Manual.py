@@ -374,7 +374,7 @@ def build_pdf(filename="MPlanetarian_MP_Mix_Manager_v0.3_Manual.pdf"):
             ("66", "Display Settings (OS Tailored)", "Opens Plasma Wayland display settings, macOS Display Settings, or Windows ms-settings:display."),
             ("67", "Audio Settings (OS Tailored)", "Opens Plasma X11, Audio MIDI Setup on macOS, or Windows Sound Panel."),
             ("68", "Close Desktop Applications", "Gracefully closes external desktop windows using AppleScript, PowerShell, or wmctrl."),
-            ("69", "System Maintenance & Cleanup", "Executes platform maintenance (Linux ujust clean-system, macOS brew cleanup, Windows TRIM/winget, FreeBSD pkg clean)."),
+            ("69", "System Maintenance & Cleanup", "Executes platform maintenance (Linux ujust clean-system, macOS brew cleanup, Windows 10/11 allow-listed cleanup menu, FreeBSD pkg clean)."),
             ("70", "GeeXLab Demo Launcher", "Runs 3D/OpenGL shader demos and GPU stress benchmarks."),
             ("71", "Burn ISO to USB Drive", "Writes bootable ISO images directly to removable USB storage with verification passes."),
             ("72", "Dynamic System MOTD Banner", "Generates stylized ANSI MOTD table summarizing recent mixes, sizes, formats, and hardware vitals.")

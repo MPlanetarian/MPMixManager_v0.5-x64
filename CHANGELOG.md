@@ -10,6 +10,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Windows 10/11 gets its own safe cleanup menu instead of the Linux
+  maintenance page** (`Mix_Archive_Manager.sh`,
+  `scripts/windows_cleanup.ps1`, `tests/test_windows_cleanup_menu.py`,
+  `README.md`, `scripts/show_help.sh`):
+  - **The hand-off happens before the generic page is built.** Selecting
+    Option 32 on Windows/WSL now opens `manage_windows_maintenance`, so an
+    APT/DNF/Flatpak/ostree branch can never run on a Windows host.
+  - **Every action is allow-listed.** The PowerShell helper clears MP Mix
+    Manager's archive/header caches, the regenerable `~/.cache` loader and
+    Traktor-history caches, `MP_Error.log`, `MP_Reporter_Email.log`,
+    `running_history.log`, activity history and the import/backup/verify log
+    files; stale `%TEMP%`, `LocalAppData\Temp` and `Windows\Temp` entries older
+    than 24 hours; WER `ReportArchive`/`ReportQueue`; Explorer thumbnail and
+    icon cache databases; and old `%LOCALAPPDATA%\CrashDumps` files. The
+    Recycle Bin has its own confirmation and is not part of the complete suite.
+  - **It cannot touch user data.** Settings (`config.env`, theme, EQ, playlists),
+    playback resume, music, mixes and archives are not in the allow-list.
+    Locked files are skipped and reparse points (junctions/symlinks) are never
+    followed. Each step is measured with the same `_mp_cleanup_step` wrapper as
+    Linux, and the complete suite still asks for confirmation first.
+  - **Extra Windows actions stay safe.** `Optimize-Volume` reports that TRIM
+    does not change free-space figures, and `cleanmgr` opens Microsoft's own
+    Disk Cleanup for anything the allow-list deliberately leaves alone. A
+    `MP_WIN_CLEAN_DRY_RUN=1` preview is available for testing.
+
 - **The installer asks before it turns on Traktor tracklist search and create,
   then finds the History folder for any Traktor version** (`install.sh`,
   `scripts/configure_traktor_tracklist.sh`, `scripts/traktor_history.py`,

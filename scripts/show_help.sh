@@ -183,7 +183,8 @@ ${BOLD}AVAILABLE MENU OPTIONS (INTERACTIVE & DIRECT SHORTCUTS):${NC}
   ${BOLD}${CYAN}31${NC}   ${BOLD}Desktop Display Settings, Audio Routing & App Control${NC}
        Wayland or X11, window alignment, and closing other desktop apps.
   ${BOLD}${CYAN}32${NC}   ${BOLD}Universal System Maintenance & Cleanup${NC}
-       Drive space, package cleanup, and OS updates for the current platform.
+       Windows 10/11 opens the safe allow-listed cleanup menu; other platforms
+       show drive space, package cleanup, and OS updates for the current platform.
   ${BOLD}${CYAN}33${NC}   ${BOLD}Monitor System Processes and Bash Commands${NC}
        MP_Monitor_Bash.sh in a new terminal tab. Also: monitor, mp-monitor.
   ${BOLD}${CYAN}34${NC}   ${BOLD}Dynamic MOTD Banner Manager & Drive Burner${NC}
