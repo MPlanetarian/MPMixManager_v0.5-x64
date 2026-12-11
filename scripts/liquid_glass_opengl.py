@@ -435,6 +435,7 @@ THEME_TEXT = {
     # Deep maroon body ink for Sensorium's light coral console pane. The bright
     # chartreuse stays in the glass palette and selection bar.
     "sensorium": (43, 10, 16),
+    "sensorium_reimagined": (36, 18, 16),
     "retro_linux_memories": (255, 183, 20),
     "into_darkness_void_out": (255, 255, 255),
     "solarized": (219, 255, 20),
@@ -485,6 +486,14 @@ def get_dynamic_theme_state(theme_name, base_opacity=1.0, current_time=None):
         transparency_factor = 1.0 + 0.09 * math.sin(omega * t)
         effective_opacity = max(0.01, min(1.20, float(base_opacity) * transparency_factor))
         return colors, effective_opacity, transparency_factor
+
+    if key == "sensorium_reimagined":
+        t = time.time() if current_time is None else current_time
+        try:
+            from sensorium_reimagined import glass_accents, read_epoch
+        except ImportError:
+            from scripts.sensorium_reimagined import glass_accents, read_epoch
+        return glass_accents(t, read_epoch(t)), float(base_opacity), 1.0
 
     colors = theme_rgb(theme_name)
     return colors, float(base_opacity), 1.0

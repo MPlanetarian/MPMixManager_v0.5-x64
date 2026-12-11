@@ -52,20 +52,50 @@ $MP_BUILD_ROOT/out/MP_Mix_Manager_Windows_x86.msi
 
 `scripts/stage_windows_payload.py` builds the payload tree, and
 `scripts/gen_wix_payload.py` turns that tree into WiX components (one component
-per file, each file its own key path). The rules match what the shipped 0.5.4
-package contains:
+per file, each file its own key path). The package is the product, not a copy
+of the development tree:
 
-* The repository root: every file except `*.log`.
+* The repository root, every file except `*.log`, `config.env`, config backups
+  (`config.env.bak-*`), `*.bak`/`*.orig`/`*.rej`, and scratch markers.
 * `scripts/` whole, including `assets/`, `lib/` and `systemd/`.
 * `assets/`, `bin/`, `desktop/`, `docs/`, `MP_Liquid_Mixer/`,
-  `mplanetarians-alarm-clock/`, `shaders/` (with `presets/`), `themes/`,
-  `tests/`, `.pytest_cache/` and `.vscode/`.
+  `mplanetarians-alarm-clock/`, `shaders/` (with `presets/`), `themes/`.
 * `TRACKLIST_EXPORTS/` with the report files.
+* `config.env.example`, which the first run copies to the per-user config.
 
-`venv/`, `__pycache__/`, the build scratch directory, and the user's archive or
-library folders are never packaged.
+`tests/`, `.pytest_cache/`, `.vscode/`, `venv/`, `__pycache__/`, the build
+scratch directory, runtime config, and the user's archive or library folders
+are never packaged. In particular, shipping `config.env` used to include the
+developer's `W:/;Y:/;Z:/` drive layout and a private UNC path, and its BOM broke
+`source` on Windows.
+
+## Signing
+
+The build is unsigned by default and SmartScreen will warn. Set a certificate
+to sign `manager.exe` before it is packed and both MSIs after they are built:
+
+```bash
+export MP_SIGN_CERT=X:/secure/mp-codesign.pfx
+export MP_SIGN_PASSWORD='...'
+# Optional, and strongly recommended:
+export MP_SIGN_TIMESTAMP=http://timestamp.digicert.com
+MP_BUILD_ROOT=X:/mp-build ./scripts/build_windows_msi.sh
+```
+
+`MP_SIGN_SUBJECT` signs with a certificate already in the
+`CurrentUser\My` store instead of a `.pfx`. `MP_SIGNTOOL` overrides the
+`signtool.exe` path. A missing certificate does not fail the build; it only
+leaves the artifacts unsigned.
 
 ## Installer behaviour
+
+The MSI installs the application and the Start Menu shortcut, but it does not
+bundle Git Bash or Python. `manager.bat` starts `manager.ps1`, which needs a
+Bash environment (Git for Windows or WSL2) and a Python 3.10-3.13 interpreter.
+If Bash is missing, the launcher now shows the exact `winget` commands to
+install Git for Windows and Python instead of failing with a bare error. The
+MSI itself has no prerequisite bootstrap; treat Git for Windows and Python as
+documented prerequisites.
 
 `scripts/wix/Product.wxs` reproduces the shipped 0.5.4 package: same
 `UpgradeCode` (`A9F4241B-E7E6-4E37-BB44-A37E67599C8E`), per-machine install

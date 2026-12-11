@@ -12,8 +12,9 @@
 #   ./scripts/build_windows_launcher.sh --image fedora:44
 #
 # Version info comes from scripts/windows_launcher.rc — bump that (and VERSION)
-# before a release. The window icon is assets/mp_liquid_glass_icon.ico, the
-# same Dreamworld Aurora artwork the MP desktop shortcuts and tray use.
+# before a release. The window icon is the Sensorium artwork, written to
+# assets/mp_liquid_glass_icon.ico for the shortcuts and tray that already
+# resolve that name.
 # ==============================================================================
 set -euo pipefail
 
@@ -89,6 +90,26 @@ fi
 
 install -m 644 "$OUT/launcher.exe" "$ROOT/manager.exe"
 install -m 644 "$OUT/launcher.exe" "$ROOT/MP_Mix_Manager.exe"
+
+# Optional Authenticode signing for a standalone launcher build. The MSI build
+# signs manager.exe before packing it, so this is mainly for a tree that ships
+# the .exe directly.
+if [ -n "${MP_SIGN_CERT:-}${MP_SIGN_SUBJECT:-}" ]; then
+    SIGNTOOL="${MP_SIGNTOOL:-signtool.exe}"
+    if command -v "$SIGNTOOL" >/dev/null 2>&1; then
+        sign_args=(sign /fd SHA256)
+        if [ -n "${MP_SIGN_CERT:-}" ]; then
+            sign_args+=(/f "$MP_SIGN_CERT")
+            [ -n "${MP_SIGN_PASSWORD:-}" ] && sign_args+=(/p "$MP_SIGN_PASSWORD")
+        else
+            sign_args+=(/n "$MP_SIGN_SUBJECT")
+        fi
+        [ -n "${MP_SIGN_TIMESTAMP:-}" ] && sign_args+=(/tr "$MP_SIGN_TIMESTAMP" /td SHA256)
+        "$SIGNTOOL" "${sign_args[@]}" "$ROOT/manager.exe" "$ROOT/MP_Mix_Manager.exe" || true
+    else
+        echo "warning: MP_SIGN_CERT/MP_SIGN_SUBJECT set but $SIGNTOOL was not found" >&2
+    fi
+fi
 
 echo "Installed manager.exe and MP_Mix_Manager.exe"
 file "$ROOT/manager.exe" 2>/dev/null || true

@@ -1,0 +1,90 @@
+#MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)
+#MP Mix Manager
+#Designed by MPlanetarian (Dreamworlds Productions)
+#Pearl paper and charcoal ink from the Sensorium cover. The pane then walks
+#the cover's own colours. This file is the readable resting stop.
+
+# Main background (Pearl Paper)
+theme[main_bg]="#f4e8dc"
+
+# Main text color (Charcoal ink)
+theme[main_fg]="#241210"
+
+# Title color for boxes (Deep Azure)
+theme[title]="#12308c"
+
+# Highlight color for keyboard shortcuts (Chartreuse)
+theme[hi_fg]="#1c2408"
+
+# Background color of selected item in processes box (Chartreuse bar)
+theme[selected_bg]="#c8ff3d"
+
+# Foreground color of selected item in processes box
+theme[selected_fg]="#000000"
+
+# Color of inactive/disabled text
+theme[inactive_fg]="#6a534c"
+
+# Color of text appearing on top of graphs (Deep Azure)
+theme[graph_text]="#12308c"
+
+# Background color of the percentage meters
+theme[meter_bg]="#e4d4c6"
+
+# Misc colors for processes box (Tangerine ink)
+theme[proc_misc]="#783010"
+
+# Cpu box outline color (Deep Azure)
+theme[cpu_box]="#12308c"
+
+# Memory/disks box outline color (Hot Magenta ink)
+theme[mem_box]="#8c1858"
+
+# Net up/down box outline color (Cyan ink)
+theme[net_box]="#006068"
+
+# Processes box outline color (Tangerine ink)
+theme[proc_box]="#783010"
+
+# Box divider line and small boxes line color
+theme[div_line]="#c4b2a4"
+
+# Temperature graph colors (Chartreuse -> Tangerine -> Magenta)
+theme[temp_start]="#c8ff3d"
+theme[temp_mid]="#e68024"
+theme[temp_end]="#ba2476"
+
+# CPU graph colors (Cyan -> Chartreuse -> Tangerine)
+theme[cpu_start]="#00d2dc"
+theme[cpu_mid]="#c8ff3d"
+theme[cpu_end]="#ff7a18"
+
+# Mem/Disk free meter
+theme[free_end]="#76c440"
+theme[free_mid]="#c8ff3d"
+theme[free_start]="#ba2476"
+
+# Mem/Disk cached meter
+theme[cached_start]="#e4d4c6"
+theme[cached_mid]="#00d2dc"
+theme[cached_end]="#c8ff3d"
+
+# Mem/Disk available meter
+theme[available_start]="#ba2476"
+theme[available_mid]="#e68024"
+theme[available_end]="#12308c"
+
+# Mem/Disk used meter
+theme[used_start]="#12308c"
+theme[used_mid]="#ff7a18"
+theme[used_end]="#c8ff3d"
+
+# Download graph colors
+theme[download_start]="#00d2dc"
+theme[download_mid]="#c8ff3d"
+theme[download_end]="#ff7a18"
+
+# Upload graph colors
+theme[upload_start]="#ba2476"
+theme[upload_mid]="#e68024"
+theme[upload_end]="#c8ff3d"

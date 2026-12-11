@@ -31,7 +31,13 @@ for _p in (ROOT, ROOT / "scripts"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-import MP_Visualization_Generator as generator  # noqa: E402
+import pytest
+
+# The standalone generator was removed in commit 09f23f5. Keep this test as a
+# skip so the remaining preset/registry coverage runs automatically if the
+# module is restored, without failing the suite on a feature that no longer
+# exists in the product.
+generator = pytest.importorskip("MP_Visualization_Generator")
 
 PALETTE = [
     (10, 20, 40), (0, 220, 255), (255, 40, 160), (240, 245, 255),

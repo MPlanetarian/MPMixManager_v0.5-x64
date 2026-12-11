@@ -3,8 +3,9 @@
 The shortcuts start through wscript.exe, and the windows themselves belong
 to pythonw.exe or Windows Terminal. Windows then draws those programs'
 icons on the taskbar. Each MP app has its own AppUserModelID, the same id
-is stored on its shortcut, and the window is given assets\\mp_liquid_glass_icon.ico,
-which is the image the shortcut already uses.
+is stored on its shortcut, and the window is given the Sensorium icon
+(assets\\MP_Mix_Manager_Icon_Sensorium.ico, or the historical
+assets\\mp_liquid_glass_icon.ico name when that copy is the one on disk).
 """
 
 from __future__ import annotations
@@ -68,9 +69,11 @@ def current_app_id() -> str:
 
 
 def icon_file() -> str:
-    candidate = Path(__file__).resolve().parent.parent / "assets" / "mp_liquid_glass_icon.ico"
-    if candidate.is_file():
-        return str(candidate)
+    assets = Path(__file__).resolve().parent.parent / "assets"
+    for name in ("MP_Mix_Manager_Icon_Sensorium.ico", "mp_liquid_glass_icon.ico"):
+        candidate = assets / name
+        if candidate.is_file():
+            return str(candidate)
     return ""
 
 

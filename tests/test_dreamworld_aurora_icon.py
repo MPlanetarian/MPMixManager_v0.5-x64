@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
-"""Every MP app and the tray share the Dreamworld Aurora icon (v0.5).
+"""The shipped MP icon is the Sensorium artwork.
 
-The shipped icon used to be a generated glass ring. v0.5 replaced it with
-**Dreamworld Aurora**, drawn by MPlanetarian, and the whole tree points at it:
-the desktop shortcuts, the running apps' window icons, the Linux hicolor
-theme, the macOS bundle image and the Windows tray/shortcut icon.
-
-``mp_liquid_glass_icon.*`` is kept as the file *name* every installer and
-desktop entry already resolves. These tests lock down that the name now holds
-the Aurora artwork, that the artwork cannot be silently regenerated back to
-the old glass ring, and that each format (PNG / ICO / SVG) is valid.
+Dreamworld Aurora remains in assets as the previous drawing. Installers and
+desktop entries still resolve the historical name ``mp_liquid_glass_icon.*``,
+and that name now holds a square export of
+``MP_Mix_Manager_Icon_Sensorium.PNG``. These tests lock the Aurora files, the
+Sensorium export, and the one icon shared by every shortcut.
 """
 
 from __future__ import annotations
@@ -74,23 +70,42 @@ class TestAuroraIconAssets(unittest.TestCase):
         self.assertIn("data:image/png;base64,", text)
 
     def test_legacy_name_holds_the_new_artwork(self):
-        """Every installer resolves mp_liquid_glass_icon.*; it must be Aurora."""
+        """Installers still resolve mp_liquid_glass_icon.*; it now holds Sensorium."""
+        from PIL import Image
+
+        source = None
+        for name in ("MP_Mix_Manager_Icon_Sensorium.PNG", "MP_Mix_Manager_Icon_Sensorium.png"):
+            candidate = ASSETS / name
+            if candidate.is_file():
+                source = candidate
+                break
+        self.assertIsNotNone(source, "the Sensorium drawing must ship")
         copy = ASSETS / "mp_liquid_glass_icon.png"
         self.assertTrue(copy.is_file())
-        self.assertEqual(
+        shared = Image.open(copy)
+        self.assertEqual(shared.size, (512, 512))
+        self.assertEqual(shared.mode, "RGBA")
+        raw = Image.open(source).convert("RGBA")
+        side = max(raw.size)
+        canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        canvas.paste(raw, ((side - raw.size[0]) // 2, (side - raw.size[1]) // 2), raw)
+        expected = canvas.resize((512, 512), Image.Resampling.LANCZOS)
+        self.assertEqual(shared.getpixel((256, 256)), expected.getpixel((256, 256)))
+        self.assertNotEqual(
             copy.read_bytes(),
             (ASSETS / "dreamworld_aurora.png").read_bytes(),
-            "mp_liquid_glass_icon.png must be the Aurora artwork, not the old ring",
         )
-        self.assertTrue((ASSETS / "mp_liquid_glass_icon.ico").is_file())
-        self.assertTrue((ASSETS / "mp_liquid_glass_icon.svg").is_file())
+        sensorium_ico = (ASSETS / "MP_Mix_Manager_Icon_Sensorium.ico").read_bytes()
+        self.assertEqual((ASSETS / "mp_liquid_glass_icon.ico").read_bytes(), sensorium_ico)
+        svg = (ASSETS / "mp_liquid_glass_icon.svg").read_text(encoding="utf-8")
+        self.assertIn("MP Mix Manager Sensorium", svg)
 
     def test_windows_tray_fallback_is_the_same_icon(self):
         fallback = ASSETS / "MP_Mix_Manager_Windows_Icon.ico"
         self.assertTrue(fallback.is_file())
         self.assertEqual(
             fallback.read_bytes(),
-            (ASSETS / "dreamworld_aurora.ico").read_bytes(),
+            (ASSETS / "MP_Mix_Manager_Icon_Sensorium.ico").read_bytes(),
             "the tray fallback must not show a stale icon",
         )
 
@@ -142,7 +157,7 @@ class TestEveryShortcutUsesOneIcon(unittest.TestCase):
         import mp_system_tray as tray
 
         resolved = tray.icon_file(BASE)
-        self.assertEqual(resolved.name, "mp_liquid_glass_icon.png")
+        self.assertEqual(resolved.name.lower(), "mp_mix_manager_icon_sensorium.png")
         self.assertTrue(resolved.is_file())
 
 

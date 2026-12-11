@@ -58,6 +58,7 @@ FALLBACK_THEMES: Tuple[Tuple[str, str], ...] = (
     ("dreamworlds_ultra", "Dreamworlds Ultra"),
     ("stream_of_frequency", "Stream of Frequency [Special Edition]"),
     ("sensorium", "Sensorium"),
+    ("sensorium_reimagined", "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)"),
     ("cosmic_supernova", "Cosmic Supernova"),
     ("into_darkness_void_out", "Into Darkness (Void Out)"),
 )

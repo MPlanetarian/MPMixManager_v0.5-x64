@@ -96,10 +96,13 @@ class LaunchersSayWhyTest(unittest.TestCase):
         text = MGR.read_text(encoding="utf-8")
         start = text.index("launch_mp_liquid_visualizer() {")
         fn = text[start:text.index("\n}\n", start)]
-        launches = [line for line in fn.splitlines() if "nohup python3" in line]
+        launches = [line for line in fn.splitlines() if "nohup " in line]
         self.assertTrue(launches)
         for line in launches:
             self.assertIn("MP_VISUALIZER_DETACHED=1", line)
+            # The detached window must use the resolved interpreter, not the
+            # Microsoft Store `python3` alias.
+            self.assertIn("MP_PY_BIN", line)
 
     def test_the_shell_detector_exists(self):
         lib = (ROOT / "scripts" / "lib" / "mp_pi_detect.sh").read_text(encoding="utf-8")

@@ -426,9 +426,56 @@ function Start-MpCompanion {
     return ($null -ne (Get-MpCompanionProcess))
 }
 
+function Get-MpCompanionHost {
+    param([string]$InstallRoot)
+    $hostName = "127.0.0.1"
+    $config = Join-Path $InstallRoot "config.env"
+    if (-not (Test-Path -LiteralPath $config)) {
+        $config = Join-Path $env:USERPROFILE ".config\mix-manager\config.env"
+    }
+    if (Test-Path -LiteralPath $config) {
+        foreach ($line in Get-Content -LiteralPath $config -ErrorAction SilentlyContinue) {
+            if ($line -match '^\s*WEB_COMPANION_HOST\s*=\s*"?([^"\s]+)"?') {
+                $hostName = $Matches[1].Trim()
+                break
+            }
+        }
+    }
+    return $hostName
+}
+
+function Test-MpCompanionEnabled {
+    param([string]$InstallRoot)
+    $config = Join-Path $InstallRoot "config.env"
+    if (-not (Test-Path -LiteralPath $config)) {
+        $config = Join-Path $env:USERPROFILE ".config\mix-manager\config.env"
+    }
+    if (Test-Path -LiteralPath $config) {
+        foreach ($line in Get-Content -LiteralPath $config -ErrorAction SilentlyContinue) {
+            if ($line -match '^\s*WEB_COMPANION_ENABLED\s*=\s*"?([^"\s]+)"?') {
+                $value = $Matches[1].Trim().ToLowerInvariant()
+                return -not ($value -in @("0", "false", "no", "off", "disabled"))
+            }
+        }
+    }
+    return $true
+}
+
+function Test-MpCompanionLanBind {
+    param([string]$InstallRoot)
+    $bind = Get-MpCompanionHost -InstallRoot $InstallRoot
+    if (-not $bind) { return $false }
+    if ($bind -eq "0.0.0.0" -or $bind -eq "::") { return $true }
+    if ($bind -eq "localhost" -or $bind -eq "127.0.0.1" -or $bind -eq "::1") { return $false }
+    return $true
+}
+
 function Get-MpCompanionUrl {
     param([string]$InstallRoot)
     $port = Get-MpCompanionPort -InstallRoot $InstallRoot
+    if (-not (Test-MpCompanionLanBind -InstallRoot $InstallRoot)) {
+        return "http://localhost:$port"
+    }
     $lan = ""
     try {
         $lan = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
@@ -436,29 +483,61 @@ function Get-MpCompanionUrl {
                 Select-Object -First 1 -ExpandProperty IPAddress)
     } catch { $lan = "" }
     if (-not $lan) { $lan = "localhost" }
-    return "http://${lan}:${port}"
+    return "http://${lan}:$port"
 }
 
 function Add-MpCompanionFirewallRule {
     param([string]$InstallRoot)
-    # Without a rule, the first time python listens on 8888 Windows shows the
-    # "allow this app on public and private networks" dialog. If nobody is at
-    # the keyboard to answer it, Python stays blocked: the agent then cannot
-    # poll the host and the phone cannot reach the dashboard, which looks like
-    # a broken companion. A per-user install cannot write a firewall rule
-    # without elevation, so this is best effort and says so.
+    # With the loopback default there is no inbound path to open, so do not
+    # create a rule at all. Only an explicit LAN bind needs one, and it is
+    # scoped to Private networks: a laptop that joins a hotel or cafe Wi-Fi
+    # must not expose the dashboard on the Public profile.
+    if (-not (Test-MpCompanionLanBind -InstallRoot $InstallRoot)) {
+        Remove-MpCompanionFirewallRule -InstallRoot $InstallRoot | Out-Null
+        return $true
+    }
     $port = Get-MpCompanionPort -InstallRoot $InstallRoot
     $name = "MP Web Companion (TCP $port)"
     try {
         $existing = Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue
-        if ($existing) { return $true }
+        if ($existing) {
+            Set-NetFirewallRule -DisplayName $name -Profile Private -ErrorAction SilentlyContinue | Out-Null
+            return $true
+        }
         New-NetFirewallRule -DisplayName $name -Direction Inbound -Action Allow `
-            -Protocol TCP -LocalPort $port -Profile Any -ErrorAction Stop | Out-Null
+            -Protocol TCP -LocalPort $port -Profile Private -ErrorAction Stop | Out-Null
         return $true
     } catch {
         Write-Host "Web Companion firewall rule needs an elevated shell:"
-        Write-Host "  New-NetFirewallRule -DisplayName '$name' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -Profile Any"
+        Write-Host "  New-NetFirewallRule -DisplayName '$name' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $port -Profile Private"
         return $false
+    }
+}
+
+function Write-MpIntegrationMarker {
+    param([string]$InstallRoot)
+    # Written only after the shortcuts exist. manager.ps1 skips the repair on
+    # later launches when this file still names the same install path. Uninstall
+    # deletes it, and MP_FORCE_INTEGRATION=1 ignores it.
+    try {
+        $marker = Join-Path $env:USERPROFILE ".config\mix-manager\.windows_integration"
+        $dir = Split-Path -Parent $marker
+        New-Item -ItemType Directory -Force -Path $dir -ErrorAction SilentlyContinue | Out-Null
+        $utf8 = New-Object System.Text.UTF8Encoding $false
+        [System.IO.File]::WriteAllText($marker, $InstallRoot, $utf8)
+    } catch {
+    }
+}
+
+function Remove-MpCompanionFirewallRule {
+    param([string]$InstallRoot)
+    $port = Get-MpCompanionPort -InstallRoot $InstallRoot
+    $names = @("MP Web Companion (TCP $port)", "MP Web Companion (TCP 8888)")
+    foreach ($name in $names) {
+        $existing = Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue
+        if ($existing) {
+            Remove-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue | Out-Null
+        }
     }
 }
 
@@ -644,12 +723,18 @@ function Install-MpUserShortcuts {
     # which the shell runs at every sign-in. Without this the phone dashboard
     # only existed on Linux and macOS.
     $companionBat = Join-Path $InstallRoot "launch_web_companion.bat"
-    if (Test-Path -LiteralPath $companionBat) {
+    if ((Test-Path -LiteralPath $companionBat) -and (Test-MpCompanionEnabled -InstallRoot $InstallRoot)) {
         $companionIcon = "shell32.dll,21"
         $status = Get-MpCompanionStatus -InstallRoot $InstallRoot
         New-MpShortcut -Path (Join-Path $startup "MP Web Companion.lnk") -Target $companionBat -Arguments "" -WorkDir $InstallRoot -Description "MP Mix Manager Web Companion (phone / tablet dashboard, port 8888)" -Icon $companionIcon
         Write-Host "Web Companion startup: $(Join-Path $startup 'MP Web Companion.lnk')"
         Write-Host "Web Companion status: $status"
+    } elseif (Test-Path -LiteralPath $companionBat) {
+        # WEB_COMPANION_ENABLED=false is a real opt-out, not just something the
+        # Python side reads after login. Remove the Startup entry so a disabled
+        # companion does not keep launching.
+        Remove-Item -LiteralPath (Join-Path $startup "MP Web Companion.lnk") -Force -ErrorAction SilentlyContinue
+        Write-Host "Web Companion startup: disabled by WEB_COMPANION_ENABLED"
     } else {
         Write-Host "Web Companion launcher was not found: $companionBat"
     }
@@ -702,6 +787,7 @@ if ($Quick) {
     if ($context.IsCurrent -and -not (Get-MpTrayProcess)) {
         Start-MpTray -InstallRoot $Root -Stay | Out-Null
     }
+    Write-MpIntegrationMarker -InstallRoot $Root
     Write-Host "Quick repair complete."
     exit 0
 }
@@ -728,4 +814,5 @@ if ($context.IsCurrent) {
     Write-Host "Tray icon: will appear the next time this user signs in ($($context.Profile))"
     Write-Host "Web Companion: will start the next time this user signs in ($($context.Profile))"
 }
+Write-MpIntegrationMarker -InstallRoot $Root
 exit 0

@@ -1625,6 +1625,28 @@ def _prefer_opengl_glass_on_wayland(argv) -> bool:
 
 
 def main(argv):
+    if "--help" in argv or "-h" in argv:
+        print(
+            "MP Liquid Glass Player / MP Gui (Vulkan host)\n"
+            "\n"
+            "Usage:\n"
+            "  MP_Audio_Player_Liquid_Glass.py [options]\n"
+            "\n"
+            "Options:\n"
+            "  --manager              open MP Gui (the manager workspace)\n"
+            "  --tracklist PATH       open the tracklist viewer for PATH\n"
+            "  --audio PATH           audio file to play\n"
+            "  --theme NAME           theme id or name\n"
+            "  --font NAME            console font\n"
+            "  --set-font NAME        save the default console font and exit\n"
+            "  --list-fonts           list available monospace fonts and exit\n"
+            "  --mini, --micro, --vertical   player window shape\n"
+            "  --no-visualizer        do not start the companion visualizer\n"
+            "  --self-test            run the headless host checks\n"
+            "  --embed-check          verify the embedded terminal host\n"
+            "  -h, --help             show this help and exit\n"
+        )
+        return 0
     if "--self-test" in argv:
         from liquid_glass_vulkan import run_self_test
         run_self_test()

@@ -141,9 +141,10 @@ def is_wsl() -> bool:
 def shortcut_targets(root: Path) -> dict[str, dict]:
     """Launch commands for the shortcuts. Paths stay inside this install."""
     root = Path(root)
-    # Every MP app shares one icon: Dreamworld Aurora (v0.5, MPlanetarian).
-    # mp_liquid_glass_icon.png is the historical name every installer and
-    # desktop entry already resolves, and it now holds that artwork.
+    # Every MP app shares one icon: the Sensorium artwork. The historical
+    # file name is mp_liquid_glass_icon.png, which installers and desktop
+    # entries already resolve. build_sensorium_icon.py fills it from
+    # assets/MP_Mix_Manager_Icon_Sensorium.PNG.
     icon = root / "assets" / "mp_liquid_glass_icon.png"
     return {
         "MP Liquid Player": {

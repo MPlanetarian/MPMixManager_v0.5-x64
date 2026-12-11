@@ -5,14 +5,18 @@ The reference MSI (built with WiX 5.0.2 on Windows 11) installs one directory
 tree under Program Files. This script reproduces that tree from the repository
 using the rules the reference package itself proves:
 
-  * the repository root ships every file except ``*.log``
+  * the repository root ships product files, not logs, runtime config or backups
   * ``scripts`` ships every file, including its ``assets``, ``lib`` and
     ``systemd`` subdirectories
   * ``assets``, ``bin``, ``desktop``, ``docs``, ``MP_Liquid_Mixer``,
-    ``mplanetarians-alarm-clock``, ``shaders``, ``themes`` and ``tests``
-    ship every file (``shaders/presets`` included)
-  * ``.pytest_cache`` and ``.vscode`` ship every file
-  * ``TRACKLIST_EXPORTS`` gets four generated report files
+    ``mplanetarians-alarm-clock``, ``shaders`` and ``themes`` ship every file
+    (``shaders/presets`` included)
+
+The installer is a product payload, not a copy of the development tree:
+``tests``, ``.vscode``, ``.pytest_cache``, runtime config, config backups and
+``*.bak`` files are deliberately excluded. Shipping ``config.env`` also shipped
+the developer's drive layout and a private UNC path, and its UTF-8 BOM broke
+``source`` on Windows.
 
 Nothing from ``venv``, ``__pycache__``, the build scratch directory or the
 user's archive/library folders is ever copied.
@@ -29,8 +33,6 @@ STAGE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".build_tmp" / "stage
 
 # Directories copied whole (the reference MSI proves each one).
 WHOLE_DIRS = [
-    ".pytest_cache",
-    ".vscode",
     "assets",
     "bin",
     "desktop",
@@ -39,7 +41,6 @@ WHOLE_DIRS = [
     "mplanetarians-alarm-clock",
     "scripts",
     "shaders",
-    "tests",
     "themes",
 ]
 
@@ -48,7 +49,29 @@ ROOT_SKIP_SUFFIXES = {".log"}
 ROOT_SKIP_NAMES = {
     "DELETE",            # a scratch marker, not part of the app
     "nodeids",           # pytest cache artefact that lands in the root
+    "config.env",        # runtime config; the first run creates the per-user copy
 }
+# Backups are development state. `config.env.bak-20261207` in particular
+# contained a private UNC path, and a mixer `.bak` shipped beside the live file.
+ROOT_SKIP_PREFIXES = ("config.env.bak-",)
+ROOT_SKIP_CONTAINS = (".bak-",)
+ROOT_SKIP_BACKUP_SUFFIXES = (".bak", ".orig", ".rej")
+
+
+def is_payload_root_file(name: str) -> bool:
+    """True when a repository-root file belongs in the installed product."""
+    lower = name.lower()
+    if lower in {item.lower() for item in ROOT_SKIP_NAMES}:
+        return False
+    if any(lower.endswith(suffix) for suffix in ROOT_SKIP_SUFFIXES):
+        return False
+    if any(lower.startswith(prefix) for prefix in ROOT_SKIP_PREFIXES):
+        return False
+    if any(token in lower for token in ROOT_SKIP_CONTAINS):
+        return False
+    if any(lower.endswith(suffix) for suffix in ROOT_SKIP_BACKUP_SUFFIXES):
+        return False
+    return True
 
 # Generated report files that TRACKLIST_EXPORTS carries in the reference MSI.
 TRACKLIST_EXPORTS = [
@@ -77,7 +100,7 @@ def main() -> int:
     for entry in sorted(ROOT.iterdir()):
         if not entry.is_file():
             continue
-        if entry.suffix.lower() in ROOT_SKIP_SUFFIXES or entry.name in ROOT_SKIP_NAMES:
+        if not is_payload_root_file(entry.name):
             skipped.append(entry.name)
             continue
         copied += copy_file(entry, STAGE / entry.name)
@@ -91,6 +114,9 @@ def main() -> int:
             if not entry.is_file():
                 continue
             if "__pycache__" in entry.parts:
+                continue
+            if not is_payload_root_file(entry.name):
+                skipped.append(str(entry.relative_to(ROOT)))
                 continue
             rel = entry.relative_to(ROOT)
             copied += copy_file(entry, STAGE / rel)

@@ -5,9 +5,9 @@ The tray menu offers a single **Start / Stop MP Audio Player (Web)** entry
 whose label follows the service state: it reads *Stop* while the companion is
 serving and *Start* while it is not.
 
-Only Linux is wired up for now. The platform dispatch in :func:`toggle_companion`
-is written as an explicit case-style table so adding macOS/Windows later means
-adding one branch, not touching the menu code.
+Linux uses systemd; Windows uses ``launch_web_companion.bat`` (a Startup
+shortcut and an ordinary background process). Both go through the same
+case-style dispatch, so the menu code does not need a platform branch.
 
 Restart notifications reach phones through the companion itself:
 
@@ -105,9 +105,29 @@ def _pids() -> list[int]:
 
 def companion_running() -> bool:
     """True while the dashboard is being served on this machine."""
+    if sys.platform == "win32":
+        return _windows_companion_running()
     if _systemd_active(_SERVICE_NAME):
         return True
     return bool(_pids())
+
+
+def _windows_companion_launcher() -> Optional[Path]:
+    for candidate in (base_dir() / "launch_web_companion.bat", scripts_dir() / "launch_web_companion.bat"):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _windows_companion_running() -> bool:
+    bat = _windows_companion_launcher()
+    if bat is None:
+        return False
+    try:
+        result = _run(["cmd", "/c", str(bat), "--status"], timeout=12)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return "RUNNING" in (result.stdout or "").upper()
 
 
 def menu_label() -> str:
@@ -201,12 +221,39 @@ def _toggle_linux() -> Optional[bool]:
     return True if start_companion() else False
 
 
+def _toggle_windows() -> Optional[bool]:
+    """Start or stop the companion through its Windows launcher."""
+    bat = _windows_companion_launcher()
+    if bat is None:
+        return None
+    if companion_running():
+        try:
+            _run(["cmd", "/c", str(bat), "--stop"], timeout=20)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        for _ in range(20):
+            if not companion_running():
+                return False
+            time.sleep(0.25)
+        return True
+    try:
+        _run(["cmd", "/c", str(bat)], timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    for _ in range(40):
+        if companion_running():
+            return True
+        time.sleep(0.25)
+    return False
+
+
 # One branch per platform, like a shell `case "$(uname -s)" in ... esac`.
 # Values are attribute names, not bound functions, so the dispatch resolves at
 # call time. That keeps the table patchable and mirrors how a shell case
 # statement re-reads the current state on each entry.
 _TOGGLE_CASES = {
     "Linux": "_toggle_linux",
+    "Windows": "_toggle_windows",
 }
 
 

@@ -105,6 +105,14 @@ def get_dynamic_theme_state(theme_name, base_opacity=1.0, current_time=None):
         effective_opacity = max(0.01, min(1.20, float(base_opacity) * transparency_factor))
         return colors, effective_opacity, transparency_factor
 
+    if key == "sensorium_reimagined":
+        t = time.time() if current_time is None else current_time
+        try:
+            from sensorium_reimagined import glass_accents, read_epoch
+        except ImportError:
+            from scripts.sensorium_reimagined import glass_accents, read_epoch
+        return glass_accents(t, read_epoch(t)), float(base_opacity), 1.0
+
     colors = theme_rgb(theme_name)
     return colors, float(base_opacity), 1.0
 

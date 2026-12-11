@@ -14,12 +14,22 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG_DIR="$HOME/.config/mix-manager"
 mkdir -p "$CONFIG_DIR" 2>/dev/null || true
 
-# Source config
+# Source config. Windows editors may add a UTF-8 BOM and CRLF, which `source`
+# treats as part of the first command name; mp_source_config cleans a temporary
+# copy so the scheduler still starts and `--report-status` does not exit 127.
+if [ -f "$SCRIPT_DIR/scripts/lib/mp_config.sh" ]; then
+    # shellcheck disable=SC1091
+    source "$SCRIPT_DIR/scripts/lib/mp_config.sh"
+fi
 CONFIG_FILE="${SCRIPT_DIR}/config.env"
 [ ! -f "$CONFIG_FILE" ] && CONFIG_FILE="${CONFIG_DIR}/config.env"
 if [ -f "$CONFIG_FILE" ]; then
-    # shellcheck source=/dev/null
-    source "$CONFIG_FILE"
+    if type mp_source_config >/dev/null 2>&1; then
+        mp_source_config "$CONFIG_FILE"
+    else
+        # shellcheck source=/dev/null
+        source "$CONFIG_FILE"
+    fi
 fi
 
 # Default settings
@@ -39,14 +49,19 @@ LAST_YEARLY_REPORT_DATE="${LAST_YEARLY_REPORT_DATE:-}"
 PYTHON_BIN=""
 _resolve_python() {
     local cand
-    for cand in "${MP_PYTHON:-}" /usr/bin/python3 python3; do
+    local -a cands=("${MP_PY_BIN:-}" "${MP_PYTHON:-}" \
+        "$SCRIPT_DIR/venv/Scripts/python.exe" \
+        "$SCRIPT_DIR/venv/bin/python3" \
+        /usr/bin/python3 python3)
+    for cand in "${cands[@]}"; do
         [ -n "$cand" ] || continue
+        case "$cand" in *[Ww]indows[Aa]pps*) continue ;; esac
         if "$cand" -c 'import matplotlib, reportlab' >/dev/null 2>&1; then
             PYTHON_BIN="$cand"
             return 0
         fi
     done
-    PYTHON_BIN="${MP_PYTHON:-python3}"
+    PYTHON_BIN="${MP_PY_BIN:-${MP_PYTHON:-python3}}"
     return 0
 }
 _resolve_python

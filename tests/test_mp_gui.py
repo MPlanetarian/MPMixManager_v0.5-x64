@@ -1,10 +1,12 @@
 """MP Mix Manager GUI: Retro Linux Memories theme, menu option 36, and shutdown."""
 
 import os
+import shutil
 import signal
 import stat
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -52,6 +54,41 @@ class TestCharcoalVaultTheme(unittest.TestCase):
             self.assertTrue(all(len(rgb) == 3 for rgb in colors))
             if name not in ("dreamworlds", "dreamworlds_ultra", "default"):
                 self.assertNotEqual(colors, ultra, name)
+
+
+class TestMpGuiHelp(unittest.TestCase):
+    def test_help_prints_usage_and_does_not_open_the_host(self):
+        bash = None
+        for cand in (
+            os.path.join(os.environ.get("ProgramFiles", ""), "Git", "bin", "bash.exe"),
+            os.path.join(os.environ.get("ProgramFiles(x86)", ""), "Git", "bin", "bash.exe"),
+            shutil.which("bash") or "",
+        ):
+            if cand and os.path.isfile(cand) and "WindowsApps" not in cand:
+                bash = cand
+                break
+        self.assertIsNotNone(bash)
+        tmp = tempfile.mkdtemp(prefix="mp_gui_help_")
+        try:
+            env = os.environ.copy()
+            env["HOME"] = tmp
+            env["USERPROFILE"] = tmp
+            res = subprocess.run(
+                [bash, str(ROOT / "MP_Gui.sh"), "--help"],
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("Usage: MP_Gui.sh", res.stdout)
+            self.assertIn("--keep-theme", res.stdout)
+            self.assertIn("--no-visualizer", res.stdout)
+            self.assertFalse((Path(tmp) / ".config" / "mix-manager" / "theme").exists())
+            self.assertNotIn("Liquid Glass", res.stderr)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 class TestManagerMenu(unittest.TestCase):

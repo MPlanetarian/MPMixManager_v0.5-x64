@@ -728,6 +728,55 @@ _rainbow_tick_menu() {
         _last_menu_frame=""
         _MENU_FRAME_FRESH=0
     fi
+    _sensorium_drift_tick
+}
+# Pearl paper first, then one stop of the Sensorium cover every 48 seconds.
+# The ink is chosen with the pane, so the menu stays readable on every stop.
+_sensorium_apply_slot() {
+    local slot="$1" br bg bb ir ig ib nr ng nb name=""
+    case "$slot" in
+        0) br=244; bg=232; bb=220; ir=36; ig=18; ib=16; nr=18; ng=48; nb=140; name="Pearl Paper" ;;
+        1) br=236; bg=176; bb=198; ir=48; ig=12; ib=28; nr=48; ng=12; nb=28; name="Rose Quartz" ;;
+        2) br=214; bg=228; bb=86; ir=28; ig=36; ib=8; nr=28; ng=36; nb=8; name="Chartreuse Field" ;;
+        3) br=150; bg=220; bb=228; ir=8; ig=32; ib=40; nr=8; ng=32; nb=40; name="Cyan Glass" ;;
+        4) br=22; bg=42; bb=110; ir=244; ig=236; ib=228; nr=244; ng=236; nb=228; name="Deep Azure" ;;
+        5) br=230; bg=128; bb=36; ir=40; ig=16; ib=4; nr=40; ng=16; nb=4; name="Tangerine" ;;
+        6) br=186; bg=36; bb=118; ir=255; ig=240; ib=246; nr=255; ng=240; nb=246; name="Hot Magenta" ;;
+        *) br=118; bg=196; bb=64; ir=16; ig=32; ib=8; nr=16; ng=32; nb=8; name="Lime Leaf" ;;
+    esac
+    THEME_BG_R=$br; THEME_BG_G=$bg; THEME_BG_B=$bb
+    THEME_FG_R=$ir; THEME_FG_G=$ig; THEME_FG_B=$ib
+    MENU_INK_R=$ir; MENU_INK_G=$ig; MENU_INK_B=$ib
+    MENU_NUM_R=$nr; MENU_NUM_G=$ng; MENU_NUM_B=$nb
+    MENU_INK="$(printf '\033[38;2;%s;%s;%sm' "$ir" "$ig" "$ib")"
+    MENU_NUM="$(printf '\033[38;2;%s;%s;%sm' "$nr" "$ng" "$nb")"
+    MENU_WHITE="$MENU_INK"
+    _SENSORIUM_STOP_NAME="$name"
+    _apply_cli_theme_background
+}
+_sensorium_drift_tick() {
+    [ "${CURRENT_THEME:-}" = "sensorium_reimagined" ] || return 0
+    local hold="${HOME}/.config/mix-manager/sensorium_hold" slot=0
+    if [ -f "$hold" ]; then
+        IFS= read -r slot < "$hold" || slot=0
+        [[ "$slot" =~ ^[0-7]$ ]] || slot=0
+    else
+        local epoch="${_SENSORIUM_EPOCH:-0}" now="${SECONDS:-0}" elapsed=0
+        elapsed=$(( now - epoch ))
+        [ "$elapsed" -lt 0 ] && elapsed=0
+        slot=$(( (elapsed / 48) % 8 ))
+    fi
+    [ "$slot" = "${_SENSORIUM_SLOT:-}" ] && return 0
+    _SENSORIUM_SLOT="$slot"
+    _sensorium_apply_slot "$slot"
+    if declare -F build_header_block >/dev/null 2>&1; then
+        build_header_block
+    fi
+    _last_menu_frame=""
+    _MENU_FRAME_FRESH=0
+}
+_sensorium_stop_name() {
+    printf '%s' "${_SENSORIUM_STOP_NAME:-Pearl Paper}"
 }
 # --- end dynamic rainbow cycle ---
 set_theme_colors() {
@@ -740,6 +789,8 @@ set_theme_colors() {
 # hosts already do. The label, through the colon, keeps the theme's hue.
 local theme_name="${1:-dynamic_rainbow_liquid_glass}"; NC='\033[0m' BOLD='\033[1m' DIM='\033[2m' WHITE='\033[38;2;255;255;255m'; case "$theme_name" in stream_of_frequency|stream|frequency|sof|frequency_stream|"Stream of Frequency"|"Stream of Frequency Theme"|"Stream of Frequency [Special Edition]"|"Stream of Frequency MP Mix Manager")
 RED='\033[38;2;240;32;24m'; GREEN='\033[38;2;76;217;123m'; YELLOW='\033[38;2;245;237;106m'; BLUE='\033[38;2;48;49;131m'; MAGENTA='\033[38;2;151;79;249m'; CYAN='\033[38;2;0;242;255m'; CURRENT_THEME="stream_of_frequency" ;;
+sensorium_reimagined|sensorium-reimagined|"mplanetarians sensorium interface [dreamworlds reimagined] (new theme)"|"MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)")
+RED='\033[38;2;140;24;88m'; GREEN='\033[38;2;28;92;16m'; YELLOW='\033[38;2;120;92;0m'; BLUE='\033[38;2;18;48;140m'; MAGENTA='\033[38;2;140;24;88m'; CYAN='\033[38;2;0;96;104m'; CURRENT_THEME="sensorium_reimagined" ;;
 sensorium|sensorium_interface|"Sensorium"|"Sensorium Interface")
 RED='\033[38;2;94;20;15m'; GREEN='\033[38;2;38;61;0m'; YELLOW='\033[38;2;74;52;0m'; BLUE='\033[38;2;11;47;107m'; MAGENTA='\033[38;2;92;36;0m'; CYAN='\033[38;2;10;58;72m'; CURRENT_THEME="sensorium" ;;
 dreamworlds|mplanetarian_dreamworlds|mplanetarian) RED='\033[38;2;237;37;78m' GREEN='\033[38;2;0;229;255m' YELLOW='\033[38;2;255;170;0m'; BLUE='\033[38;2;155;89;182m' MAGENTA='\033[38;2;150;95;225m' CYAN='\033[38;2;0;193;228m'; CURRENT_THEME="dreamworlds" ;;
@@ -760,6 +811,7 @@ RED='\033[1;37m' GREEN='\033[1;37m' YELLOW='\033[1;37m'; BLUE='\033[0;37m' MAGEN
 _menu_id="${theme_name}"
 case "$_menu_id" in
 stream|frequency|sof|frequency_stream|stream_of_frequency|"Stream of Frequency"|"Stream of Frequency Theme"|"Stream of Frequency [Special Edition]"|"Stream of Frequency MP Mix Manager") _menu_id=stream_of_frequency ;;
+sensorium_reimagined|sensorium-reimagined|"mplanetarians sensorium interface [dreamworlds reimagined] (new theme)"|"MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)") _menu_id=sensorium_reimagined ;;
 sensorium|sensorium_interface|"Sensorium"|"Sensorium Interface") _menu_id=sensorium ;;
 mplanetarian_dreamworlds|mplanetarian|dreamworlds) _menu_id=dreamworlds ;;
 dynamic_liquid_glass_rainbow|dynamic_rainbow|rainbow_liquid_glass|rainbow|dynamic_rainbow_liquid_glass|default|"Dynamic Liquid Glass"|"Dynamic Liquid Glass [Rainbow Colours]"|"Dynamic Liquid Glass [Rainbow Colours] (New)") _menu_id=dynamic_rainbow_liquid_glass ;;
@@ -794,6 +846,7 @@ cyber_neon) _mr=152; _mg=12; _mb=12 ;;
 phosphor) _mr=61; _mg=95; _mb=7 ;;
 ice_cold) _mr=11; _mg=83; _mb=145 ;;
 retro_terminal) _mr=87; _mg=87; _mb=87 ;;
+sensorium_reimagined) _mr=18; _mg=48; _mb=140 ;;
 sensorium) _mr=92; _mg=36; _mb=0 ;;
 retro_linux_memories) _mr=255; _mg=183; _mb=20 ;;
 into_darkness_void_out) _mr=255; _mg=255; _mb=255 ;;
@@ -832,6 +885,7 @@ cyber_neon) _ir=152; _ig=12; _ib=12 ;;
 phosphor) _ir=61; _ig=95; _ib=5 ;;
 ice_cold) _ir=11; _ig=83; _ib=145 ;;
 retro_terminal) _ir=87; _ig=87; _ib=87 ;;
+sensorium_reimagined) _ir=36; _ig=18; _ib=16 ;;
 sensorium) _ir=43; _ig=10; _ib=16 ;;
 retro_linux_memories) _ir=255; _ig=183; _ib=20 ;;
 into_darkness_void_out) _ir=255; _ig=255; _ib=255 ;;
@@ -855,6 +909,9 @@ if [ "${MP_LIQUID_GLASS:-0}" = "1" ] || [ "${MP_GUI_SESSION:-0}" = "1" ]; then
     elif [ "${_menu_id:-}" = "apple_macos_x_classic" ]; then
         # Golden Gate windows use graphite label ink on the light pane.
         _ir=29; _ig=29; _ib=31
+    elif [ "${_menu_id:-}" = "sensorium_reimagined" ]; then
+        # Pearl paper needs the cover's charcoal ink, including inside the glass.
+        _ir=36; _ig=18; _ib=16
     else
         _ir=255; _ig=255; _ib=255
     fi
@@ -878,6 +935,7 @@ cyber_neon) SEL_BAR_R=76; SEL_BAR_G=201; SEL_BAR_B=240 ;;
 phosphor) SEL_BAR_R=57; SEL_BAR_G=255; SEL_BAR_B=20 ;;
 ice_cold) SEL_BAR_R=0; SEL_BAR_G=229; SEL_BAR_B=255 ;;
 retro_terminal) SEL_BAR_R=255; SEL_BAR_G=255; SEL_BAR_B=255 ;;
+sensorium_reimagined) SEL_BAR_R=200; SEL_BAR_G=255; SEL_BAR_B=61 ;;
 sensorium) SEL_BAR_R=200; SEL_BAR_G=255; SEL_BAR_B=61 ;;
 retro_linux_memories) SEL_BAR_R=91; SEL_BAR_G=134; SEL_BAR_B=187 ;;
 into_darkness_void_out) SEL_BAR_R=255; SEL_BAR_G=255; SEL_BAR_B=255 ;;
@@ -914,6 +972,7 @@ cyber_neon) THEME_BG_R=185; THEME_BG_G=186; THEME_BG_B=215 ;;
 phosphor) THEME_BG_R=169; THEME_BG_G=215; THEME_BG_B=180 ;;
 ice_cold) THEME_BG_R=167; THEME_BG_G=204; THEME_BG_B=223 ;;
 retro_terminal) THEME_BG_R=199; THEME_BG_G=207; THEME_BG_B=221 ;;
+sensorium_reimagined) THEME_BG_R=244; THEME_BG_G=232; THEME_BG_B=220 ;;
 sensorium) THEME_BG_R=195; THEME_BG_G=196; THEME_BG_B=191 ;;
 retro_linux_memories) THEME_BG_R=45; THEME_BG_G=45; THEME_BG_B=45 ;;
 into_darkness_void_out) THEME_BG_R=0; THEME_BG_G=0; THEME_BG_B=0 ;;
@@ -939,6 +998,9 @@ esac
 if [ "${_menu_id:-}" = "the_whitest_white" ]; then
     THEME_FG_R=0; THEME_FG_G=0; THEME_FG_B=0
     MENU_WHITE="\033[38;2;0;0;0m"
+elif [ "${_menu_id:-}" = "sensorium_reimagined" ]; then
+    THEME_FG_R=36; THEME_FG_G=18; THEME_FG_B=16
+    MENU_WHITE="\033[38;2;36;18;16m"
 elif [ "${MP_LIQUID_GLASS:-0}" != "1" ] && [ "${MP_GUI_SESSION:-0}" != "1" ]; then
     if [ "${_menu_id:-}" = "into_darkness_void_out" ] || [ "${_menu_id:-}" = "retro_linux_memories" ] \
         || [ "${_menu_id:-}" = "stream_of_frequency" ] || [ "${_menu_id:-}" = "dynamic_rainbow_liquid_glass" ] \
@@ -3076,16 +3138,16 @@ CHAR:g|CHAR:G) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHA
 CHAR:h|CHAR:H) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; toggle_hidden_mode; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; continue ;;
 CHAR:K) if [ "$search_mode" -eq 1 ]; then search_query+="K"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; mp_stop_audio_players; _CACHED_PLAYER_CHECK_TIME=0; _CACHED_PLAYER_ACTIVE_RES=1; MP_PLAYER_RUNNING=0; MP_PLAYER_STATE="stopped"; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; continue ;;
 CHAR:n|CHAR:N|CHAR:\>|CHAR:\])
-if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --next &>/dev/null &
+if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --next &>/dev/null &
 ;;
 CHAR:\<|CHAR:\[)
-if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --prev &>/dev/null &
+if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --prev &>/dev/null &
 ;;
 CHAR:+|CHAR:=)
-if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --pitch-up &>/dev/null &
-;; CHAR:-|CHAR:_) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --pitch-down &>/dev/null &
-;; CHAR:0) if [ "$search_mode" -eq 1 ]; then search_query+="0"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local has_exact_0=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "0" ]; then has_exact_0=1; break; fi; done; if [ "$has_exact_0" -eq 1 ]; then cleanup_submenu_screen; clear; REPLY="0"; return 0; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --pitch-reset &>/dev/null &
-;; UP) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx - 1 + total_opts) % total_opts )) -1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_UP) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; DOWN) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx + 1) % total_opts )) 1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_DOWN) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; HOME) cur_idx=0; while [ "$cur_idx" -lt "$total_opts" ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx++)); done; typed_buffer="" ;; END) cur_idx=$(( total_opts - 1 )); while [ "$cur_idx" -ge 0 ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx--)); done; typed_buffer=""; ;; ENTER) cleanup_submenu_screen; clear; if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; elif [ -n "$typed_buffer" ]; then REPLY="$typed_buffer"; else IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; fi; return 0 ;; ESC) if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then search_mode=0; search_query=""; _MENU_FRAME_FRESH=0; continue; fi; cleanup_submenu_screen; clear; REPLY="ESC"; return 0 ;; BACKSPACE) if [ "$search_mode" -eq 1 ]; then search_query="${search_query%?}"; if [ -n "$search_query" ]; then _find_menu_search_match "$search_query" 0 1; fi; _MENU_FRAME_FRESH=0; continue; fi; typed_buffer="${typed_buffer%?}"; ;; CHAR:*) local ch="${key_action#CHAR:}"; if [ "$search_mode" -eq 1 ]; then search_query+="$ch"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; if [ "$ch" = "c" ] || [ "$ch" = "C" ]; then local has_exact_c=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "c" ] || [ "$o_key" = "C" ]; then has_exact_c=1; break; fi; done; if [ "$has_exact_c" -eq 0 ]; then cycle_menu_theme; typed_buffer=""; last_term_lines=0; _last_menu_frame=""; _MENU_FRAME_FRESH=0; continue; fi; fi; if [ "${_NAV_WIN_CON:-0}" -eq 1 ] && [[ "$ch" == "A" || "$ch" == "B" ]] && _nav_just_arrowed; then continue; fi; if [ -z "$typed_buffer" ] && { [ "$ch" = "b" ] || [ "$ch" = "B" ]; }; then local has_exact_b=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "b" ] || [ "$o_key" = "B" ]; then has_exact_b=1; break; fi; done; if [ "$has_exact_b" -eq 0 ]; then cleanup_submenu_screen; enter_manager_bash_terminal; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _nav_mouse_enable; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background; _nav_mouse_apply; printf '\033[?25l\033[?12l\033[?7l'; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; last_term_lines=0; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "p" ] || [ "$ch" = "P" ]); then local has_exact_p=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "p" ] || [ "$o_key" = "P" ]; then has_exact_p=1; break; fi; done; if [ "$has_exact_p" -eq 0 ]; then cleanup_submenu_screen; manage_mp_audio_player; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _CLI_THEME_BG_HEX=""; _CLI_ALT_SCREEN=0; _apply_cli_theme_background; printf '\033[?25l\033[?12l\033[?7l'; clear; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "f" ] || [ "$ch" = "F" ]) && [ "${MP_PLAYER_ACTIVE:-0}" -eq 1 ]; then local has_exact_f=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "f" ] || [ "$o_key" = "F" ]; then has_exact_f=1; break; fi; done; if [ "$has_exact_f" -eq 0 ]; then local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --open-file-manager &>/dev/null &
+if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --pitch-up &>/dev/null &
+;; CHAR:-|CHAR:_) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --pitch-down &>/dev/null &
+;; CHAR:0) if [ "$search_mode" -eq 1 ]; then search_query+="0"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local has_exact_0=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "0" ]; then has_exact_0=1; break; fi; done; if [ "$has_exact_0" -eq 1 ]; then cleanup_submenu_screen; clear; REPLY="0"; return 0; fi; local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --pitch-reset &>/dev/null &
+;; UP) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx - 1 + total_opts) % total_opts )) -1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_UP) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; DOWN) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx + 1) % total_opts )) 1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_DOWN) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; HOME) cur_idx=0; while [ "$cur_idx" -lt "$total_opts" ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx++)); done; typed_buffer="" ;; END) cur_idx=$(( total_opts - 1 )); while [ "$cur_idx" -ge 0 ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx--)); done; typed_buffer=""; ;; ENTER) cleanup_submenu_screen; clear; if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; elif [ -n "$typed_buffer" ]; then REPLY="$typed_buffer"; else IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; fi; return 0 ;; ESC) if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then search_mode=0; search_query=""; _MENU_FRAME_FRESH=0; continue; fi; cleanup_submenu_screen; clear; REPLY="ESC"; return 0 ;; BACKSPACE) if [ "$search_mode" -eq 1 ]; then search_query="${search_query%?}"; if [ -n "$search_query" ]; then _find_menu_search_match "$search_query" 0 1; fi; _MENU_FRAME_FRESH=0; continue; fi; typed_buffer="${typed_buffer%?}"; ;; CHAR:*) local ch="${key_action#CHAR:}"; if [ "$search_mode" -eq 1 ]; then search_query+="$ch"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; if [ "$ch" = "c" ] || [ "$ch" = "C" ]; then local has_exact_c=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "c" ] || [ "$o_key" = "C" ]; then has_exact_c=1; break; fi; done; if [ "$has_exact_c" -eq 0 ]; then cycle_menu_theme; typed_buffer=""; last_term_lines=0; _last_menu_frame=""; _MENU_FRAME_FRESH=0; continue; fi; fi; if [ "${_NAV_WIN_CON:-0}" -eq 1 ] && [[ "$ch" == "A" || "$ch" == "B" ]] && _nav_just_arrowed; then continue; fi; if [ -z "$typed_buffer" ] && { [ "$ch" = "b" ] || [ "$ch" = "B" ]; }; then local has_exact_b=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "b" ] || [ "$o_key" = "B" ]; then has_exact_b=1; break; fi; done; if [ "$has_exact_b" -eq 0 ]; then cleanup_submenu_screen; enter_manager_bash_terminal; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _nav_mouse_enable; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background; _nav_mouse_apply; printf '\033[?25l\033[?12l\033[?7l'; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; last_term_lines=0; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "p" ] || [ "$ch" = "P" ]); then local has_exact_p=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "p" ] || [ "$o_key" = "P" ]; then has_exact_p=1; break; fi; done; if [ "$has_exact_p" -eq 0 ]; then cleanup_submenu_screen; manage_mp_audio_player; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _CLI_THEME_BG_HEX=""; _CLI_ALT_SCREEN=0; _apply_cli_theme_background; printf '\033[?25l\033[?12l\033[?7l'; clear; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "f" ] || [ "$ch" = "F" ]) && [ "${MP_PLAYER_ACTIVE:-0}" -eq 1 ]; then local has_exact_f=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "f" ] || [ "$o_key" = "F" ]; then has_exact_f=1; break; fi; done; if [ "$has_exact_f" -eq 0 ]; then local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --open-file-manager &>/dev/null &
 continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "x" ] || [ "$ch" = "X" ]); then local has_exact_x=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "x" ] || [ "$o_key" = "X" ]; then has_exact_x=1; break; fi; done; if [ "$has_exact_x" -eq 0 ]; then launch_mp_liquid_mixer --quiet; _MENU_FRAME_FRESH=0; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "w" ] || [ "$ch" = "W" ]) && [ "${MP_GUI_SESSION:-0}" = "1" ]; then local has_exact_w=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "w" ] || [ "$o_key" = "W" ]; then has_exact_w=1; break; fi; done; if [ "$has_exact_w" -eq 0 ]; then mp_black_glass_open; _MENU_FRAME_FRESH=0; continue; fi; fi; typed_buffer+="$ch"; local m_idx=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "$typed_buffer" ] || [ "${o_key,,}" = "${typed_buffer,,}" ]; then cur_idx=$m_idx; break; fi; ((m_idx++)); done; if [ "$typed_buffer" = "q" ] || [ "$typed_buffer" = "Q" ]; then cleanup_submenu_screen; clear; REPLY="$typed_buffer"; return 0; fi ;; esac; done
 }
 load_theme() {
@@ -3706,7 +3768,7 @@ _invalidate_theme_caches
 # an external change on the next tick.
 _LAST_THEME_APPLIED="$new_theme"
 _LAST_THEME_STAMP="$(_theme_file_stamp)"
-if [ "$new_theme" = "stream_of_frequency" ]; then echo "stream_of_frequency_eq" > "$HOME/.config/mix-manager/eq_style" 2>/dev/null || true; elif [ "$new_theme" = "sensorium" ]; then echo "sensorium_interface" > "$HOME/.config/mix-manager/visualizer_preset" 2>/dev/null || true; echo "Sensorium Interface" > "$HOME/.config/mix-manager/eq_preset" 2>/dev/null || true; fi; _sync_btop_theme "$new_theme"; _apply_cli_theme_background
+if [ "$new_theme" = "stream_of_frequency" ]; then echo "stream_of_frequency_eq" > "$HOME/.config/mix-manager/eq_style" 2>/dev/null || true; elif [ "$new_theme" = "sensorium" ]; then echo "sensorium_interface" > "$HOME/.config/mix-manager/visualizer_preset" 2>/dev/null || true; echo "Sensorium Interface" > "$HOME/.config/mix-manager/eq_preset" 2>/dev/null || true; elif [ "$new_theme" = "sensorium_reimagined" ]; then echo "sensorium_reimagined_eq" > "$HOME/.config/mix-manager/eq_style" 2>/dev/null || true; printf '%s\n' "${EPOCHSECONDS:-$(date +%s)}" > "$HOME/.config/mix-manager/sensorium_epoch" 2>/dev/null || true; rm -f "$HOME/.config/mix-manager/sensorium_hold" 2>/dev/null || true; _SENSORIUM_EPOCH="${SECONDS:-0}"; _SENSORIUM_SLOT=0; _SENSORIUM_STOP_NAME="Pearl Paper"; fi; _sync_btop_theme "$new_theme"; _apply_cli_theme_background
 }
 # Same order as MP Audio Player's C key. Names are the ones the liquid-glass
 # window reads from ~/.config/mix-manager/theme. Manager names such as dracula
@@ -3724,6 +3786,7 @@ local -a _cycle=(
     ice_cold
     retro_terminal
     sensorium
+    sensorium_reimagined
     retro_linux_memories
     the_whitest_white
     into_darkness_void_out
@@ -3756,6 +3819,7 @@ case "$th" in
     cosmic_supernova)      tn="Cosmic_Supernova_MP_Mix_Manager" ;;
     stream_of_frequency)   tn="Stream_of_Frequency_MP_Mix_Manager" ;;
     sensorium)             tn="Sensorium_MP_Mix_Manager" ;;
+    sensorium_reimagined)  tn="Sensorium_Reimagined_MP_Mix_Manager" ;;
     retro_linux_memories)  tn="Retro_Linux_Memories_MP_Mix_Manager" ;;
     ms_windows_95_gui)     tn="MS_Windows_95_GUI_MP_Mix_Manager" ;;
     apple_macos_x_classic) tn="Apple_MacOS_X_Classic_Liquid_Glass_M_MP_Mix_Manager" ;;
@@ -3983,13 +4047,13 @@ kill_all_mp_audio_players() {
 update_mp_bridge_menu() {
 local cur_m="${1:-Main Console / Workstation Menu}" is_r="${2:-true}" br_sh="$SCRIPT_DIR/mp_software_bridge.sh" br_py="$SCRIPT_DIR/scripts/mp_software_bridge.py"
 if [ -x "$br_sh" ]; then "$br_sh" update-menu --menu "$cur_m" --running "$is_r" --pid "$$" &>/dev/null &
-elif [ -f "$br_py" ]; then (python3 "$br_py" update-menu --menu "$cur_m" --running "$is_r" --pid "$$" &>/dev/null &)
+elif [ -f "$br_py" ]; then ("${MP_PY_BIN:-python3}" "$br_py" update-menu --menu "$cur_m" --running "$is_r" --pid "$$" &>/dev/null &)
 fi
 }
 update_mp_bridge_action() {
 local act="$1" cat="${2:-operation}" br_sh="$SCRIPT_DIR/mp_software_bridge.sh" br_py="$SCRIPT_DIR/scripts/mp_software_bridge.py"
 if [ -x "$br_sh" ]; then "$br_sh" update-action --action "$act" --category "$cat" &>/dev/null &
-elif [ -f "$br_py" ]; then (python3 "$br_py" update-action --action "$act" --category "$cat" &>/dev/null &)
+elif [ -f "$br_py" ]; then ("${MP_PY_BIN:-python3}" "$br_py" update-action --action "$act" --category "$cat" &>/dev/null &)
 fi
 }
 _IN_EXIT_MIX_MANAGER=0
@@ -4066,6 +4130,17 @@ if [ -f "$SCRIPT_DIR/scripts/resolve_mp_python.sh" ]; then
         MP_PY_BIN="$(mp_python_bin 2>/dev/null || echo python3)"
     fi
     export MP_PY_BIN
+    # The resolver runs in a command substitution, so the MP_PYTHON it set is
+    # gone by the time this shell continues. Publish it again and install the
+    # python3 shim here: `execute_startup_autoplay` and several menu actions
+    # still call bare `python3`, which on Windows is the Microsoft Store stub.
+    if [ -n "$MP_PY_BIN" ] && [ "$MP_PY_BIN" != "python3" ]; then
+        MP_PYTHON="$MP_PY_BIN"
+        export MP_PYTHON
+        if type _mp_install_python3_shim >/dev/null 2>&1; then
+            _mp_install_python3_shim
+        fi
+    fi
 fi
 OS_TYPE="linux"; case "$UNAME_S" in Darwin*) OS_TYPE="macos"; ;; CYGWIN*|MINGW*|MSYS*) OS_TYPE="windows" ;; FreeBSD*) OS_TYPE="freebsd"; ;; Linux*) if grep -qi microsoft /proc/version 2>/dev/null; then OS_TYPE="wsl"; else OS_TYPE="linux"; fi ;; *) case "${OSTYPE:-}" in msys*|cygwin*|win32*) OS_TYPE="windows" ;; darwin*) OS_TYPE="macos" ;; freebsd*) OS_TYPE="freebsd" ;; *) OS_TYPE="linux" ;; esac ;; esac; export OS_TYPE
 if [ "$OS_TYPE" = "macos" ] && [ -f "$SCRIPT_DIR/scripts/ensure_mp_python_env.sh" ]; then
@@ -4701,7 +4776,7 @@ return 0; elif command -v xfce4-terminal &>/dev/null; then local xfce_cmd; xfce_
 return 0; fi; fi; return 1
 }
 toggle_mp_audio_player() {
-local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && python3 "$mp_py" --toggle --only-if-running &>/dev/null &
+local mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --toggle --only-if-running &>/dev/null &
 }
 # Drop the menu's LINES and COLUMNS before starting MP Audio Player.
 # A new window must read its own size. Those variables belong to this menu.
@@ -4941,7 +5016,7 @@ _focus_mp_liquid_player() {
     local py="$SCRIPT_DIR/scripts/window_mouse_focus.py"
     [ ! -f "$py" ] && py="$SCRIPT_DIR/window_mouse_focus.py"
     if [ -f "$py" ] && command -v python3 >/dev/null 2>&1; then
-        python3 "$py"
+        "${MP_PY_BIN:-python3}" "$py"
         return $?
     fi
     if command -v wmctrl >/dev/null 2>&1; then
@@ -5491,22 +5566,9 @@ launch_mp_liquid_mixer() {
     return 0
 }
 
-launch_mp_visualization_generator() {
-    local gen="$SCRIPT_DIR/MP_Visualization_Generator.py"
-    local gen_sh="$SCRIPT_DIR/MP_Visualization_Generator.sh"
-    if [ ! -f "$gen" ] && [ ! -f "$gen_sh" ]; then
-        echo -e "\n${RED}Error: MP_Visualization_Generator.py was not found in ${SCRIPT_DIR}!${NC}\n"
-        return 1
-    fi
-    mkdir -p "$HOME/.config/mix-manager" 2>/dev/null || true
-    echo -e "\n${BOLD}${CYAN}Opening MP Visualisation Generator — build a 3D audio-reactive preset from artwork and install it into the MP Visualizer...${NC}\n"
-    if [ -f "$gen" ]; then
-        nohup "${MP_PY_BIN:-python3}" "$gen" "$@" >> "$HOME/.config/mix-manager/visualization_generator.log" 2>&1 &
-    else
-        nohup bash "$gen_sh" "$@" >> "$HOME/.config/mix-manager/visualization_generator.log" 2>&1 &
-    fi
-    disown
-}
+# MP_Visualization_Generator.py was removed from the suite. The user-preset
+# browser below can still select and activate an installed preset; it no longer
+# offers a launch target that does not exist.
 
 launch_mp_liquid_visualizer() {
     if mp_tty_skip_desktop "MP Liquid Visualizer"; then
@@ -5584,9 +5646,9 @@ launch_mp_liquid_visualizer() {
         # like the desktop shortcut and the player's own Z. Without this flag
         # the new window adopts the player's "active" state, bonds behind it
         # and refuses to stay fullscreen.
-        MP_VISUALIZER_DETACHED=1 nohup python3 "$vis_py" --preset "$preset_arg" >> "$HOME/.config/mix-manager/liquid_visualizer.log" 2>&1 &
+        MP_VISUALIZER_DETACHED=1 nohup "${MP_PY_BIN:-python3}" "$vis_py" --preset "$preset_arg" >> "$HOME/.config/mix-manager/liquid_visualizer.log" 2>&1 &
     else
-        MP_VISUALIZER_DETACHED=1 nohup python3 "$vis_py" >> "$HOME/.config/mix-manager/liquid_visualizer.log" 2>&1 &
+        MP_VISUALIZER_DETACHED=1 nohup "${MP_PY_BIN:-python3}" "$vis_py" >> "$HOME/.config/mix-manager/liquid_visualizer.log" 2>&1 &
     fi
     disown
 }
@@ -5634,23 +5696,23 @@ manage_mp_liquid_visualizer_presets() {
             "8|${p8_mark}Particle Accelerator|[MPlanetarian TOROID & Vortex Sync (Mateh's Version)]"
             "9|${p9_mark}Cosmic Universe|[MPlanetarian Constellation & The Cosmological Horizon]"
             "+|${p10_mark}Dreamworlds (Chromatic Storm)|[Dreamworlds Lockscreen — six smooth vessel sequences]"
-            "u|★ User-Generated Presets — ${user_count} installed|[Made with the MP Visualisation Generator from your own artwork]"
+            "u|★ User-Generated Presets — ${user_count} installed|[Presets already installed in ~/.config/mix-manager/visualizer-presets]"
             "r|${pr_mark}Random Preset Mode|[Randomly Selects a Visualizer Preset on Each Run]"
             "l|Launch MP_Liquid_Visualizer Now|(1094x734 on macOS, the Liquid Player size on Linux, 700x700 elsewhere Borderless Vulkan Window)"
             "0|Return to Previous Menu|(or Esc / q)"
         )
         run_interactive_submenu "MP_LIQUID_VISUALIZER — NATIVE VULKAN 3D PRESET SUITE" "$hdr" opts 0
         case "$REPLY" in
-            1) [ -f "$vis_py" ] && python3 "$vis_py" --set-preset "Cosmic Dreamworlds (Liquid)"; echo -e "\n${GREEN}✔ Active Preset set to: Cosmic Dreamworlds (Liquid)${NC}"; sleep 1 ;;
-            2) [ -f "$vis_py" ] && python3 "$vis_py" --set-preset "Orbital Void Reflux"; echo -e "\n${GREEN}✔ Active Preset set to: Orbital Void Reflux${NC}"; sleep 1 ;;
-            3) [ -f "$vis_py" ] && python3 "$vis_py" --set-preset "Dreamworlds Ultra (MPlanetarian Biomech)"; echo -e "\n${GREEN}✔ Active Preset set to: Dreamworlds Ultra (MPlanetarian Biomech)${NC}"; sleep 1 ;;
-            4) [ -f "$vis_py" ] && python3 "$vis_py" --set-preset "Infinite Complexity"; echo -e "\n${GREEN}✔ Active Preset set to: Infinite Complexity${NC}"; sleep 1 ;;
-            5) [ -f "$vis_py" ] && python3 "$vis_py" --set-preset "Sensorium Interface"; echo -e "\n${GREEN}✔ Active Preset set to: Sensorium Interface${NC}"; sleep 1 ;;
-            6) [ -f "$vis_py" ] && python3 "$vis_py" --set-preset "Stream of Frequency"; echo -e "\n${GREEN}✔ Active Preset set to: Stream of Frequency${NC}"; sleep 1 ;;
-            7) [ -f "$vis_py" ] && python3 "$vis_py" --set-preset "Beyond Dimensions"; echo -e "\n${GREEN}✔ Active Preset set to: Beyond Dimensions${NC}"; sleep 1 ;;
-            8) [ -f "$vis_py" ] && python3 "$vis_py" --set-preset "Particle Accelerator"; echo -e "\n${GREEN}✔ Active Preset set to: Particle Accelerator${NC}"; sleep 1 ;;
-            9) [ -f "$vis_py" ] && python3 "$vis_py" --set-preset "Cosmic Universe"; echo -e "\n${GREEN}✔ Active Preset set to: Cosmic Universe${NC}"; sleep 1 ;;
-            +|chromatic|storm) [ -f "$vis_py" ] && python3 "$vis_py" --set-preset "Dreamworlds (Chromatic Storm)"; echo -e "\n${GREEN}✔ Active Preset set to: Dreamworlds (Chromatic Storm)${NC}"; sleep 1 ;;
+            1) [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --set-preset "Cosmic Dreamworlds (Liquid)"; echo -e "\n${GREEN}✔ Active Preset set to: Cosmic Dreamworlds (Liquid)${NC}"; sleep 1 ;;
+            2) [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --set-preset "Orbital Void Reflux"; echo -e "\n${GREEN}✔ Active Preset set to: Orbital Void Reflux${NC}"; sleep 1 ;;
+            3) [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --set-preset "Dreamworlds Ultra (MPlanetarian Biomech)"; echo -e "\n${GREEN}✔ Active Preset set to: Dreamworlds Ultra (MPlanetarian Biomech)${NC}"; sleep 1 ;;
+            4) [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --set-preset "Infinite Complexity"; echo -e "\n${GREEN}✔ Active Preset set to: Infinite Complexity${NC}"; sleep 1 ;;
+            5) [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --set-preset "Sensorium Interface"; echo -e "\n${GREEN}✔ Active Preset set to: Sensorium Interface${NC}"; sleep 1 ;;
+            6) [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --set-preset "Stream of Frequency"; echo -e "\n${GREEN}✔ Active Preset set to: Stream of Frequency${NC}"; sleep 1 ;;
+            7) [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --set-preset "Beyond Dimensions"; echo -e "\n${GREEN}✔ Active Preset set to: Beyond Dimensions${NC}"; sleep 1 ;;
+            8) [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --set-preset "Particle Accelerator"; echo -e "\n${GREEN}✔ Active Preset set to: Particle Accelerator${NC}"; sleep 1 ;;
+            9) [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --set-preset "Cosmic Universe"; echo -e "\n${GREEN}✔ Active Preset set to: Cosmic Universe${NC}"; sleep 1 ;;
+            +|chromatic|storm) [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --set-preset "Dreamworlds (Chromatic Storm)"; echo -e "\n${GREEN}✔ Active Preset set to: Dreamworlds (Chromatic Storm)${NC}"; sleep 1 ;;
             u|U|user|users|generated|generator)
                 local -a _uopts=() _ukeys=()
                 local _uline="" _ukey="" _uname="" _ualbum="" _ui=1
@@ -5662,17 +5724,13 @@ manage_mp_liquid_visualizer_presets() {
                     _ukeys+=("$_ukey")
                     _ui=$((_ui + 1))
                 done < <("${MP_PY_BIN:-python3}" "$SCRIPT_DIR/scripts/mp_visualizer_user_presets.py" --list-menu 2>/dev/null)
-                _uopts+=("g|Open MP Visualisation Generator|(build and install a new preset from artwork)")
                 _uopts+=("0|Return to Previous Menu|(or Esc / q)")
                 local _uhdr
                 _uhdr="  ${BOLD}${CYAN}Installed:${NC}         ${#_ukeys[@]} user-generated preset(s) in ~/.config/mix-manager/visualizer-presets\n"
                 _uhdr+="  ${BOLD}${CYAN}Backends:${NC}          Vulkan SPIR-V • OpenGL GLSL • Metal MSL (generated from one scene)\n"
-                _uhdr+="  ${BOLD}${CYAN}Generator:${NC}         Choose artwork, preview live, then install from the window\n"
                 while true; do
                     run_interactive_submenu "USER-GENERATED MP VISUALIZER PRESETS" "$_uhdr" "${_uopts[@]}"
                     case "$REPLY" in
-                        g|G|new|generate|generator) launch_mp_visualization_generator; sleep 1
-                            break ;;
                         0|[qQ]|[eE][xX][iI][tT]|ESC) break ;;
                         *)
                             if [[ "$REPLY" =~ ^[0-9]+$ ]]; then
@@ -5850,7 +5908,7 @@ done
 # search order). Sourced before config.env so the helpers are available to the
 # rest of the file.
 if [ -f "$SCRIPT_DIR/scripts/lib/mp_config.sh" ]; then source "$SCRIPT_DIR/scripts/lib/mp_config.sh"; elif [ -f "$SCRIPT_DIR/lib/mp_config.sh" ]; then source "$SCRIPT_DIR/lib/mp_config.sh"; fi
-MP_CONFIG_FILE="$(mp_config_path "$SCRIPT_DIR" 2>/dev/null || true)"; if [ -n "$MP_CONFIG_FILE" ]; then source "$MP_CONFIG_FILE"; fi
+mp_ensure_config "$SCRIPT_DIR" 2>/dev/null || true; MP_CONFIG_FILE="$(mp_config_path "$SCRIPT_DIR" 2>/dev/null || true)"; if [ -n "$MP_CONFIG_FILE" ]; then if type mp_source_config >/dev/null 2>&1; then mp_source_config "$MP_CONFIG_FILE"; else source "$MP_CONFIG_FILE"; fi; fi
 OUTPUT_DIR="${OUTPUT_DIR:-FLAC_CONVERTED_OUTPUTS}"; ARCHIVE_DIR="${ARCHIVE_DIR:-CONVERTED_WAV_FILES}"; MP3_OUTPUT_DIR="${MP3_OUTPUT_DIR:-MP3_CONVERTED_OUTPUTS}"; WAV_OUTPUT_DIR="${WAV_OUTPUT_DIR:-WAV_CONVERTED_OUTPUTS}"; MP4_OUTPUT_DIR="${MP4_OUTPUT_DIR:-MP4_CONVERTED_OUTPUTS}"; EXTRA_MIX_ARCHIVE_DIRS="${EXTRA_MIX_ARCHIVE_DIRS:-${MIX_ARCHIVE_DIRS:-}}"; export OUTPUT_DIR ARCHIVE_DIR MP3_OUTPUT_DIR WAV_OUTPUT_DIR MP4_OUTPUT_DIR EXTRA_MIX_ARCHIVE_DIRS
 is_mix_archive_configured() {
 if [ "${MIX_ARCHIVE_CONFIGURED:-false}" = "true" ] && [ -n "${MIX_ARCHIVE_DIR:-}" ]; then return 0; fi; return 1
@@ -5977,7 +6035,7 @@ local mode="${1:-}"; [ -d "$SCRIPT_DIR/PLAYLISTS_GENERATED" ] || mkdir -p "$SCRI
 ensure_playlists_generated_dirs; DEFAULT_AUDIO_PLAYER="${DEFAULT_AUDIO_PLAYER:-mp_liquid_glass}"; LIQUID_GLASS_BACKEND="${LIQUID_GLASS_BACKEND:-opengl}"; export LIQUID_GLASS_BACKEND; AUTO_PLAY_ON_STARTUP="${AUTO_PLAY_ON_STARTUP:-true}"; AUTO_SHOW_COVER_ON_STARTUP="${AUTO_SHOW_COVER_ON_STARTUP:-false}"; AUTO_SHOW_TRACKLIST_ON_STARTUP="${AUTO_SHOW_TRACKLIST_ON_STARTUP:-false}"; TRACKLIST_VIEWER="${TRACKLIST_VIEWER:-console}"; AUTO_PLAY_MIX_SELECTION="${AUTO_PLAY_MIX_SELECTION:-latest}"; DEFAULT_VIDEO_PLAYER="${DEFAULT_VIDEO_PLAYER:-vlc}"; AUTO_PLAY_YOUTUBE_ON_STARTUP="${AUTO_PLAY_YOUTUBE_ON_STARTUP:-false}"; STARTUP_YOUTUBE_URL="${STARTUP_YOUTUBE_URL:-}"; WEATHER_ENABLED="${WEATHER_ENABLED:-true}"; WEATHER_LOCATION="${WEATHER_LOCATION:-Swansea, UK}"; STARTUP_AUTOPLAY_EXECUTED=0; STARTUP_AUTOPLAY_NOTICE=""; STARTUP_SPEK_NOTICE=""
 DAILY_REPORTS_ENABLED="${DAILY_REPORTS_ENABLED:-true}"; DAILY_REPORTS_TIME="${DAILY_REPORTS_TIME:-10:00}"; MONTHLY_REPORTS_ENABLED="${MONTHLY_REPORTS_ENABLED:-true}"; YEARLY_REPORTS_ENABLED="${YEARLY_REPORTS_ENABLED:-true}"; LAST_DAILY_REPORT_DATE="${LAST_DAILY_REPORT_DATE:-}"; LAST_MONTHLY_REPORT_DATE="${LAST_MONTHLY_REPORT_DATE:-}"; LAST_YEARLY_REPORT_DATE="${LAST_YEARLY_REPORT_DATE:-}"
 save_config_setting() {
-local key="$1" val="${2//\\//}" cfg="${SCRIPT_DIR:-$PWD}/config.env" f line found out; [ ! -f "$cfg" ] && [ ! -w "${cfg%/*}" ] && cfg="$PWD/config.env"; local targets=("$cfg"); [ -d "$HOME/.config/mix-manager" ] && targets+=("$HOME/.config/mix-manager/config.env"); for f in "${targets[@]}"; do found=0; out=""; if [ -f "$f" ]; then while IFS= read -r line || [ -n "$line" ]; do if [[ "$line" =~ ^[[:space:]]*${key}= ]]; then out+="${key}=\"${val}\""$'\n'; found=1; else out+="${line}"$'\n'; fi; done < "$f"; fi; (( !found )) && out+="${key}=\"${val}\""$'\n'; printf '%s' "$out" > "$f" 2>/dev/null || true; done
+local key="$1" val="${2//\\//}" cfg f line found out; cfg="$(mp_config_write_path "$SCRIPT_DIR" 2>/dev/null || true)"; [ -n "$cfg" ] || cfg="${SCRIPT_DIR:-$PWD}/config.env"; mkdir -p "${cfg%/*}" 2>/dev/null || true; local targets=("$cfg"); if [ -f "$SCRIPT_DIR/config.env" ] && [ "$cfg" != "$SCRIPT_DIR/config.env" ] && [ -w "$SCRIPT_DIR/config.env" ]; then targets+=("$SCRIPT_DIR/config.env"); fi; for f in "${targets[@]}"; do found=0; out=""; if [ -f "$f" ]; then while IFS= read -r line || [ -n "$line" ]; do if [[ "$line" =~ ^[[:space:]]*${key}= ]]; then out+="${key}=\"${val}\""$'\n'; found=1; else out+="${line}"$'\n'; fi; done < "$f"; fi; (( !found )) && out+="${key}=\"${val}\""$'\n'; printf '%s' "$out" > "$f" 2>/dev/null || true; done
 }
 # ------------------------------------------------------------------------------
 # Traktor / DJ history source (SMB share, local cache, tracklist matching)
@@ -6430,7 +6488,7 @@ os.replace(tmp, dst)
 PY
     fi
 }
-case "${1:-}" in --reinstall|reinstall|factory-reset|--factory-reset) shift; if [ -f "$SCRIPT_DIR/scripts/reinstall_mp_manager.sh" ]; then exec bash "$SCRIPT_DIR/scripts/reinstall_mp_manager.sh" "$@"; elif [ -f "$SCRIPT_DIR/reinstall_mp_manager.sh" ]; then exec bash "$SCRIPT_DIR/reinstall_mp_manager.sh" "$@"; fi; if [ -f "$SCRIPT_DIR/install.sh" ]; then exec bash "$SCRIPT_DIR/install.sh" --reinstall "$@"; fi; echo "Error: reinstall helper not found." >&2; exit 1 ;; --music|--music-mode|music) shift; manage_music_folders_menu "$@"; exit 0 ;; visualizer-generator|--visualizer-generator|visualisation-generator|--visualisation-generator|visualization-generator|--visualization-generator|mp-visualisation-generator|mp-visualization-generator) shift; launch_mp_visualization_generator "$@"; exit 0 ;; visualizer|--visualizer|vis|--vis|mp-visualizer|--mp-visualizer) shift; launch_mp_liquid_visualizer "$@"; exit 0 ;; --track|--current-track|--audacious-path|--strawberry-path|--cliamp-path|-p) if get_audacious_track_info 2>/dev/null && [ -n "$AUDACIOUS_RESOLVED_PATH" ]; then echo "$AUDACIOUS_RESOLVED_PATH"; exit 0; elif get_strawberry_track_info 2>/dev/null && [ -n "$STRAWBERRY_RESOLVED_PATH" ]; then echo "$STRAWBERRY_RESOLVED_PATH"; exit 0; elif get_cliamp_track_info 2>/dev/null && [ -n "$CLIAMP_RESOLVED_PATH" ]; then echo "$CLIAMP_RESOLVED_PATH"; exit 0; else detected_p=$(detect_currently_playing_mix 2>/dev/null); [ -n "$detected_p" ] && [ -f "$detected_p" ] && { echo "$detected_p"; exit 0; }; echo "Error: No track currently playing in Audacious, Strawberry, cliamp, or supported players." >&2; exit 1; fi ;; --audacious-info) if get_audacious_track_info 2>/dev/null; then printf "State: %s\nTitle: %s\nArtist: %s\nAlbum: %s\nTime: %s / %s (%s%%)\nPath: %s\n" "$AUDACIOUS_STATE" "$AUDACIOUS_TITLE" "$AUDACIOUS_ARTIST" "$AUDACIOUS_ALBUM" "$AUDACIOUS_POS_FMT" "$AUDACIOUS_DUR_FMT" "$AUDACIOUS_PROGRESS_PCT" "$AUDACIOUS_RESOLVED_PATH"; [ -n "$AUDACIOUS_FILE_SIZE" ] && echo "Size: $AUDACIOUS_FILE_SIZE"; exit 0; else echo "Error: Audacious is not running or no track playing." >&2; exit 1; fi ;; --strawberry-info) if get_strawberry_track_info 2>/dev/null; then printf "State: %s\nTitle: %s\nArtist: %s\nAlbum: %s\nTime: %s / %s (%s%%)\nPath: %s\n" "$STRAWBERRY_STATE" "$STRAWBERRY_TITLE" "$STRAWBERRY_ARTIST" "$STRAWBERRY_ALBUM" "$STRAWBERRY_POS_FMT" "$STRAWBERRY_DUR_FMT" "$STRAWBERRY_PROGRESS_PCT" "$STRAWBERRY_RESOLVED_PATH"; [ -n "$STRAWBERRY_FILE_SIZE" ] && echo "Size: $STRAWBERRY_FILE_SIZE"; exit 0; else echo "Error: Strawberry is not running or no track playing." >&2; exit 1; fi ;; --climpaudio-info) if get_cliamp_track_info 2>/dev/null; then printf "State: %s\nTitle: %s\nArtist: %s\nTime: %s / %s (%s%%)\nPath: %s\n" "$CLIAMP_STATE" "$CLIAMP_TITLE" "$CLIAMP_ARTIST" "$CLIAMP_POS_FMT" "$CLIAMP_DUR_FMT" "$CLIAMP_PROGRESS_PCT" "$CLIAMP_RESOLVED_PATH"; [ -n "$CLIAMP_FILE_SIZE" ] && echo "Size: $CLIAMP_FILE_SIZE"; exit 0; else echo "Error: MP CLI Audio Player is not running or no track playing." >&2; exit 1; fi ;; --help|-h|help) shift; [ -x "$SCRIPT_DIR/scripts/show_help.sh" ] && exec bash "$SCRIPT_DIR/scripts/show_help.sh" "$@"; [ -x "$SCRIPT_DIR/show_help.sh" ] && exec bash "$SCRIPT_DIR/show_help.sh" "$@"; exit 0 ;; --version|-v|version) shift; [ -x "$SCRIPT_DIR/scripts/update_manager.sh" ] && exec bash "$SCRIPT_DIR/scripts/update_manager.sh" --version "$@"; [ -x "$SCRIPT_DIR/update_manager.sh" ] && exec bash "$SCRIPT_DIR/update_manager.sh" --version "$@"; exit 0 ;; update|--update) shift; [ -x "$SCRIPT_DIR/scripts/update_manager.sh" ] && exec bash "$SCRIPT_DIR/scripts/update_manager.sh" "$@"; [ -x "$SCRIPT_DIR/update_manager.sh" ] && exec bash "$SCRIPT_DIR/update_manager.sh" "$@"; exit 0 ;; --top5|--top-5|top5|top-5) shift; [ -x "$SCRIPT_DIR/scripts/manage_top_5_tracks.sh" ] && exec bash "$SCRIPT_DIR/scripts/manage_top_5_tracks.sh" "$@"; [ -f "$SCRIPT_DIR/scripts/top_5_tracks_manager.py" ] && exec python3 "$SCRIPT_DIR/scripts/top_5_tracks_manager.py" "$@"; exit 0 ;; --infinite-talk*|--inftlk*|--infinite-talker*|--stephen-hawking*) shift; run_wan2gp_infinite_talker "$@"; exit 0 ;; esac; CLI_INITIAL_ACTION="${1:-}"; _LAST_STATS_CHECK=0; _CACHED_STATS_CORE=""
+case "${1:-}" in --reinstall|reinstall|factory-reset|--factory-reset) shift; if [ -f "$SCRIPT_DIR/scripts/reinstall_mp_manager.sh" ]; then exec bash "$SCRIPT_DIR/scripts/reinstall_mp_manager.sh" "$@"; elif [ -f "$SCRIPT_DIR/reinstall_mp_manager.sh" ]; then exec bash "$SCRIPT_DIR/reinstall_mp_manager.sh" "$@"; fi; if [ -f "$SCRIPT_DIR/install.sh" ]; then exec bash "$SCRIPT_DIR/install.sh" --reinstall "$@"; fi; echo "Error: reinstall helper not found." >&2; exit 1 ;; --music|--music-mode|music) shift; manage_music_folders_menu "$@"; exit 0 ;; visualizer-generator|--visualizer-generator|visualisation-generator|--visualisation-generator|visualization-generator|--visualization-generator|mp-visualisation-generator|mp-visualization-generator) echo "MP Visualisation Generator is no longer included. Use the MP Liquid Visualizer preset browser instead." >&2; exit 1 ;; visualizer|--visualizer|vis|--vis|mp-visualizer|--mp-visualizer) shift; launch_mp_liquid_visualizer "$@"; exit 0 ;; --track|--current-track|--audacious-path|--strawberry-path|--cliamp-path|-p) if get_audacious_track_info 2>/dev/null && [ -n "$AUDACIOUS_RESOLVED_PATH" ]; then echo "$AUDACIOUS_RESOLVED_PATH"; exit 0; elif get_strawberry_track_info 2>/dev/null && [ -n "$STRAWBERRY_RESOLVED_PATH" ]; then echo "$STRAWBERRY_RESOLVED_PATH"; exit 0; elif get_cliamp_track_info 2>/dev/null && [ -n "$CLIAMP_RESOLVED_PATH" ]; then echo "$CLIAMP_RESOLVED_PATH"; exit 0; else detected_p=$(detect_currently_playing_mix 2>/dev/null); [ -n "$detected_p" ] && [ -f "$detected_p" ] && { echo "$detected_p"; exit 0; }; echo "Error: No track currently playing in Audacious, Strawberry, cliamp, or supported players." >&2; exit 1; fi ;; --audacious-info) if get_audacious_track_info 2>/dev/null; then printf "State: %s\nTitle: %s\nArtist: %s\nAlbum: %s\nTime: %s / %s (%s%%)\nPath: %s\n" "$AUDACIOUS_STATE" "$AUDACIOUS_TITLE" "$AUDACIOUS_ARTIST" "$AUDACIOUS_ALBUM" "$AUDACIOUS_POS_FMT" "$AUDACIOUS_DUR_FMT" "$AUDACIOUS_PROGRESS_PCT" "$AUDACIOUS_RESOLVED_PATH"; [ -n "$AUDACIOUS_FILE_SIZE" ] && echo "Size: $AUDACIOUS_FILE_SIZE"; exit 0; else echo "Error: Audacious is not running or no track playing." >&2; exit 1; fi ;; --strawberry-info) if get_strawberry_track_info 2>/dev/null; then printf "State: %s\nTitle: %s\nArtist: %s\nAlbum: %s\nTime: %s / %s (%s%%)\nPath: %s\n" "$STRAWBERRY_STATE" "$STRAWBERRY_TITLE" "$STRAWBERRY_ARTIST" "$STRAWBERRY_ALBUM" "$STRAWBERRY_POS_FMT" "$STRAWBERRY_DUR_FMT" "$STRAWBERRY_PROGRESS_PCT" "$STRAWBERRY_RESOLVED_PATH"; [ -n "$STRAWBERRY_FILE_SIZE" ] && echo "Size: $STRAWBERRY_FILE_SIZE"; exit 0; else echo "Error: Strawberry is not running or no track playing." >&2; exit 1; fi ;; --climpaudio-info) if get_cliamp_track_info 2>/dev/null; then printf "State: %s\nTitle: %s\nArtist: %s\nTime: %s / %s (%s%%)\nPath: %s\n" "$CLIAMP_STATE" "$CLIAMP_TITLE" "$CLIAMP_ARTIST" "$CLIAMP_POS_FMT" "$CLIAMP_DUR_FMT" "$CLIAMP_PROGRESS_PCT" "$CLIAMP_RESOLVED_PATH"; [ -n "$CLIAMP_FILE_SIZE" ] && echo "Size: $CLIAMP_FILE_SIZE"; exit 0; else echo "Error: MP CLI Audio Player is not running or no track playing." >&2; exit 1; fi ;; --help|-h|help) shift; [ -x "$SCRIPT_DIR/scripts/show_help.sh" ] && exec bash "$SCRIPT_DIR/scripts/show_help.sh" "$@"; [ -x "$SCRIPT_DIR/show_help.sh" ] && exec bash "$SCRIPT_DIR/show_help.sh" "$@"; exit 0 ;; --version|-v|version) shift; [ -x "$SCRIPT_DIR/scripts/update_manager.sh" ] && exec bash "$SCRIPT_DIR/scripts/update_manager.sh" --version "$@"; [ -x "$SCRIPT_DIR/update_manager.sh" ] && exec bash "$SCRIPT_DIR/update_manager.sh" --version "$@"; exit 0 ;; update|--update) shift; [ -x "$SCRIPT_DIR/scripts/update_manager.sh" ] && exec bash "$SCRIPT_DIR/scripts/update_manager.sh" "$@"; [ -x "$SCRIPT_DIR/update_manager.sh" ] && exec bash "$SCRIPT_DIR/update_manager.sh" "$@"; exit 0 ;; --top5|--top-5|top5|top-5) shift; [ -x "$SCRIPT_DIR/scripts/manage_top_5_tracks.sh" ] && exec bash "$SCRIPT_DIR/scripts/manage_top_5_tracks.sh" "$@"; [ -f "$SCRIPT_DIR/scripts/top_5_tracks_manager.py" ] && exec "${MP_PY_BIN:-python3}" "$SCRIPT_DIR/scripts/top_5_tracks_manager.py" "$@"; exit 0 ;; --infinite-talk*|--inftlk*|--infinite-talker*|--stephen-hawking*) shift; run_wan2gp_infinite_talker "$@"; exit 0 ;; esac; CLI_INITIAL_ACTION="${1:-}"; _LAST_STATS_CHECK=0; _CACHED_STATS_CORE=""
 invalidate_archive_stats_cache() {
 _LAST_STATS_CHECK=0; _CACHED_STATS_CORE=""
 }
@@ -8357,7 +8415,7 @@ play_audio_file() {
                 local play_args=("--play" "$file")
                 [ -n "$seek_pos" ] && [ "$seek_pos" != "0" ] && [ "$seek_pos" != "0.0" ] && play_args+=(--seek-to "$seek_pos")
                 [ "$mode" = "MUSIC" ] && play_args+=(--music-mode)
-                python3 "$mp_py" "${play_args[@]}"
+                "${MP_PY_BIN:-python3}" "$mp_py" "${play_args[@]}"
             fi 
             ;;
         audacious) 
@@ -8727,7 +8785,7 @@ if [ -f "$HOME/.config/mix-manager/.first_run_sample_prevent_autoplay" ]; then
     STARTUP_AUTOPLAY_NOTICE="Celebration track ready: MPlanetarian - The Orbits of Planets (Press Space or Option 1 to play)"
     return 0
 fi
-if [ "${AUTO_PLAY_ON_STARTUP:-true}" != "true" ]; then return 0; fi; local player="${DEFAULT_AUDIO_PLAYER:-mp_audio_player}"; local SKIP_PLAYING_ASSETS=1; local current_path=""; local current_state=""; if get_mp_audio_player_track_info 2>/dev/null && [ "$MP_PLAYER_STATE" = "playing" ] && [ -n "${MP_PLAYER_RAW_PATH:-}" ]; then STARTUP_AUTOPLAY_NOTICE="Already playing: $(basename "$MP_PLAYER_RAW_PATH") (MP Audio Player)"; return 0; fi; if get_audacious_track_info 2>/dev/null && [ "$AUDACIOUS_STATE" = "playing" ] && [ -n "${AUDACIOUS_RESOLVED_PATH:-}" ]; then STARTUP_AUTOPLAY_NOTICE="Already playing: $(basename "$AUDACIOUS_RESOLVED_PATH") (Audacious)"; return 0; fi; if get_strawberry_track_info 2>/dev/null && [ "$STRAWBERRY_STATE" = "playing" ] && [ -n "${STRAWBERRY_RESOLVED_PATH:-}" ]; then STARTUP_AUTOPLAY_NOTICE="Already playing: $(basename "$STRAWBERRY_RESOLVED_PATH") (Strawberry)"; return 0; fi; if get_cliamp_track_info 2>/dev/null && [ "$CLIAMP_STATE" = "playing" ] && [ -n "${CLIAMP_RESOLVED_PATH:-}" ]; then STARTUP_AUTOPLAY_NOTICE="Already playing: $(basename "$CLIAMP_RESOLVED_PATH") (cliamp)"; return 0; fi; local detected_now=""; detected_now="$(detect_currently_playing_mix 2>/dev/null || true)"; if [ -n "$detected_now" ] && [ -f "$detected_now" ]; then STARTUP_AUTOPLAY_NOTICE="Already playing: $(basename "$detected_now")"; return 0; fi; local resume_file="$HOME/.config/mix-manager/playback_resume.json"; local state_file="$HOME/.config/mix-manager/mp_player_state.json"; local resume_info=""; if [ -f "$resume_file" ]; then resume_info=$(python3 - "$resume_file" << 'PY' 2>/dev/null || true
+if [ "${AUTO_PLAY_ON_STARTUP:-true}" != "true" ]; then return 0; fi; local player="${DEFAULT_AUDIO_PLAYER:-mp_audio_player}"; local SKIP_PLAYING_ASSETS=1; local current_path=""; local current_state=""; if get_mp_audio_player_track_info 2>/dev/null && [ "$MP_PLAYER_STATE" = "playing" ] && [ -n "${MP_PLAYER_RAW_PATH:-}" ]; then STARTUP_AUTOPLAY_NOTICE="Already playing: $(basename "$MP_PLAYER_RAW_PATH") (MP Audio Player)"; return 0; fi; if get_audacious_track_info 2>/dev/null && [ "$AUDACIOUS_STATE" = "playing" ] && [ -n "${AUDACIOUS_RESOLVED_PATH:-}" ]; then STARTUP_AUTOPLAY_NOTICE="Already playing: $(basename "$AUDACIOUS_RESOLVED_PATH") (Audacious)"; return 0; fi; if get_strawberry_track_info 2>/dev/null && [ "$STRAWBERRY_STATE" = "playing" ] && [ -n "${STRAWBERRY_RESOLVED_PATH:-}" ]; then STARTUP_AUTOPLAY_NOTICE="Already playing: $(basename "$STRAWBERRY_RESOLVED_PATH") (Strawberry)"; return 0; fi; if get_cliamp_track_info 2>/dev/null && [ "$CLIAMP_STATE" = "playing" ] && [ -n "${CLIAMP_RESOLVED_PATH:-}" ]; then STARTUP_AUTOPLAY_NOTICE="Already playing: $(basename "$CLIAMP_RESOLVED_PATH") (cliamp)"; return 0; fi; local detected_now=""; detected_now="$(detect_currently_playing_mix 2>/dev/null || true)"; if [ -n "$detected_now" ] && [ -f "$detected_now" ]; then STARTUP_AUTOPLAY_NOTICE="Already playing: $(basename "$detected_now")"; return 0; fi; local resume_file="$HOME/.config/mix-manager/playback_resume.json"; local state_file="$HOME/.config/mix-manager/mp_player_state.json"; local resume_info=""; if [ -f "$resume_file" ]; then resume_info=$("${MP_PY_BIN:-python3}" - "$resume_file" << 'PY' 2>/dev/null || true
 import sys, json, os
 try:
     with open(sys.argv[1], "r", encoding="utf-8") as f:
@@ -8741,7 +8799,7 @@ try:
         print(f"{p}\t{pos}\t{dur}\t{plr}\t{mode}")
 except Exception: pass
 PY
-); fi; if [ -z "$resume_info" ] && [ -f "$state_file" ]; then resume_info=$(python3 - "$state_file" << 'PY' 2>/dev/null || true
+); fi; if [ -z "$resume_info" ] && [ -f "$state_file" ]; then resume_info=$("${MP_PY_BIN:-python3}" - "$state_file" << 'PY' 2>/dev/null || true
 import sys, json, os
 try:
     with open(sys.argv[1], "r", encoding="utf-8") as f:
@@ -9092,7 +9150,7 @@ manage_visualizer_screensaver() {
         case "$REPLY" in
             1)
                 echo -e "\n${BOLD}${CYAN}Starting screen saver preview — press any key or move the mouse to exit...${NC}\n"
-                [ -f "$vis_py" ] && python3 "$vis_py" --screensaver --saver-dwell "$dwell_seconds"
+                [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --screensaver --saver-dwell "$dwell_seconds"
                 press_enter
                 ;;
             2)
@@ -9175,13 +9233,46 @@ local opts=("1|Launch Resource Monitor|btop • CPU, RAM, Disks, Network" "2|Lau
 run_bash_cli() {
 local user_cmd; while true; do local opts=("1|Open an Interactive Bash Shell Session|(type 'exit' to return to the Manager)" "2|Execute a Single Bash Command and Return|" "0|Return to Main Menu|(or Esc / q)"); run_interactive_submenu "INTERACTIVE BASH CLI RUNNER" "" opts 0; case "$REPLY" in 1) echo -e "\n${BOLD}${GREEN}Spawning interactive Bash subshell. Type 'exit' to return.${NC}\n"; export PS1="\[\033[01;32m\][MixManager-CLI] \[\033[01;34m\]\w\[\033[00m\]\$ "; bash --norc -i 2>/dev/null || bash -i; echo -e "\n${GREEN}Returned from Bash subshell.${NC}"; sleep 1 ;; 2) echo ""; read -r -p "Enter Bash command to execute: " user_cmd; if [ -n "$user_cmd" ]; then echo -e "\n${BOLD}${YELLOW}Executing:${NC} $user_cmd\n"; eval "$user_cmd"; echo ""; press_enter; fi ;; 0|[qQ]|[eE][xX][iI][tT]|ESC) return 0 ;; *) echo -e "\n${RED}Invalid choice!${NC}"; sleep 1.2 ;; esac; done
 }
+set_sensorium_desktop_wallpaper() {
+    local py="" root="${SCRIPT_DIR:-}"
+    if declare -F _rainbow_python >/dev/null 2>&1; then
+        py="$(_rainbow_python 2>/dev/null || true)"
+    fi
+    [ -z "$py" ] && py="${MP_PY_BIN:-}"
+    if [ -z "$py" ] || [ ! -f "$py" ]; then
+        echo -e "${RED}Python was not found, so the wallpaper was not changed.${NC}"
+        return 1
+    fi
+    echo -e "${BOLD}${CYAN}Setting the Sensorium cover as the desktop wallpaper...${NC}"
+    echo -e "${DIM}FREE Bonus Art Item — Designed by MPlanetarian (Dreamworlds Productions)${NC}"
+    if "$py" "$root/scripts/sensorium_reimagined.py" --wallpaper --root "$root"; then
+        echo -e "${GREEN}The Sensorium cover is now the desktop wallpaper. It is fitted, not stretched.${NC}"
+        return 0
+    fi
+    echo -e "${RED}The desktop did not accept the Sensorium wallpaper.${NC}"
+    return 1
+}
+toggle_sensorium_hold() {
+    local hold="${HOME}/.config/mix-manager/sensorium_hold" slot="${_SENSORIUM_SLOT:-0}"
+    mkdir -p "${HOME}/.config/mix-manager" 2>/dev/null || true
+    if [ -f "$hold" ]; then
+        rm -f "$hold"
+        [[ "$slot" =~ ^[0-7]$ ]] || slot=0
+        _SENSORIUM_EPOCH=$(( ${SECONDS:-0} - slot * 48 ))
+        echo -e "${GREEN}The colour is moving again, from $(_sensorium_stop_name).${NC}"
+        return 0
+    fi
+    [[ "$slot" =~ ^[0-7]$ ]] || slot=0
+    printf '%s\n' "$slot" > "$hold"
+    echo -e "${GREEN}Held on $(_sensorium_stop_name). The pane stays on this colour until you release it.${NC}"
+}
 manage_themes() {
 # The active-theme readout is always white. Theme GREEN and YELLOW follow the
 # palette, so on a light pane the name and the ★ ACTIVE mark disappear. The
 # dark chip keeps that white readable on the light tints and the dark panes.
 local _tw=$'\033[1;48;2;20;20;28;38;2;255;255;255m'
 while true; do
-    local m1="" m2="" m3="" m4="" m5="" m6="" m7="" m8="" m9="" m10="" m11="" m12="" m13="" m14="" m15="" m16="" m17=""
+    local m1="" m2="" m3="" m4="" m5="" m6="" m7="" m8="" m9="" m10="" m11="" m12="" m13="" m14="" m15="" m16="" m17="" m18="" hold_label="Hold the Sensorium colour"
     case "$CURRENT_THEME" in
         dreamworlds)                    m1=" ${_tw}★ ACTIVE${NC}" ;;
         dreamworlds_ultra)              m2=" ${_tw}★ ACTIVE (DEFAULT)${NC}" ;;
@@ -9200,7 +9291,11 @@ while true; do
         into_darkness_void_out)         m15=" ${_tw}★ ACTIVE (INTO DARKNESS)${NC}" ;;
         ms_windows_95_gui)              m16=" ${_tw}★ ACTIVE (WINDOWS 95)${NC}" ;;
         apple_macos_x_classic)          m17=" ${_tw}★ ACTIVE (MAC OS X)${NC}" ;;
+        sensorium_reimagined)           m18=" ${_tw}★ ACTIVE (SENSORIUM REIMAGINED)${NC}" ;;
     esac
+    if [ -f "${HOME}/.config/mix-manager/sensorium_hold" ]; then
+        hold_label="Release the Sensorium colour"
+    fi
     local opts=(
         "1|MPlanetarian Dreamworlds|[Sweet Hot Pink, Electric Cyan, Lavender & Violet]${m1}"
         "2|Dreamworlds Ultra MP Mix Manager|[BTOP HotPurpleTrafficLight: Hot Purple, Indigo & Traffic Light RGB]${m2}"
@@ -9219,6 +9314,9 @@ while true; do
         "15|Into Darkness (Void Out)|[Void-out black pane, white ink • MP Liquid Mixer default]${m15}"
         "16|MS Windows 95 GUI (Nostalgia Theme)|[Win95 Title-Bar Navy, Desktop Teal & Silver Window Face]${m16}"
         "17|Apple MacOS X Classic Liquid Glass (M)|[Golden Gate Window • Aqua Gel Selection • Traffic Lights • Liquid-Glass Pinstripe]${m17}"
+        "18|MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)|[Pearl paper first, then a slow walk through the cover • Chartreuse selection]${m18}"
+        "19|FREE Bonus Art Item — Sensorium Desktop Wallpaper|[Designed by MPlanetarian (Dreamworlds Productions) • Fits the cover on the desktop]"
+        "20|${hold_label}|[Freeze or release the slow colour • stays on $(_sensorium_stop_name)]"
         "0|Return to Main Menu|(or Esc / q)"
     )
     run_interactive_submenu "Themes & Color Palette Switcher" "  ${_tw}Current Active Theme: ${CURRENT_THEME}${NC}\n" opts 0
@@ -9258,6 +9356,12 @@ while true; do
             save_theme "ms_windows_95_gui"; echo -e "\n${_tw}✓ Theme switched to MS Windows 95 GUI (Nostalgia Theme)!${NC}"; sleep 0.8 ;;
         17|apple_macos_x_classic|macos_x_classic|golden_gate|"golden gate"|"apple macos x classic"|"apple macos x classic liquid glass"|"Apple MacOS X Classic Liquid Glass (M)")
             save_theme "apple_macos_x_classic"; echo -e "\n${_tw}✓ Theme switched to Apple MacOS X Classic Liquid Glass (M)!${NC}"; sleep 0.8 ;;
+        18|sensorium_reimagined|reimagined|"sensorium reimagined"|"dreamworlds reimagined")
+            save_theme "sensorium_reimagined"; echo -e "\n${_tw}✓ Theme switched to MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)!${NC}"; echo -e "${DIM}Pearl paper first, so the menu is readable. The colour then moves on its own.${NC}"; sleep 0.8 ;;
+        19|wallpaper|bonus|art)
+            set_sensorium_desktop_wallpaper; press_enter ;;
+        20|hold|release)
+            toggle_sensorium_hold; sleep 0.8 ;;
         0|[bB]|[qQ]|ESC) return 0 ;;
         *) echo -e "\n${RED}Invalid choice!${NC}"; sleep 1.2 ;;
     esac
@@ -9482,7 +9586,7 @@ return 1
 }
 mgr_suite() {
 local py; py="$(_mgr_suite_py)" || return 1
-python3 "$py" "$@" 2>/dev/null
+"${MP_PY_BIN:-python3}" "$py" "$@" 2>/dev/null
 }
 mgr_format_count() {
 local n; n="$(mgr_suite count)"
@@ -9818,7 +9922,7 @@ local tf="$1" af="${2:-}"; [ -z "$tf" ] || [ ! -f "$tf" ] && return 1; [ -n "${C
 _collect_all_archive_tracklists() {
 local -a s_dirs=("$OUTPUT_DIR" "$PWD" "${MIX_ARCHIVE_DIR:-}") f_dir a_dir; if command -v get_all_flac_output_dirs &>/dev/null; then while IFS= read -r f_dir; do [ -n "$f_dir" ] && s_dirs+=("$f_dir"); done < <(get_all_flac_output_dirs); fi; if command -v get_all_mix_archive_dirs &>/dev/null; then while IFS= read -r a_dir; do [ -n "$a_dir" ] && s_dirs+=("$a_dir"); done < <(get_all_mix_archive_dirs); fi; local -A seen=(); ALL_TRACKLIST_FILES=(); shopt -s nullglob nocaseglob; local sd f bn; for sd in "${s_dirs[@]}"; do [ -z "$sd" ] || [ ! -d "$sd" ] && continue; for f in "$sd"/*.txt; do [ -f "$f" ] || continue; bn="${f##*/}"; case "${bn,,}" in requirements.txt|checksums*|*.sha256.txt|*log*.txt|todo*.txt) continue ;; esac; if [ -z "${seen[$f]}" ]; then seen["$f"]=1; ALL_TRACKLIST_FILES+=("$f"); fi; done; done; shopt -u nullglob nocaseglob
 }
-local tl_opts=("1|Browse & View Tracklists|(Select from Archive List)" "2|Search Tracklist by Title, Episode or Keyword|(Quick Search)" "3|View Tracklist of Currently Playing Track|(Live Player Tracklist)" "4|Export Tracklist to Styled HTML Document|(generate_tracklist_docs.py)" "5|Export Tracklist to Printable PDF Document|(generate_tracklist_docs.py)" "6|Batch Export All Archive Tracklists to HTML & PDF|(Full Archive)" "7|Scan & Generate Missing Tracklists|(Check_Find_Tracklists.sh)" "8|Generate Master Tracklist HTML Index|(Generate_Master_Tracklist.sh)" "9|Configure Traktor History Source|(SMB host, share & login - imports history_*.nml)" "10|Sync Traktor History from the Network Now|(Copy new history files into the local cache)" "0|Return to Main Menu|(or Esc / q)"); while true; do detect_active_music_player; local p_label="${DETECTED_PLAYER_NAME:-None Detected}"; [ -n "$DETECTED_PLAYER_NAME" ] && p_label="${GREEN}${DETECTED_PLAYER_NAME}${NC}" || p_label="${RED}None Detected${NC}"; local tl_hdr="  Active Player: ${p_label}  ${BOLD}${BLUE}│${NC}  Archive Root: ${BOLD}${CYAN}${MIX_ARCHIVE_DIR:-$PWD}${NC}\n"; run_interactive_submenu "TRACKLIST & METADATA MANAGEMENT" "$tl_hdr" tl_opts 0; case "$REPLY" in 1) _collect_all_archive_tracklists; if [ ${#ALL_TRACKLIST_FILES[@]} -eq 0 ]; then echo -e "\n${YELLOW}No tracklist .txt files found in archive directories.${NC}"; press_enter; continue; fi; echo -e "\n${BOLD}${CYAN}Available Tracklists (${#ALL_TRACKLIST_FILES[@]} found):${NC}\n"; local idx=1 display_files=() tf bname; for tf in "${ALL_TRACKLIST_FILES[@]}"; do bname="${tf##*/}"; printf "  %2d) %s\n" "$idx" "$bname"; display_files+=("$tf"); ((idx++)); if [ "$idx" -gt 40 ]; then echo -e "  ${DIM}...and $(( ${#ALL_TRACKLIST_FILES[@]} - 40 )) more (use search option 2 for specific mix)${NC}"; break; fi; done; echo ""; read -r -p "Enter number to view [1-${#display_files[@]}, or q to cancel]: " sel_idx; if [[ "$sel_idx" =~ ^[0-9]+$ ]] && [ "$sel_idx" -ge 1 ] && [ "$sel_idx" -le "${#display_files[@]}" ]; then local chosen_file="${display_files[$((sel_idx - 1))]}"; _view_single_tracklist "$chosen_file"; fi ;; 2) read -r -p "Enter search keyword (e.g. 033, Escape, Episode): " query; if [ -n "$query" ]; then _collect_all_archive_tracklists; local matches=() f bn q_lower="${query,,}"; for f in "${ALL_TRACKLIST_FILES[@]}"; do bn="${f##*/}"; if [[ "${bn,,}" == *"$q_lower"* ]]; then matches+=("$f"); fi; done; if [ ${#matches[@]} -eq 0 ]; then echo -e "\n${YELLOW}No tracklists matching '${query}' found.${NC}"; press_enter; else echo -e "\n${BOLD}${GREEN}Matches Found (${#matches[@]} files):${NC}\n"; local m_idx=1 m; for m in "${matches[@]}"; do printf "  %2d) %s  ${DIM}(%s)${NC}\n" "$m_idx" "${m##*/}" "$(dirname "$m")"; ((m_idx++)); if [ "$m_idx" -gt 40 ]; then echo -e "  ${DIM}...and $(( ${#matches[@]} - 40 )) more${NC}"; break; fi; done; echo ""; read -r -p "Select file to view [1-$((m_idx - 1)), or q to cancel]: " chosen; if [[ "$chosen" =~ ^[0-9]+$ ]] && [ "$chosen" -ge 1 ] && [ "$chosen" -lt "$m_idx" ]; then local chosen_file="${matches[$((chosen - 1))]}"; _view_single_tracklist "$chosen_file"; fi; fi; fi ;; 3) detect_active_music_player; local cur_p="${DETECTED_PLAYER_NAME:-}" cur_path="${DETECTED_TRACK_PATH:-}" cur_title="${DETECTED_TRACK_TITLE:-}"; if [ -z "$cur_p" ]; then echo -e "\n${RED}No music player is currently running.${NC}"; press_enter; continue; fi; if [ -z "$cur_path" ] || [ ! -f "$cur_path" ]; then local fb; fb=$(detect_currently_playing_mix 2>/dev/null || true); [ -n "$fb" ] && [ -f "$fb" ] && cur_path="$fb"; fi; if [ -z "$cur_path" ] && [ -z "$cur_title" ]; then echo -e "\n${YELLOW}${cur_p} is running, but no track is loaded or playing.${NC}"; press_enter; continue; fi; local found_tl=""; [ -n "$cur_path" ] && [ -f "$cur_path" ] && found_tl=$(find_mix_tracklist "$cur_path" 2>/dev/null || true); [ -z "$found_tl" ] && [ -n "$cur_title" ] && found_tl=$(find_mix_tracklist "$cur_title" 2>/dev/null || true); if [ -z "$found_tl" ]; then local st="${cur_title:-${cur_path##*/}}" ep=""; st="${st%.*}"; if [[ "$st" =~ [_\ -]([0-9]{2,3})([_\ -]|$) ]] || [[ "$st" =~ ([0-9]{2,3}) ]]; then ep="${BASH_REMATCH[1]}"; fi; _collect_all_archive_tracklists; local tm bn; if [ -n "$ep" ]; then for tm in "${ALL_TRACKLIST_FILES[@]}"; do bn="${tm##*/}"; if [[ "$bn" =~ [_\ -]0*${ep#0}([_\ -]|$) ]]; then found_tl="$tm"; break; fi; done; fi; if [ -z "$found_tl" ]; then for tm in "${ALL_TRACKLIST_FILES[@]}"; do bn="${tm##*/}"; if [[ "${bn,,}" == *"${st,,}"* ]]; then found_tl="$tm"; break; fi; done; fi; fi; if [ -n "$found_tl" ] && [ -f "$found_tl" ]; then _view_single_tracklist "$found_tl" "$cur_path"; else echo -e "\n${YELLOW}No tracklist found for current track '${cur_title:-${cur_path##*/}}' playing in ${cur_p}.${NC}"; press_enter; fi ;; 4|5) local fmt="html"; [ "$REPLY" = "5" ] && fmt="pdf"; if [ -z "$doc_script" ]; then echo -e "\n${RED}Error: generate_tracklist_docs.py not found!${NC}"; press_enter; continue; fi; echo -e "\n${BOLD}${CYAN}=== EXPORT TRACKLIST TO ${fmt^^} ===${NC}\n"; local def_tl=""; if [ -n "$DETECTED_TRACK_PATH" ] && [ -f "$DETECTED_TRACK_PATH" ]; then def_tl=$(find_mix_tracklist "$DETECTED_TRACK_PATH" 2>/dev/null || true); fi; if [ -z "$def_tl" ]; then _collect_all_archive_tracklists; [ ${#ALL_TRACKLIST_FILES[@]} -gt 0 ] && def_tl="${ALL_TRACKLIST_FILES[0]}"; fi; read -r -p "Enter path to tracklist .txt file [Default: ${def_tl:-none}]: " inp_tl; inp_tl="${inp_tl:-$def_tl}"; inp_tl="${inp_tl#[\'\"]}"; inp_tl="${inp_tl%[\'\"]}"; _norm_path "$inp_tl"; inp_tl="$REPLY"; if [ -n "$inp_tl" ] && [ -f "$inp_tl" ]; then echo -e "\n${GREEN}Generating ${fmt^^} document for: ${inp_tl##*/}${NC}\n"; python3 "$doc_script" -i "$inp_tl" -f "$fmt"; else echo -e "\n${RED}Error: Tracklist file not found: ${inp_tl}${NC}"; fi; press_enter ;; 6) if [ -n "$doc_script" ]; then local all_dirs=() f_dir; while IFS= read -r f_dir; do [ -n "$f_dir" ] && [ -d "$f_dir" ] && all_dirs+=("$f_dir"); done < <(get_all_flac_output_dirs); [ ${#all_dirs[@]} -eq 0 ] && [ -d "$OUTPUT_DIR" ] && all_dirs+=("$OUTPUT_DIR"); [ ${#all_dirs[@]} -eq 0 ] && all_dirs+=("$PWD"); echo -e "\n${BOLD}${YELLOW}Batch exporting all tracklists across ${#all_dirs[@]} archive(s) to HTML and PDF...${NC}\n"; python3 "$doc_script" -d "${all_dirs[@]}" -f both; else echo -e "\n${RED}Error: generate_tracklist_docs.py not found!${NC}"; fi; press_enter ;; 7) if ! traktor_history_source_configured; then echo -e "\n${BOLD}${YELLOW}No Traktor history source is configured yet.${NC}"; echo -e "${DIM}Tracklists are built from Traktor's history files. Set the host now so${NC}"; echo -e "${DIM}the scan can find them (you can also do this later with option 9).${NC}"; press_enter; configure_traktor_history_source || { press_enter; continue; }; fi; run_sub_script "Check_Find_Tracklists.sh"; press_enter ;; 8) [ -f "$SCRIPT_DIR/Generate_Master_Tracklist.sh" ] && bash "$SCRIPT_DIR/Generate_Master_Tracklist.sh" || run_sub_script "Generate_Master_Tracklist.sh"; press_enter ;; 9|traktor|traktor-source|smb-history) configure_traktor_history_source ;; 10|sync-history|sync-traktor) echo -e "\n${BOLD}${CYAN}=== SYNC TRAKTOR HISTORY FROM THE NETWORK ===${NC}\n"; traktor_sync_history 0 | sed 's/^/  /'; press_enter ;; 0|[qQ]|[eE][xX][iI][tT]|ESC) return 0 ;; *) echo -e "\n${RED}Invalid option!${NC}"; sleep 1.2 ;; esac; done
+local tl_opts=("1|Browse & View Tracklists|(Select from Archive List)" "2|Search Tracklist by Title, Episode or Keyword|(Quick Search)" "3|View Tracklist of Currently Playing Track|(Live Player Tracklist)" "4|Export Tracklist to Styled HTML Document|(generate_tracklist_docs.py)" "5|Export Tracklist to Printable PDF Document|(generate_tracklist_docs.py)" "6|Batch Export All Archive Tracklists to HTML & PDF|(Full Archive)" "7|Scan & Generate Missing Tracklists|(Check_Find_Tracklists.sh)" "8|Generate Master Tracklist HTML Index|(Generate_Master_Tracklist.sh)" "9|Configure Traktor History Source|(SMB host, share & login - imports history_*.nml)" "10|Sync Traktor History from the Network Now|(Copy new history files into the local cache)" "0|Return to Main Menu|(or Esc / q)"); while true; do detect_active_music_player; local p_label="${DETECTED_PLAYER_NAME:-None Detected}"; [ -n "$DETECTED_PLAYER_NAME" ] && p_label="${GREEN}${DETECTED_PLAYER_NAME}${NC}" || p_label="${RED}None Detected${NC}"; local tl_hdr="  Active Player: ${p_label}  ${BOLD}${BLUE}│${NC}  Archive Root: ${BOLD}${CYAN}${MIX_ARCHIVE_DIR:-$PWD}${NC}\n"; run_interactive_submenu "TRACKLIST & METADATA MANAGEMENT" "$tl_hdr" tl_opts 0; case "$REPLY" in 1) _collect_all_archive_tracklists; if [ ${#ALL_TRACKLIST_FILES[@]} -eq 0 ]; then echo -e "\n${YELLOW}No tracklist .txt files found in archive directories.${NC}"; press_enter; continue; fi; echo -e "\n${BOLD}${CYAN}Available Tracklists (${#ALL_TRACKLIST_FILES[@]} found):${NC}\n"; local idx=1 display_files=() tf bname; for tf in "${ALL_TRACKLIST_FILES[@]}"; do bname="${tf##*/}"; printf "  %2d) %s\n" "$idx" "$bname"; display_files+=("$tf"); ((idx++)); if [ "$idx" -gt 40 ]; then echo -e "  ${DIM}...and $(( ${#ALL_TRACKLIST_FILES[@]} - 40 )) more (use search option 2 for specific mix)${NC}"; break; fi; done; echo ""; read -r -p "Enter number to view [1-${#display_files[@]}, or q to cancel]: " sel_idx; if [[ "$sel_idx" =~ ^[0-9]+$ ]] && [ "$sel_idx" -ge 1 ] && [ "$sel_idx" -le "${#display_files[@]}" ]; then local chosen_file="${display_files[$((sel_idx - 1))]}"; _view_single_tracklist "$chosen_file"; fi ;; 2) read -r -p "Enter search keyword (e.g. 033, Escape, Episode): " query; if [ -n "$query" ]; then _collect_all_archive_tracklists; local matches=() f bn q_lower="${query,,}"; for f in "${ALL_TRACKLIST_FILES[@]}"; do bn="${f##*/}"; if [[ "${bn,,}" == *"$q_lower"* ]]; then matches+=("$f"); fi; done; if [ ${#matches[@]} -eq 0 ]; then echo -e "\n${YELLOW}No tracklists matching '${query}' found.${NC}"; press_enter; else echo -e "\n${BOLD}${GREEN}Matches Found (${#matches[@]} files):${NC}\n"; local m_idx=1 m; for m in "${matches[@]}"; do printf "  %2d) %s  ${DIM}(%s)${NC}\n" "$m_idx" "${m##*/}" "$(dirname "$m")"; ((m_idx++)); if [ "$m_idx" -gt 40 ]; then echo -e "  ${DIM}...and $(( ${#matches[@]} - 40 )) more${NC}"; break; fi; done; echo ""; read -r -p "Select file to view [1-$((m_idx - 1)), or q to cancel]: " chosen; if [[ "$chosen" =~ ^[0-9]+$ ]] && [ "$chosen" -ge 1 ] && [ "$chosen" -lt "$m_idx" ]; then local chosen_file="${matches[$((chosen - 1))]}"; _view_single_tracklist "$chosen_file"; fi; fi; fi ;; 3) detect_active_music_player; local cur_p="${DETECTED_PLAYER_NAME:-}" cur_path="${DETECTED_TRACK_PATH:-}" cur_title="${DETECTED_TRACK_TITLE:-}"; if [ -z "$cur_p" ]; then echo -e "\n${RED}No music player is currently running.${NC}"; press_enter; continue; fi; if [ -z "$cur_path" ] || [ ! -f "$cur_path" ]; then local fb; fb=$(detect_currently_playing_mix 2>/dev/null || true); [ -n "$fb" ] && [ -f "$fb" ] && cur_path="$fb"; fi; if [ -z "$cur_path" ] && [ -z "$cur_title" ]; then echo -e "\n${YELLOW}${cur_p} is running, but no track is loaded or playing.${NC}"; press_enter; continue; fi; local found_tl=""; [ -n "$cur_path" ] && [ -f "$cur_path" ] && found_tl=$(find_mix_tracklist "$cur_path" 2>/dev/null || true); [ -z "$found_tl" ] && [ -n "$cur_title" ] && found_tl=$(find_mix_tracklist "$cur_title" 2>/dev/null || true); if [ -z "$found_tl" ]; then local st="${cur_title:-${cur_path##*/}}" ep=""; st="${st%.*}"; if [[ "$st" =~ [_\ -]([0-9]{2,3})([_\ -]|$) ]] || [[ "$st" =~ ([0-9]{2,3}) ]]; then ep="${BASH_REMATCH[1]}"; fi; _collect_all_archive_tracklists; local tm bn; if [ -n "$ep" ]; then for tm in "${ALL_TRACKLIST_FILES[@]}"; do bn="${tm##*/}"; if [[ "$bn" =~ [_\ -]0*${ep#0}([_\ -]|$) ]]; then found_tl="$tm"; break; fi; done; fi; if [ -z "$found_tl" ]; then for tm in "${ALL_TRACKLIST_FILES[@]}"; do bn="${tm##*/}"; if [[ "${bn,,}" == *"${st,,}"* ]]; then found_tl="$tm"; break; fi; done; fi; fi; if [ -n "$found_tl" ] && [ -f "$found_tl" ]; then _view_single_tracklist "$found_tl" "$cur_path"; else echo -e "\n${YELLOW}No tracklist found for current track '${cur_title:-${cur_path##*/}}' playing in ${cur_p}.${NC}"; press_enter; fi ;; 4|5) local fmt="html"; [ "$REPLY" = "5" ] && fmt="pdf"; if [ -z "$doc_script" ]; then echo -e "\n${RED}Error: generate_tracklist_docs.py not found!${NC}"; press_enter; continue; fi; echo -e "\n${BOLD}${CYAN}=== EXPORT TRACKLIST TO ${fmt^^} ===${NC}\n"; local def_tl=""; if [ -n "$DETECTED_TRACK_PATH" ] && [ -f "$DETECTED_TRACK_PATH" ]; then def_tl=$(find_mix_tracklist "$DETECTED_TRACK_PATH" 2>/dev/null || true); fi; if [ -z "$def_tl" ]; then _collect_all_archive_tracklists; [ ${#ALL_TRACKLIST_FILES[@]} -gt 0 ] && def_tl="${ALL_TRACKLIST_FILES[0]}"; fi; read -r -p "Enter path to tracklist .txt file [Default: ${def_tl:-none}]: " inp_tl; inp_tl="${inp_tl:-$def_tl}"; inp_tl="${inp_tl#[\'\"]}"; inp_tl="${inp_tl%[\'\"]}"; _norm_path "$inp_tl"; inp_tl="$REPLY"; if [ -n "$inp_tl" ] && [ -f "$inp_tl" ]; then echo -e "\n${GREEN}Generating ${fmt^^} document for: ${inp_tl##*/}${NC}\n"; "${MP_PY_BIN:-python3}" "$doc_script" -i "$inp_tl" -f "$fmt"; else echo -e "\n${RED}Error: Tracklist file not found: ${inp_tl}${NC}"; fi; press_enter ;; 6) if [ -n "$doc_script" ]; then local all_dirs=() f_dir; while IFS= read -r f_dir; do [ -n "$f_dir" ] && [ -d "$f_dir" ] && all_dirs+=("$f_dir"); done < <(get_all_flac_output_dirs); [ ${#all_dirs[@]} -eq 0 ] && [ -d "$OUTPUT_DIR" ] && all_dirs+=("$OUTPUT_DIR"); [ ${#all_dirs[@]} -eq 0 ] && all_dirs+=("$PWD"); echo -e "\n${BOLD}${YELLOW}Batch exporting all tracklists across ${#all_dirs[@]} archive(s) to HTML and PDF...${NC}\n"; "${MP_PY_BIN:-python3}" "$doc_script" -d "${all_dirs[@]}" -f both; else echo -e "\n${RED}Error: generate_tracklist_docs.py not found!${NC}"; fi; press_enter ;; 7) if ! traktor_history_source_configured; then echo -e "\n${BOLD}${YELLOW}No Traktor history source is configured yet.${NC}"; echo -e "${DIM}Tracklists are built from Traktor's history files. Set the host now so${NC}"; echo -e "${DIM}the scan can find them (you can also do this later with option 9).${NC}"; press_enter; configure_traktor_history_source || { press_enter; continue; }; fi; run_sub_script "Check_Find_Tracklists.sh"; press_enter ;; 8) [ -f "$SCRIPT_DIR/Generate_Master_Tracklist.sh" ] && bash "$SCRIPT_DIR/Generate_Master_Tracklist.sh" || run_sub_script "Generate_Master_Tracklist.sh"; press_enter ;; 9|traktor|traktor-source|smb-history) configure_traktor_history_source ;; 10|sync-history|sync-traktor) echo -e "\n${BOLD}${CYAN}=== SYNC TRAKTOR HISTORY FROM THE NETWORK ===${NC}\n"; traktor_sync_history 0 | sed 's/^/  /'; press_enter ;; 0|[qQ]|[eE][xX][iI][tT]|ESC) return 0 ;; *) echo -e "\n${RED}Invalid option!${NC}"; sleep 1.2 ;; esac; done
 }
 manage_promo_outreach() {
 local py_script="" s; for s in "$SCRIPT_DIR/send_promo_email.py" "$SCRIPT_DIR/scripts/send_promo_email.py" "./send_promo_email.py"; do [ -f "$s" ] && { py_script="$s"; break; }; done; [ -z "$py_script" ] && { echo -e "\n${RED}Error: send_promo_email.py not found!${NC}"; press_enter; return 1; }; while true; do
@@ -10348,7 +10452,7 @@ export_playlist_from_mp_player_cli() {
     # it exactly the way the on-screen search does.
     local args=(--export-playlist "$dest" --export-format "$fmt")
     [ -n "$filter" ] && args+=(--filter "$filter")
-    if python3 "$py" "${args[@]}"; then
+    if "${MP_PY_BIN:-python3}" "$py" "${args[@]}"; then
         echo -e "\n${GREEN}✓ Export finished: ${dest}${NC}"
     else
         echo -e "\n${RED}✖ Export failed.${NC}"
@@ -10616,7 +10720,7 @@ PY
 fi; [ "$pending" -eq 0 ] && _CACHED_CLOUD_STATUS="${BOLD}${CYAN}☁️  Cloud Backup (${bprov}):${NC} ${BOLD}${GREEN}Up-to-date${NC} ${DIM}(Last: ${bdate})${NC}  ${BOLD}${BLUE}│${NC}  ${BOLD}${GREEN}0 pending${NC}" || _CACHED_CLOUD_STATUS="${BOLD}${CYAN}☁️  Cloud Backup (${bprov}):${NC} ${BOLD}${YELLOW}${pending} mix(es) pending sync${NC}  ${BOLD}${BLUE}│${NC}  ${DIM}Last: ${bdate}${NC}"; _LAST_CLOUD_CHECK="$now"; echo -e "$_CACHED_CLOUD_STATUS"
 }
 case "$1" in update|--update)            shift; run_sub_script "update_manager.sh" "$@"; exit $? ;; version|--version|-v)       shift; run_sub_script "update_manager.sh" --version "$@"; exit $? ;; --wan2gp-start-4.5|--wan2gp-p45) pgrep -f "python.*wgp\.py" >/dev/null && { echo -e "\n${YELLOW}WAN2GP already running.${NC}"; exit 0; }; launch_wan2gp_terminal "4.5"; exit 0 ;; --wan2gp-start|--wan2gp) pgrep -f "python.*wgp\.py" >/dev/null && { echo -e "\n${YELLOW}WAN2GP already running.${NC}"; exit 0; }; launch_wan2gp_terminal "${2:-4.5}"; exit 0 ;; --wan2gp-stop)              run_sub_script "wan2gp.sh" stop; exit 0 ;; --tts|--wan2gp-tts)         shift; [ "${1:-}" = "25" ] && shift; run_wan2gp_tts_batch "$@"; exit 0 ;; --wan2gp-monitor|--monitor-wan2gp|--output-monitor) shift; run_wan2gp_output_monitor "$@"; exit 0 ;; --audio-monitor|--conversion-monitor|--media-monitor) shift; _mon_py="$SCRIPT_DIR/scripts/MP_Mix_Manager_Audio_File_Output_Monitor.py"; [ ! -f "$_mon_py" ] && _mon_py="$SCRIPT_DIR/MP_Mix_Manager_Audio_File_Output_Monitor.py"; exec python3 "$_mon_py" "$@" ;; --split-flac|--flac-split)  shift; split_flac_audio "$@"; exit 0 ;; --split-video|--split-mp4|--video-split) shift; split_video_clip "$@"; exit 0 ;; --cut-video)                shift; cut_video_clip "$@"; exit 0 ;; --beszel|--beszel-menu)     shift; manage_beszel "$@"; exit 0 ;; --beszel-start|--beszel-start-both) run_sub_script "beszel.sh" start; exit 0 ;; --beszel-hub|--beszel-start-hub)    run_sub_script "beszel.sh" start-hub; exit 0 ;; --beszel-agent|--beszel-start-agent) run_sub_script "beszel.sh" start-agent; exit 0 ;; --beszel-dashboard|--beszel-web)    run_sub_script "beszel.sh" dashboard; exit 0 ;; --beszel-stop)              run_sub_script "beszel.sh" stop; exit 0 ;; --beszel-status)            run_sub_script "beszel.sh" status; exit 0 ;; 57) [ -z "$2" ] && manage_beszel || run_sub_script "beszel.sh" "${2/1/start}"; exit 0 ;; --ollama|--ollama-menu)     shift; manage_ollama "$@"; exit 0 ;; --ollama-serve|--ollama-start|--ollama-bg) run_sub_script "manage_ollama.sh" start; exit 0 ;; --ollama-window|--ollama-term)             run_sub_script "manage_ollama.sh" start-window; exit 0 ;;
---ollama-stop)              run_sub_script "manage_ollama.sh" stop; exit 0 ;; --ollama-restart)           run_sub_script "manage_ollama.sh" restart; exit 0 ;; --ollama-chat)              shift; run_sub_script "manage_ollama.sh" chat "$@"; exit 0 ;; --ollama-voice|--ollama-voice-chat) shift; run_sub_script "manage_ollama.sh" voice "$@"; exit 0 ;; --ollama-audio|--ollama-recordings) run_sub_script "manage_ollama.sh" audio; exit 0 ;; --ollama-logs)              run_sub_script "manage_ollama.sh" logs; exit 0 ;; --ollama-status)            run_sub_script "manage_ollama.sh" status; exit 0 ;; 58) [ -z "$2" ] && manage_ollama || run_sub_script "manage_ollama.sh" "${2/1/start}"; exit 0 ;; --open-webui|--webui|webui|open-webui|--openwebui) shift; run_sub_script "manage_open_webui.sh" "$@"; exit 0 ;; --harmony|--mp-harmony|harmony|mp-harmony|--harmony-agent) shift; run_sub_script "manage_harmony_agent.sh" "$@"; exit 0 ;; --harmony-voice|--voice-talk|voice-talk|--harmony-voice-chat) run_sub_script "manage_harmony_agent.sh" voice; exit 0 ;; --harmony-audio|--harmony-recordings) run_sub_script "manage_harmony_agent.sh" audio; exit 0 ;; --harmony-archive) shift; python3 "$SCRIPT_DIR/scripts/mp_harmony_archive.py" "${@:-sync}"; exit $? ;; --daily-report|--report-daily) shift; python3 "$SCRIPT_DIR/scripts/mp_report_generator.py" --kind daily "$@"; exit $? ;; --monthly-report|--report-monthly) shift; python3 "$SCRIPT_DIR/scripts/mp_report_generator.py" --kind monthly "$@"; exit $? ;; --yearly-report|--report-yearly) shift; python3 "$SCRIPT_DIR/scripts/mp_report_generator.py" --kind yearly "$@"; exit $? ;; --report-status|--reporter-status) shift; bash "$SCRIPT_DIR/scripts/mp_scheduled_reporter.sh" --status "$@"; exit $? ;; --daily-email|--email-report|--email-briefing) shift; bash "$SCRIPT_DIR/scripts/mp_email_manager.sh" "$@"; exit $? ;; --opencode-progress|--agent-progress|--progress-report) shift; bash "$SCRIPT_DIR/scripts/mp_opencode_progress_reporter.sh" "${@:-status}"; exit $? ;; --error-log|--view-errors|--mp-error) shift; bash "$SCRIPT_DIR/scripts/mp_logging.sh" --tail "$@"; exit $? ;; 26|--reports|--mix-reports|--mp-reporter|--reporter) shift || true; manage_mix_reports_menu "$@"; exit 0 ;; --backup|--cloud-backup|9)  shift || true; run_sub_script "backup_mix_archive.sh" "$@"; exit 0 ;; --alarm*|alarm*|18)         shift || true; _run_tool "alarm.sh" "$@" ;; --congen*|congen*|*kdeconnect*) shift || true; _run_tool "Congen" "$@" ;; 56) case "$2" in 2) launch_wan2gp_terminal "4.5"; exit 0 ;; 3) run_sub_script "wan2gp.sh" stop; exit 0 ;; 25) shift 2; run_wan2gp_tts_batch "$@"; exit 0 ;; esac ;; esac
+--ollama-stop)              run_sub_script "manage_ollama.sh" stop; exit 0 ;; --ollama-restart)           run_sub_script "manage_ollama.sh" restart; exit 0 ;; --ollama-chat)              shift; run_sub_script "manage_ollama.sh" chat "$@"; exit 0 ;; --ollama-voice|--ollama-voice-chat) shift; run_sub_script "manage_ollama.sh" voice "$@"; exit 0 ;; --ollama-audio|--ollama-recordings) run_sub_script "manage_ollama.sh" audio; exit 0 ;; --ollama-logs)              run_sub_script "manage_ollama.sh" logs; exit 0 ;; --ollama-status)            run_sub_script "manage_ollama.sh" status; exit 0 ;; 58) [ -z "$2" ] && manage_ollama || run_sub_script "manage_ollama.sh" "${2/1/start}"; exit 0 ;; --open-webui|--webui|webui|open-webui|--openwebui) shift; run_sub_script "manage_open_webui.sh" "$@"; exit 0 ;; --harmony|--mp-harmony|harmony|mp-harmony|--harmony-agent) shift; run_sub_script "manage_harmony_agent.sh" "$@"; exit 0 ;; --harmony-voice|--voice-talk|voice-talk|--harmony-voice-chat) run_sub_script "manage_harmony_agent.sh" voice; exit 0 ;; --harmony-audio|--harmony-recordings) run_sub_script "manage_harmony_agent.sh" audio; exit 0 ;; --harmony-archive) shift; "${MP_PY_BIN:-python3}" "$SCRIPT_DIR/scripts/mp_harmony_archive.py" "${@:-sync}"; exit $? ;; --daily-report|--report-daily) shift; "${MP_PY_BIN:-python3}" "$SCRIPT_DIR/scripts/mp_report_generator.py" --kind daily "$@"; exit $? ;; --monthly-report|--report-monthly) shift; "${MP_PY_BIN:-python3}" "$SCRIPT_DIR/scripts/mp_report_generator.py" --kind monthly "$@"; exit $? ;; --yearly-report|--report-yearly) shift; "${MP_PY_BIN:-python3}" "$SCRIPT_DIR/scripts/mp_report_generator.py" --kind yearly "$@"; exit $? ;; --report-status|--reporter-status) shift; bash "$SCRIPT_DIR/scripts/mp_scheduled_reporter.sh" --status "$@"; exit $? ;; --daily-email|--email-report|--email-briefing) shift; bash "$SCRIPT_DIR/scripts/mp_email_manager.sh" "$@"; exit $? ;; --opencode-progress|--agent-progress|--progress-report) shift; bash "$SCRIPT_DIR/scripts/mp_opencode_progress_reporter.sh" "${@:-status}"; exit $? ;; --error-log|--view-errors|--mp-error) shift; bash "$SCRIPT_DIR/scripts/mp_logging.sh" --tail "$@"; exit $? ;; 26|--reports|--mix-reports|--mp-reporter|--reporter) shift || true; manage_mix_reports_menu "$@"; exit 0 ;; --backup|--cloud-backup|9)  shift || true; run_sub_script "backup_mix_archive.sh" "$@"; exit 0 ;; --alarm*|alarm*|18)         shift || true; _run_tool "alarm.sh" "$@" ;; --congen*|congen*|*kdeconnect*) shift || true; _run_tool "Congen" "$@" ;; 56) case "$2" in 2) launch_wan2gp_terminal "4.5"; exit 0 ;; 3) run_sub_script "wan2gp.sh" stop; exit 0 ;; 25) shift 2; run_wan2gp_tts_batch "$@"; exit 0 ;; esac ;; esac
 manage_integrity_and_verification() {
 while :; do local opts=("1|Manage Audio Integrity Checksums|(SHA-256 Manifest & Verification)" "2|Verify FLAC Files for Integrity & Corruption|(Verify_FLAC_Files.sh)" "3|Lossless Legitimacy & Spectral Cutoff Inspector|(Detect Fake FLACs / MP3 Transcodes)" "4|Run Non-Destructive Bit-Rot Scrub on All Mix Archives|(scrub_mix_archive.sh)" "5|Automated Background Bit-Rot Scrub Timer|(Systemd User Timer)" "6|View Bit-Rot Scrub History & Logs|(VERIFY_LOGS)" "0|Return to Main Menu|(or Esc / q)"); run_interactive_submenu "AUDIO INTEGRITY, BIT-ROT SCRUB & FLAC VERIFICATION" "" opts 0; case "$REPLY" in 1) manage_audio_checksums ;; 2) echo -e "\n${BOLD}${YELLOW}Starting FLAC Integrity Scan...${NC}\n"; run_sub_script "Verify_FLAC_Files.sh"; press_enter ;; 3) [ -f "$SCRIPT_DIR/scripts/verify_lossless_spectral.py" ] && python3 "$SCRIPT_DIR/scripts/verify_lossless_spectral.py" || echo -e "\n${RED}Error: verify_lossless_spectral.py not found!${NC}"; press_enter ;; 4) echo -e "\n${BOLD}${YELLOW}Starting Non-Destructive Bit-Rot Scrub...${NC}\n"; run_sub_script "scrub_mix_archive.sh"; press_enter ;; 5) echo -e "\n${BOLD}${MAGENTA}--- Automated Background Bit-Rot Scrub Timer (Systemd) ---${NC}"; run_sub_script "scrub_mix_archive.sh" --timer-status; local t_opts=("1|Install & Enable Weekly Scrub Timer|(Sundays 03:00 AM)" "2|Disable & Uninstall Scrub Timer|" "0|Back|(or Esc)"); run_interactive_submenu "Automated Bit-Rot Scrub Timer" "" t_opts 0; [ "$REPLY" = "1" ] && run_sub_script "scrub_mix_archive.sh" --install-timer; [ "$REPLY" = "2" ] && run_sub_script "scrub_mix_archive.sh" --uninstall-timer; press_enter ;; 6) run_sub_script "scrub_mix_archive.sh" --logs; press_enter ;; 0|[qQ]|[eE][xX][iI][tT]|ESC) return 0 ;; *) echo -e "\n${RED}Invalid option!${NC}"; sleep 1 ;; esac; done
 }
@@ -11089,7 +11193,7 @@ manage_playlists_and_history() {
 local t_ver rb py_rb="$SCRIPT_DIR/scripts/export_rekordbox_playlist.py"; t_ver="$(get_dj_version_mac 2>/dev/null)"; t_ver="${t_ver//$'\r'/}"; t_ver="${t_ver//$'\n'/}"; while true; do local opts=("1|Custom Mix Playlists Suite|(.m3u / .m3u8 / .xspf - Create, Edit & Launch)" "2|Generate Mix Archive Folder Playlists|(.m3u / .m3u8 / .xspf ➔ PLAYLISTS_GENERATED)" "3|Generate Playlist from History Files on DJ ${t_ver:-3}|(Key Sorted / Decks Ready)" "4|Export Favorites DJ Set|(Local folder / SMB + Tracklist + DJ playlist)" "5|Listen to Your Top 5 Tracks Right Now|$(get_top_5_status_badge)" "6|Export Playlists / DJ History to Pioneer Rekordbox XML|(export_rekordbox_playlist.py)" "7|Open a Playlist in the MP Audio Player|(.m3u / .m3u8 / .xspf / .pls / .json — from any folder, replaces the open list)" "8|Export the MP Audio Player Playlist|(M3U / M3U8 / XSPF / PLS / JSON — honours a search filter)" "0|Return to Main Menu|(or Esc / q)"); run_interactive_submenu "CUSTOM PLAYLISTS & DJ HISTORY SUITE" "" opts 0; case "$REPLY" in 1) manage_playlists_menu ;; 2) generate_archive_folder_playlists_menu ;; 3) generate_dj_playlist_from_history ;; 4|fav|favorites|export-favorites|dj-set) export_favorites_dj_set; press_enter ;; 5|top5|top-5|top|special) manage_top_5_tracks ;; 6) echo -e "\n${BOLD}${BLUE}=== EXPORT TO PIONEER REKORDBOX XML ===${NC}\n"; read -r -p "Enter path to DJ .nml, .m3u, or .m3u8 playlist: " rb; rb="${rb#[\'\"]}"; rb="${rb%[\'\"]}"; [ -f "$rb" ] && python3 "$py_rb" "$rb" || echo -e "${RED}Error: Playlist file not found.${NC}"; press_enter ;; 7|open-playlist|open) open_playlist_in_mp_player_cli ;; 8|export-playlist|export) export_playlist_from_mp_player_cli ;; 0|[qQ]|[eE][xX][iI][tT]|ESC) return 0 ;; *) echo -e "\n${RED}Invalid option!${NC}"; sleep 1 ;; esac; done
 }
 export_favorites_dj_set() {
-local py="$SCRIPT_DIR/scripts/MP_Fav_Playlist_Track_Exporter.py"; local sh="$SCRIPT_DIR/scripts/MP_Fav_Playlist_Track_Exporter.sh"; [ ! -f "$py" ] && py="$SCRIPT_DIR/MP_Fav_Playlist_Track_Exporter.py"; if [ -f "$sh" ]; then bash "$sh" "$@"; elif [ -f "$py" ]; then python3 "$py" "$@"; else echo -e "\n${RED}Error: MP_Fav_Playlist_Track_Exporter was not found in scripts/!${NC}\n"; press_enter; return 1; fi
+local py="$SCRIPT_DIR/scripts/MP_Fav_Playlist_Track_Exporter.py"; local sh="$SCRIPT_DIR/scripts/MP_Fav_Playlist_Track_Exporter.sh"; [ ! -f "$py" ] && py="$SCRIPT_DIR/MP_Fav_Playlist_Track_Exporter.py"; if [ -f "$sh" ]; then bash "$sh" "$@"; elif [ -f "$py" ]; then "${MP_PY_BIN:-python3}" "$py" "$@"; else echo -e "\n${RED}Error: MP_Fav_Playlist_Track_Exporter was not found in scripts/!${NC}\n"; press_enter; return 1; fi
 }
 : "${_LAST_TOP_5_CHECK:=0}"; : "${_CACHED_TOP_5_BADGE:=}"
 get_top_5_status_badge() {
@@ -11593,7 +11697,7 @@ manage_motd_and_tools() {
 local -A _MENU_ACT=([1]="manage_system_motd_menu" [2]="burn_iso_to_usb"); _m_loop "MOTD BANNER MANAGER & SYSTEM UTILITIES" "" "1|Dynamic System MOTD Banner Manager|(Last 3 Mixes, Date/Time, Size, Format & Specs)" "2|Burn ISO Image to USB Drive|(dd / diskutil with safety checks)" "0|Return to Main Menu|(or Esc / q)"
 }
 manage_settings_and_system() {
-local rb="systemctl reboot with confirmation"; case "$OS_TYPE" in macos) rb="macOS restart with confirmation" ;; windows|wsl) rb="Windows restart with confirmation" ;; freebsd) rb="FreeBSD restart with confirmation" ;; esac; local -A _MENU_ACT=([1]="manage_themes" [2]="manage_installation_and_config" [3]="configure_daily_reports_settings" [4]="manage_mix_reports_menu" [5]="run_bash_cli" [6]="reboot_system" [7]="configure_liquid_glass_backend" [8]="configure_visualizer_fps_cap" [9]="configure_visualizer_companion" [10]="configure_traktor_history_source"); _m_loop "MANAGER SETTINGS, THEMES & SYSTEM SHELL" "" "1|Manager Themes & Color Palette Switcher|(23 Themes: Dreamworlds, Into Darkness, Sensorium...)" "2|Manage Installation & Configuration|(Migrate Path, Backup, Export, Import & Reinstall)" "3|Automated Daily Reports & Continuous Telemetry Settings|(Schedule Time, On/Off, Catch-Up)" "4|Daily Mix Reports, Telemetry & Predictive Analytics Suite|(PDF Reports, Multi-Archive Stats, Math Models)" "5|Run Bash CLI Commands|(Interactive Shell & Direct Runner)" "6|Reboot System|(${rb})" "7|Configure Liquid Glass Player Backend|(OpenGL [Default • AMD Radeon/Intel/Older Cards] or Vulkan)" "8|MP Visualizer Frame-Rate Cap|(30 / 60 / 120 / 144 FPS, or follow the display)" "9|MP Visualizer Background Window|(On/Off for MP Gui & MP Liquid Player - disable for a Slow Graphics Card / System)" "10|Configure Traktor History Source|($(traktor_history_status_line))" "0|Return to Main Menu|(or Esc / q)"
+local rb="systemctl reboot with confirmation"; case "$OS_TYPE" in macos) rb="macOS restart with confirmation" ;; windows|wsl) rb="Windows restart with confirmation" ;; freebsd) rb="FreeBSD restart with confirmation" ;; esac; local -A _MENU_ACT=([1]="manage_themes" [2]="manage_installation_and_config" [3]="configure_daily_reports_settings" [4]="manage_mix_reports_menu" [5]="run_bash_cli" [6]="reboot_system" [7]="configure_liquid_glass_backend" [8]="configure_visualizer_fps_cap" [9]="configure_visualizer_companion" [10]="configure_traktor_history_source"); _m_loop "MANAGER SETTINGS, THEMES & SYSTEM SHELL" "" "1|Manager Themes & Color Palette Switcher|(Dreamworlds, Sensorium Reimagined, Into Darkness...)" "2|Manage Installation & Configuration|(Migrate Path, Backup, Export, Import & Reinstall)" "3|Automated Daily Reports & Continuous Telemetry Settings|(Schedule Time, On/Off, Catch-Up)" "4|Daily Mix Reports, Telemetry & Predictive Analytics Suite|(PDF Reports, Multi-Archive Stats, Math Models)" "5|Run Bash CLI Commands|(Interactive Shell & Direct Runner)" "6|Reboot System|(${rb})" "7|Configure Liquid Glass Player Backend|(OpenGL [Default • AMD Radeon/Intel/Older Cards] or Vulkan)" "8|MP Visualizer Frame-Rate Cap|(30 / 60 / 120 / 144 FPS, or follow the display)" "9|MP Visualizer Background Window|(On/Off for MP Gui & MP Liquid Player - disable for a Slow Graphics Card / System)" "10|Configure Traktor History Source|($(traktor_history_status_line))" "0|Return to Main Menu|(or Esc / q)"
 }
 # MP Gui paints each header value after a label colon truecolor white.
 # The label, through the colon, keeps its own colour. A │ or | ends the
@@ -11788,6 +11892,7 @@ _menu_theme_label() {
         retro_linux_memories) printf '%s' "Retro Linux Memories" ;;
         into_darkness_void_out) printf '%s' "Into Darkness (Void Out)" ;;
         sensorium) printf '%s' "Sensorium" ;;
+        sensorium_reimagined) printf '%s' "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)" ;;
         solarized) printf '%s' "Solarized" ;;
         tokyo) printf '%s' "Tokyo Night" ;;
         monokai) printf '%s' "Monokai" ;;

@@ -95,6 +95,19 @@ class TestWindowsUserIntegration(unittest.TestCase):
         manager = (ROOT / "manager.ps1").read_text(encoding="utf-8")
         self.assertIn("windows_user_integration.ps1", manager)
         self.assertIn("-Action Install", manager)
+        # The launcher only reads the stamp. The integration script writes it
+        # after the shortcuts exist, so a repair that fails after Start-Process
+        # is tried again on the next launch. Uninstall deletes the stamp.
+        self.assertIn(".windows_integration", manager)
+        self.assertIn("MP_FORCE_INTEGRATION", manager)
+        self.assertNotIn("WriteAllText", manager)
+        self.assertIn("function Install-MpLaunchPrerequisites", manager)
+        self.assertIn("MP_SKIP_PREREQ_INSTALL", manager)
+        self.assertIn("--id Git.Git", manager)
+        self.assertIn("--id Python.Python.3.12", manager)
+        self.assertIn("--scope user", manager)
+        self.assertIn("Write-MpIntegrationMarker", (ROOT / "scripts" / "windows_user_integration.ps1").read_text(encoding="utf-8"))
+        self.assertIn(".windows_integration", (ROOT / "scripts" / "uninstall_integration.py").read_text(encoding="utf-8"))
         shell = (ROOT / "scripts" / "mp_system_tray.sh").read_text(encoding="utf-8")
         self.assertLess(shell.index("_is_windows_host"), shell.index("import PySide6.QtWidgets"))
         self.assertIn("install_windows_user.sh", shell)

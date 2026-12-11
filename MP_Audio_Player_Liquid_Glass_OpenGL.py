@@ -2415,6 +2415,28 @@ def main(argv):
     # Bluetooth polling). No-op on a desktop GPU, and an explicit environment
     # value always wins.
     mp_raspberry_pi.apply_default_env()
+    if "--help" in argv or "-h" in argv:
+        print(
+            "MP Liquid Glass Player / MP Gui\n"
+            "\n"
+            "Usage:\n"
+            "  MP_Audio_Player_Liquid_Glass_OpenGL.py [options]\n"
+            "\n"
+            "Options:\n"
+            "  --manager              open MP Gui (the manager workspace)\n"
+            "  --tracklist PATH       open the tracklist viewer for PATH\n"
+            "  --audio PATH           audio file to play\n"
+            "  --theme NAME           theme id or name\n"
+            "  --font NAME            console font (e.g. \"Fira Code 11\")\n"
+            "  --set-font NAME        save the default console font and exit\n"
+            "  --list-fonts           list available monospace fonts and exit\n"
+            "  --mini, --micro, --vertical   player window shape\n"
+            "  --no-visualizer        do not start the companion visualizer\n"
+            "  --self-test            run the headless host checks\n"
+            "  --embed-check          verify the embedded terminal host\n"
+            "  -h, --help             show this help and exit\n"
+        )
+        return 0
     if "--self-test" in argv:
         from liquid_glass_opengl import run_self_test
         run_self_test()

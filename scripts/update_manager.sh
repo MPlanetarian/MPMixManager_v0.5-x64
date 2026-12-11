@@ -106,13 +106,15 @@ echo -e "  Codebase Directory:        ${CYAN}${CODEBASE_DIR}${NC}"
 if ! command -v git >/dev/null 2>&1; then
     echo -e "${YELLOW}Warning: 'git' command not found. Cannot verify remote repository updates.${NC}"
     echo -e "MP Mix Archive Manager is running version: ${BOLD}${GREEN}v${CURRENT_VER}${NC}"
-    exit 0
+    # 2, not 0: a caller that shows "updated" on success must not treat an
+    # install that has no Git at all as a completed update.
+    exit 2
 fi
 
 if [ ! -d "$CODEBASE_DIR/.git" ] && ! git -C "$CODEBASE_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     echo -e "${YELLOW}Notice: ${CODEBASE_DIR} is not a git repository.${NC}"
     echo -e "MP Mix Archive Manager is running version: ${BOLD}${GREEN}v${CURRENT_VER}${NC}"
-    exit 0
+    exit 2
 fi
 
 cd "$CODEBASE_DIR"
@@ -137,7 +139,7 @@ fi
 if [ "$FETCH_OK" -eq 0 ]; then
     echo -e "\n${YELLOW}Notice: Unable to connect to remote repository (offline or remote unreachable).${NC}"
     echo -e "MP Mix Archive Manager is running version: ${BOLD}${GREEN}v${CURRENT_VER}${NC}"
-    exit 0
+    exit 2
 fi
 
 # Determine upstream commit
@@ -149,7 +151,7 @@ fi
 if ! git rev-parse "$UPSTREAM" >/dev/null 2>&1; then
     echo -e "\n${YELLOW}Notice: No remote tracking branch found for origin.${NC}"
     echo -e "MP Mix Archive Manager is running version: ${BOLD}${GREEN}v${CURRENT_VER}${NC}"
-    exit 0
+    exit 2
 fi
 
 BEHIND_COUNT=$(git rev-list --count HEAD.."$UPSTREAM" 2>/dev/null || echo 0)

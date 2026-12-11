@@ -45,6 +45,9 @@ THEME_COLORS: Dict[str, Tuple[RGB, RGB, RGB]] = {
     # mix turns the still-water glass pane into champagne gold, which none of
     # the other themes produce.
     "sensorium": ((255, 122, 24), (200, 255, 61), (58, 134, 255)),
+    # Sensorium Reimagined: tangerine, chartreuse and cyan from the cover.
+    # The console pane is the cover's pearl paper, not this accent mix.
+    "sensorium_reimagined": ((255, 122, 24), (200, 255, 61), (0, 210, 220)),
     "solarized": ((220, 50, 47), (38, 139, 210), (181, 137, 0)),
     "tokyo": ((247, 118, 142), (122, 162, 247), (187, 154, 247)),
     "monokai": ((249, 38, 114), (166, 226, 46), (102, 217, 239)),
@@ -78,6 +81,7 @@ THEME_LABELS: Dict[str, str] = {
     "retro_linux_memories": "Retro Linux Memories",
     "into_darkness_void_out": "Into Darkness (Void Out)",
     "sensorium": "Sensorium",
+    "sensorium_reimagined": "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)",
     "solarized": "Solarized",
     "tokyo": "Tokyo Night",
     "monokai": "Monokai",
@@ -130,6 +134,10 @@ THEME_ALIASES: Dict[str, str] = {
     "sensorium": "sensorium",
     "sensorium interface": "sensorium",
     "sensorium_interface": "sensorium",
+    "sensorium_reimagined": "sensorium_reimagined",
+    "sensorium reimagined": "sensorium_reimagined",
+    "mplanetarians sensorium interface [dreamworlds reimagined] (new theme)": "sensorium_reimagined",
+    "dreamworlds reimagined": "sensorium_reimagined",
     # Terminals and classics
     "unix_terminal": "retro_terminal",
     "retro_unix": "retro_terminal",
@@ -222,6 +230,7 @@ _CONSOLE_THEME_IDS: Tuple[str, ...] = (
     "ice_cold",
     "retro_terminal",
     "sensorium",
+    "sensorium_reimagined",
     "retro_linux_memories",
     "into_darkness_void_out",
     "solarized",
@@ -361,6 +370,8 @@ _EXPLICIT_FIELDS: Dict[str, RGB] = {
     # Golden Gate / Classic Aqua window face: the lit pinstripe, not the
     # shared still-water mix the other pale themes use.
     "apple_macos_x_classic": (228, 238, 248),
+    # Pearl paper from the Sensorium cover. The slow walk starts here.
+    "sensorium_reimagined": (244, 232, 220),
 }
 THEME_BACKGROUNDS: Dict[str, RGB] = {
     name: (
@@ -391,6 +402,7 @@ def cycle_order() -> List[str]:
         "dreamworlds_ultra",
         "stream_of_frequency",
         "sensorium",
+        "sensorium_reimagined",
         "cosmic_supernova",
         "dynamic_rainbow_liquid_glass",
         "dreamworlds_neon",

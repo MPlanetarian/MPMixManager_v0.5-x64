@@ -1,31 +1,47 @@
 <#
 .SYNOPSIS
-    Build a Windows .ico from assets\mp_liquid_glass_icon.png.
+    Build a Windows .ico from the MP Mix Manager Sensorium artwork.
 
-The tray and desktop shortcuts both use that image. Since v0.5 the file is
-the Dreamworld Aurora artwork drawn by MPlanetarian; the name is kept because
-every installer and shortcut already points at it. Windows notification icons
-and .lnk files need a real icon file, so this writes
-assets\mp_liquid_glass_icon.ico from the PNG whenever the PNG is newer.
+The tray, desktop shortcuts, and installer share one image. The drawing is
+assets\MP_Mix_Manager_Icon_Sensorium.png. Windows notification icons and
+.lnk files need a real icon file, so this writes that .ico whenever the PNG
+is newer, and keeps the historical mp_liquid_glass_icon.ico name beside it
+because existing shortcuts already point there.
 #>
 
 function Get-MpLiquidGlassIconPath {
     param([Parameter(Mandatory = $true)][string]$InstallRoot)
 
-    $png = Join-Path $InstallRoot "assets\mp_liquid_glass_icon.png"
-    $ico = Join-Path $InstallRoot "assets\mp_liquid_glass_icon.ico"
-    $fallback = Join-Path $InstallRoot "assets\MP_Mix_Manager_Windows_Icon.ico"
+    $assets = Join-Path $InstallRoot "assets"
+    $drawing = $null
+    foreach ($name in @("MP_Mix_Manager_Icon_Sensorium.PNG", "MP_Mix_Manager_Icon_Sensorium.png")) {
+        $candidate = Join-Path $assets $name
+        if (Test-Path -LiteralPath $candidate) { $drawing = $candidate; break }
+    }
+    # Rasterise the square export. The source drawing is not square, and
+    # stretching it makes a distorted shortcut icon.
+    $png = Join-Path $assets "mp_liquid_glass_icon.png"
+    if (-not (Test-Path -LiteralPath $png)) { $png = $drawing }
+    $ico = Join-Path $assets "mp_liquid_glass_icon.ico"
+    $sensoriumIco = Join-Path $assets "MP_Mix_Manager_Icon_Sensorium.ico"
+    $fallback = Join-Path $assets "MP_Mix_Manager_Windows_Icon.ico"
 
-    if (-not (Test-Path -LiteralPath $png)) {
+    if (-not $png -or -not (Test-Path -LiteralPath $png)) {
+        if (Test-Path -LiteralPath $sensoriumIco) { return $sensoriumIco }
         if (Test-Path -LiteralPath $fallback) { return $fallback }
         return ""
     }
 
     $pngTime = (Get-Item -LiteralPath $png).LastWriteTimeUtc
+    if ($drawing -and (Test-Path -LiteralPath $drawing)) {
+        $drawingTime = (Get-Item -LiteralPath $drawing).LastWriteTimeUtc
+        if ($drawingTime -gt $pngTime) { $pngTime = $drawingTime }
+    }
     $fresh = $false
     if (Test-Path -LiteralPath $ico) {
         $fresh = (Get-Item -LiteralPath $ico).LastWriteTimeUtc -ge $pngTime
     }
+    if ($fresh -and (Test-Path -LiteralPath $sensoriumIco)) { return $sensoriumIco }
     if ($fresh) { return $ico }
 
     if (-not ("MpLiquidGlassIcon" -as [type])) {
@@ -155,6 +171,12 @@ public static class MpLiquidGlassIcon {
             Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
         }
     }
+    foreach ($copy in @($sensoriumIco, $fallback)) {
+        if ($copy -and $copy -ne $ico) {
+            [System.IO.File]::Copy($ico, $copy, $true)
+        }
+    }
+    if (Test-Path -LiteralPath $sensoriumIco) { return $sensoriumIco }
     if (Test-Path -LiteralPath $ico) { return $ico }
     if (Test-Path -LiteralPath $fallback) { return $fallback }
     return ""

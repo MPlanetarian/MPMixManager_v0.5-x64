@@ -395,10 +395,16 @@ def keepalive_active(config: Path | None = None) -> bool:
 
 
 def icon_file(base: Path) -> Path:
-    png = base / "assets" / "mp_liquid_glass_icon.png"
-    if png.is_file():
-        return png
-    return base / "assets" / "MP_Mix_Manager_Windows_Icon.ico"
+    assets = base / "assets"
+    for name in (
+        "MP_Mix_Manager_Icon_Sensorium.png",
+        "MP_Mix_Manager_Icon_Sensorium.PNG",
+        "mp_liquid_glass_icon.png",
+    ):
+        png = assets / name
+        if png.is_file():
+            return png
+    return assets / "MP_Mix_Manager_Windows_Icon.ico"
 
 
 def command_argv(cmdline: str) -> list[str]:

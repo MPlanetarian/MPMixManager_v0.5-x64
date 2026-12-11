@@ -6173,6 +6173,8 @@ _THEME_PALETTES = {
     # and borders are darkened so they read on the light coral console pane.
     # The champagne-gold gradient lives in _base_theme_rgb.
     "sensorium": {"highlight": "\033[38;2;200;255;61m", "active": "\033[38;2;92;36;0m", "border": "\033[38;2;11;47;107m", "accent": "\033[38;2;74;52;0m"},
+    "sensorium_reimagined": {"highlight": "\033[38;2;200;255;61m", "active": "\033[38;2;36;18;16m", "border": "\033[38;2;18;48;140m", "accent": "\033[38;2;0;96;104m"},
+    "sensorium_reimagined": {"highlight": "\033[38;2;200;255;61m", "active": "\033[38;2;36;18;16m", "border": "\033[38;2;18;48;140m", "accent": "\033[38;2;0;96;104m"},
     # `highlight` is the selected row's *fill*. White, so the row reads as a
     # bar on the white pane; _selection_bar_ansi picks black text from its
     # luminance. The remaining keys are ink and are black.
@@ -6199,6 +6201,14 @@ _THEME_ALIASES = {
     "unix_terminal": "retro_terminal", "retro_unix": "retro_terminal", "white_on_black": "retro_terminal", "old_style_unix": "retro_terminal", "terminal": "retro_terminal", "classic": "retro_terminal",
     "cosmic": "cosmic_supernova", "supernova": "cosmic_supernova",
     "sensorium": "sensorium", "sensorium interface": "sensorium", "sensorium_interface": "sensorium",
+    "sensorium_reimagined": "sensorium_reimagined",
+    "sensorium reimagined": "sensorium_reimagined",
+    "mplanetarians sensorium interface [dreamworlds reimagined] (new theme)": "sensorium_reimagined",
+    "dreamworlds reimagined": "sensorium_reimagined",
+    "sensorium_reimagined": "sensorium_reimagined",
+    "sensorium reimagined": "sensorium_reimagined",
+    "mplanetarians sensorium interface [dreamworlds reimagined] (new theme)": "sensorium_reimagined",
+    "dreamworlds reimagined": "sensorium_reimagined",
     "cyber": "cyber_neon",
     "dreamworlds": "dreamworlds_ultra", "default": "dynamic_rainbow_liquid_glass", "mplanetarian": "dreamworlds_ultra",
     "dynamic_rainbow_liquid_glass": "dynamic_rainbow_liquid_glass",
@@ -6258,6 +6268,7 @@ _THEME_ALIASES = {
 class EqualizerVisualizer:
     STYLES = [
         "stream_of_frequency_eq",
+        "sensorium_reimagined_eq",
         "stream_of_frequency_overview_eq",
         "rainbow_mandala_eq",
         "rainbow_wormhole_eq",
@@ -6271,6 +6282,7 @@ class EqualizerVisualizer:
     ]
     STYLE_NAMES = {
         "stream_of_frequency_eq": "Stream of Frequency (Dynamic Spectrogram)",
+        "sensorium_reimagined_eq": "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)",
         "stream_of_frequency_overview_eq": "Stream of Frequency (MPlanterian Overview Effect)",
         "rainbow_mandala_eq": "Rainbow Mandala Bloom (Kaleidoscopic Spectrum)",
         "rainbow_wormhole_eq": "Rainbow Wormhole (Hyperspace Plasma Tunnel)",
@@ -6315,6 +6327,9 @@ class EqualizerVisualizer:
         "cascade": "rainbow_aurora_eq",
         "holographic": "rainbow_aurora_eq",
         "curtains": "rainbow_aurora_eq",
+        "sensorium_reimagined_eq": "sensorium_reimagined_eq",
+        "sensorium reimagined": "sensorium_reimagined_eq",
+        "dreamworlds reimagined": "sensorium_reimagined_eq",
     }
     THEMES = [
         "stream_of_frequency",
@@ -6328,6 +6343,7 @@ class EqualizerVisualizer:
         "ice_cold",
         "retro_terminal",
         "sensorium",
+        "sensorium_reimagined",
         "retro_linux_memories",
         "the_whitest_white",
         "into_darkness_void_out",
@@ -6346,6 +6362,8 @@ class EqualizerVisualizer:
         "ice_cold": "Ice Cold",
         "retro_terminal": "Retro Terminal",
         "sensorium": "Sensorium",
+        "sensorium_reimagined": "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)",
+        "sensorium_reimagined": "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)",
         "retro_linux_memories": "Retro Linux Memories",
         "the_whitest_white": "The Whitest White",
         "into_darkness_void_out": "Into Darkness (Void Out)",
@@ -6401,6 +6419,10 @@ class EqualizerVisualizer:
         # A stale persisted eq_style must not override the selected theme.
         if not (style or default_style) and selected_theme and self.theme == "stream_of_frequency":
             self.style_idx = self.STYLES.index("stream_of_frequency_eq")
+        elif not (style or default_style) and selected_theme and self.theme == "sensorium_reimagined":
+            self.style_idx = self.STYLES.index("sensorium_reimagined_eq")
+        elif not (style or default_style) and selected_theme and self.theme == "sensorium_reimagined":
+            self.style_idx = self.STYLES.index("sensorium_reimagined_eq")
 
     @classmethod
     def _resolve_style(cls, name: Optional[str]) -> int:
@@ -6470,6 +6492,10 @@ class EqualizerVisualizer:
             self.theme_idx = self.THEMES.index(c)
             if c == "stream_of_frequency":
                 self.style_idx = self.STYLES.index("stream_of_frequency_eq")
+            elif c == "sensorium_reimagined":
+                self.style_idx = self.STYLES.index("sensorium_reimagined_eq")
+            elif c == "sensorium_reimagined":
+                self.style_idx = self.STYLES.index("sensorium_reimagined_eq")
 
     def cycle_style(self):
         self.style_idx = (self.style_idx + 1) % len(self.STYLES)
@@ -6497,8 +6523,9 @@ class EqualizerVisualizer:
         self.theme_idx = (self.theme_idx + 1) % len(self.THEMES)
         try: (CONFIG_DIR / "theme").write_text(self.theme, encoding="utf-8")
         except Exception: pass
-        if self.theme == "stream_of_frequency":
-            self.style_idx = self.STYLES.index("stream_of_frequency_eq")
+        if self.theme in ("stream_of_frequency", "sensorium_reimagined"):
+            owned = "sensorium_reimagined_eq" if self.theme == "sensorium_reimagined" else "stream_of_frequency_eq"
+            self.style_idx = self.STYLES.index(owned)
             try: (CONFIG_DIR / "eq_style").write_text(self.style, encoding="utf-8")
             except Exception: pass
 
@@ -6585,6 +6612,11 @@ class EqualizerVisualizer:
                 return 1.0 - 0.22 * s, 0.48 + 0.52 * s, 0.09 + 0.15 * s
             s = (c_frac - 0.50) / 0.50
             return 0.78 - 0.55 * s, 1.0 - 0.47 * s, 0.24 + 0.76 * s
+        if t in ("sensorium_reimagined", "sensorium reimagined"):
+            # The bar is a rainbow. Hue walks the clock, not the loudness,
+            # so two identical notes a minute apart are different colours.
+            hue = (time.time() * 0.012 + c_frac * 0.85) % 1.0
+            return colorsys.hsv_to_rgb(hue, 0.82, 1.0)
         if t == "cosmic_supernova":
             if c_frac < 0.25: s = c_frac / 0.25; return 0.0, 0.96 - 0.17 * s, 0.83 + 0.11 * s
             if c_frac < 0.55: s = (c_frac - 0.25) / 0.30; return 0.30 + 0.58 * s, 0.79 - 0.45 * s, 0.94 + 0.05 * s
@@ -7116,7 +7148,10 @@ class EqualizerVisualizer:
         st = status or {}
         inner_w = max(20, width - 6 if width >= 26 else width - 4)
         cw = max(16, inner_w - 2)
-        hdr_text = "── 🌊 STREAM OF FREQUENCY (DYNAMIC SPECTROGRAM) " if inner_w >= 50 else ("── 🌊 STREAM OF FREQUENCY " if inner_w >= 32 else "── 🌊 STREAM ")
+        if self.style == "sensorium_reimagined_eq":
+            hdr_text = "── ✦ MPLANETARIANS SENSORIUM INTERFACE [DREAMWORLDS REIMAGINED] " if inner_w >= 70 else ("── ✦ SENSORIUM INTERFACE " if inner_w >= 32 else "── ✦ SENSORIUM ")
+        else:
+            hdr_text = "── 🌊 STREAM OF FREQUENCY (DYNAMIC SPECTROGRAM) " if inner_w >= 50 else ("── 🌊 STREAM OF FREQUENCY " if inner_w >= 32 else "── 🌊 STREAM ")
         if inner_w >= 70:
             ftr_text = "── FLOW (RIGHT TO LEFT) ──── 32Hz  125Hz  500Hz  2kHz  8kHz  16kHz ────"
         elif inner_w >= 36:
@@ -7232,8 +7267,12 @@ class EqualizerVisualizer:
             # Hue drifts with time, and across the row and down the columns.
             cols = np.arange(cw, dtype=float)
             rows = np.arange(H, dtype=float)
-            phase = ((now * 0.40 + (cw - 1 - cols) * 0.038)[None, :]
-                     + (rows * 0.08)[:, None])
+            if self.style == "sensorium_reimagined_eq":
+                hue_speed, col_step, row_step = 0.012, 0.02, 0.11
+            else:
+                hue_speed, col_step, row_step = 0.40, 0.038, 0.08
+            phase = ((now * hue_speed + (cw - 1 - cols) * col_step)[None, :]
+                     + (rows * row_step)[:, None])
             h_idx = (np.mod(phase, 1.0) * 360).astype(np.int64) % 360
 
             half = max(1, H // 2)
@@ -7269,12 +7308,26 @@ class EqualizerVisualizer:
                     colours[mask] = np.asarray(table, dtype=object)[h_idx[mask]]
             grid_col = colours.tolist()
 
+        if self.style == "sensorium_reimagined_eq" and cw > 0 and H > 0:
+            # Columns march on the clock. Quiet music still shows the rainbow.
+            march = int(now * 0.35)
+            for c in range(cw):
+                if (c + march) % 9 != 0:
+                    continue
+                hue = int((now * 0.012 * 360.0) + c * 11) % 360
+                col = _RAINBOW_ANSI_BOLD[hue]
+                for r in range(H):
+                    if grid_c[r][c] == " ":
+                        grid_c[r][c] = "┊" if (r + march) % 2 == 0 else "┆"
+                        grid_col[r][c] = col
+
         # Overlay particles
         for p in self._sof_particles:
             pr = max(0, min(H - 1, int(round(p["y"]))))
             pc = int(round(p["x"]))
             if 0 <= pc < cw:
-                p_hue = (now * 0.45 + (cw - 1 - pc) * 0.038 + p["hue_offset"]) % 1.0
+                hue_speed = 0.02 if self.style == "sensorium_reimagined_eq" else 0.45
+                p_hue = (now * hue_speed + (cw - 1 - pc) * 0.038 + p["hue_offset"]) % 1.0
                 p_h_idx = int(p_hue * 360) % 360
                 if p["is_sparkle"]:
                     p_col = "\033[1;38;2;255;255;255m" if self._sof_rng.random() < 0.35 else _RAINBOW_ANSI_BOLD[p_h_idx]
@@ -8386,7 +8439,7 @@ class EqualizerVisualizer:
         # The spectrogram styles read levels themselves. Building six arrays
         # here and throwing them away was paid on every frame of the default
         # equaliser, which is the one the Liquid Player opens on.
-        if s == "stream_of_frequency_eq": lines = self.render_stream_of_frequency(status, width, height)
+        if s in ("stream_of_frequency_eq", "sensorium_reimagined_eq"): lines = self.render_stream_of_frequency(status, width, height)
         elif s == "stream_of_frequency_overview_eq": lines = self.render_stream_of_frequency_overview(status, width, height)
         elif s == "rainbow_mandala_eq": lines = self.render_rainbow_mandala_eq(status, width, height)
         elif s == "rainbow_wormhole_eq": lines = self.render_rainbow_wormhole_eq(status, width, height)
@@ -13561,11 +13614,13 @@ class TerminalPlayerUI:
             # Each full-field effect owns its miniature: glyph and palette both
             # come from _fx_micro_meter, so the Micro meter matches the HUD.
             m_str = self.visualizer._fx_micro_meter(cs, t_now, lv)
-        elif cs == "stream_of_frequency_eq":
+        elif cs in ("stream_of_frequency_eq", "sensorium_reimagined_eq"):
             p_chars = []
+            hue_speed = 0.02 if cs == "sensorium_reimagined_eq" else 0.65
             for i in range(14):
                 v = float(lv[i % len(lv)]) if len(lv) else 0.0
-                h_idx = int(((t_now * 0.65 + (13 - i) * 0.075 + v * 0.25) % 1.0) * 360) % 360
+                music = 0.0 if cs == "sensorium_reimagined_eq" else v * 0.25
+                h_idx = int(((t_now * hue_speed + (13 - i) * 0.075 + music) % 1.0) * 360) % 360
                 col = _RAINBOW_ANSI_BOLD[h_idx] if v > 0.4 else _RAINBOW_ANSI_NORMAL[h_idx]
                 if v > 0.70: g = "✦" if (int(t_now * 5.0) + i) % 2 == 0 else "≋"
                 elif v > 0.35: g = "≈" if (int(t_now * 4.0) + i) % 2 == 0 else "∿"

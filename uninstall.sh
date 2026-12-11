@@ -51,6 +51,16 @@ ROOT="${ROOT%/}"
 # shellcheck source=scripts/display_loader_video.sh
 . "$ROOT/scripts/display_loader_video.sh"
 
+# Reuse the same interpreter resolver the manager uses. A bare `command -v
+# python3` on Windows finds the Microsoft Store alias, which cannot run
+# uninstall_apps.py; the resolver checks the venv, py -3 and the real Python
+# install folders, and rejects WindowsApps.
+if [ -f "$ROOT/scripts/resolve_mp_python.sh" ]; then
+    SCRIPT_DIR="$ROOT"
+    # shellcheck source=scripts/resolve_mp_python.sh
+    . "$ROOT/scripts/resolve_mp_python.sh"
+fi
+
 # The version this tree was installed as. The installer reads the same file, so
 # an uninstall always names the release it is removing instead of guessing.
 if [ -z "${VERSION:-}" ] && [ -f "$ROOT/VERSION" ]; then
@@ -489,13 +499,21 @@ if [ "$DRY_RUN" -eq 0 ] && [ "$NO_STOP" -eq 0 ]; then
 fi
 
 MP_PYTHON="${MP_PYTHON:-}"
-if [ -z "$MP_PYTHON" ]; then
-    if command -v python3 >/dev/null 2>&1; then
-        MP_PYTHON="$(command -v python3)"
-    else
-        echo -e "${RED}python3 is required to uninstall.${NC}" >&2
-        exit 1
-    fi
+if [ -z "$MP_PYTHON" ] && [ -n "${MP_PY_BIN:-}" ] && [ -x "${MP_PY_BIN:-}" ]; then
+    MP_PYTHON="$MP_PY_BIN"
+fi
+if [ -z "$MP_PYTHON" ] && type mp_python_bin >/dev/null 2>&1; then
+    MP_PYTHON="$(mp_python_bin 2>/dev/null || true)"
+fi
+case ":$MP_PYTHON" in
+    *WindowsApps*|*windowsapps*) MP_PYTHON="" ;;
+esac
+if [ -z "$MP_PYTHON" ] || [ "$MP_PYTHON" = "python3" ] \
+   || ! "$MP_PYTHON" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)' >/dev/null 2>&1; then
+    echo -e "${RED}Python 3.8+ is required to uninstall.${NC}" >&2
+    echo -e "${DIM}Looked for venv/Scripts/python.exe, py -3, and installed Python 3.x.${NC}" >&2
+    echo -e "${DIM}Install Python from https://www.python.org/downloads/windows/ and re-run.${NC}" >&2
+    exit 1
 fi
 
 _result="$(mktemp "${TMPDIR:-/tmp}/mp-uninstall-result.XXXXXX")"

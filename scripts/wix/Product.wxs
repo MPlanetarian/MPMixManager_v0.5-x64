@@ -64,7 +64,18 @@
         Condition="MsiNTProductType = 1 AND ((VersionNT &gt;= 1000) OR (WINDOWS_BUILD &gt;= 10240))"
         Message="MP Mix Manager supports Windows 10 and Windows 11 only." />
 
+    <!--
+      Git Bash and Python are not an install-time launch condition. A clean
+      machine must still finish installing: manager.ps1 then offers a
+      user-scope winget install of Git.Git and Python.Python.3.12. The x86
+      MSI build drops manager.exe, which is an x64 binary.
+    -->
+
     <MediaTemplate EmbedCab="yes" />
+
+    <!-- Add/Remove Programs and the Start Menu shortcut use the Sensorium icon. -->
+    <Icon Id="SensoriumIcon" SourceFile="$(var.MpRoot)\assets\MP_Mix_Manager_Icon_Sensorium.ico" />
+    <Property Id="ARPPRODUCTICON" Value="SensoriumIcon" />
 
     <Feature Id="MainFeature" Title="MP Mix Manager" Level="1" Display="expand">
       <ComponentGroupRef Id="PayloadGroup" />
@@ -86,7 +97,8 @@
             Name="MP Mix Manager"
             Description="Launch MP Mix Manager"
             Target="[INSTALLFOLDER]manager.bat"
-            WorkingDirectory="INSTALLFOLDER" />
+            WorkingDirectory="INSTALLFOLDER"
+            Icon="SensoriumIcon" />
         <RemoveFolder Id="RemoveStartMenuFolder" On="uninstall" />
         <RegistryValue
             Root="HKCU"
@@ -97,6 +109,29 @@
             KeyPath="yes" />
       </Component>
     </DirectoryRef>
+
+    <!--
+      A per-machine MSI uninstall only removes the Start Menu folder. The tray
+      and Web Companion Startup entries, desktop shortcuts, scheduled tasks,
+      Windows Terminal fragment and firewall rule are per-user and would
+      otherwise survive. Run the cleanup as SYSTEM so it can enumerate every
+      profile; Return="ignore" keeps a cleanup failure from failing the
+      uninstall itself.
+    -->
+    <CustomAction
+        Id="MpWindowsCleanup"
+        Directory="INSTALLFOLDER"
+        Execute="deferred"
+        Impersonate="no"
+        Return="ignore"
+        ExeCommand="&quot;[SystemFolder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]scripts\windows_msi_cleanup.ps1&quot;" />
+
+    <InstallExecuteSequence>
+      <Custom
+          Action="MpWindowsCleanup"
+          Before="RemoveFiles"
+          Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
 
   </Package>
 </Wix>

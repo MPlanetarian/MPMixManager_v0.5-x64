@@ -359,6 +359,28 @@ THEMES: Dict[str, Dict[str, Any]] = {
         "eq_bar": "#5c2400",
         "eq_peak": "#263d00",
     },
+    "sensorium_reimagined": {
+        "id": "sensorium_reimagined",
+        "name": "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)",
+        "bg": "#f4e8dc",
+        "card_bg": "rgba(255, 248, 242, 0.92)",
+        "card_border": "rgba(36, 18, 16, 0.28)",
+        "card_shadow": "0 14px 40px rgba(36, 18, 16, 0.16)",
+        "text_main": "#241210",
+        "text_dim": "#6a534c",
+        "accent_primary": "#ff7a18",
+        "accent_secondary": "#c8ff3d",
+        "accent_tertiary": "#00d2dc",
+        "accent_crimson": "#ba2476",
+        "header_gradient": "linear-gradient(135deg, #f4e8dc 0%, #ecb0c6 40%, #96dce4 100%)",
+        "btn_gradient": "linear-gradient(135deg, #ff7a18, #c8ff3d)",
+        "btn_shadow": "0 4px 16px rgba(36, 18, 16, 0.22)",
+        "progress_fill": "linear-gradient(90deg, #ff7a18, #c8ff3d, #00d2dc, #ba2476)",
+        "badge_bg": "rgba(36, 18, 16, 0.10)",
+        "badge_color": "#241210",
+        "eq_bar": "#12308c",
+        "eq_peak": "#ba2476",
+    },
     "ms_windows_95_gui": {
         "id": "ms_windows_95_gui",
         "name": "MS Windows 95 GUI (Nostalgia Theme)",
@@ -413,6 +435,10 @@ THEME_ALIASES: Dict[str, str] = {
     "sensorium": "sensorium",
     "sensorium_interface": "sensorium",
     "sensorium interface": "sensorium",
+    "sensorium_reimagined": "sensorium_reimagined",
+    "sensorium reimagined": "sensorium_reimagined",
+    "dreamworlds reimagined": "sensorium_reimagined",
+    "mplanetarians sensorium interface [dreamworlds reimagined] (new theme)": "sensorium_reimagined",
     "dynamic_rainbow_liquid_glass": "dynamic_rainbow_liquid_glass",
     "dynamic_liquid_glass_rainbow": "dynamic_rainbow_liquid_glass",
     "dynamic_rainbow": "dynamic_rainbow_liquid_glass",
@@ -5587,6 +5613,36 @@ def render_html_page(theme: Dict[str, Any]) -> str:
     # Filtering <body> itself re-rasterises every glyph and is what used to
     # freeze the dashboard. Accents, borders, buttons and the wash all read the
     # one variable, so the chrome changes colour without a page-sized filter.
+    sensorium_anim_css = """
+        @property --sensorium-bg {
+            syntax: "<color>";
+            inherits: true;
+            initial-value: #f4e8dc;
+        }
+        @property --sensorium-ink {
+            syntax: "<color>";
+            inherits: true;
+            initial-value: #241210;
+        }
+        /* Eight minutes. The first stretch holds the readable pearl and
+           charcoal, then the page walks the Sensorium cover. */
+        @keyframes sensoriumDrift {
+            0%, 12.5% { --sensorium-bg: #f4e8dc; --sensorium-ink: #241210; }
+            25% { --sensorium-bg: #ecb0c6; --sensorium-ink: #300c1c; }
+            37.5% { --sensorium-bg: #d6e456; --sensorium-ink: #1c2408; }
+            50% { --sensorium-bg: #96dce4; --sensorium-ink: #082028; }
+            62.5% { --sensorium-bg: #162a6e; --sensorium-ink: #f4ece4; }
+            75% { --sensorium-bg: #e68024; --sensorium-ink: #281004; }
+            87.5% { --sensorium-bg: #ba2476; --sensorium-ink: #fff0f6; }
+            100% { --sensorium-bg: #f4e8dc; --sensorium-ink: #241210; }
+        }
+        body.sensorium-reimagined-active {
+            --bg: var(--sensorium-bg);
+            --text-main: var(--sensorium-ink);
+            --text-dim: var(--sensorium-ink);
+            animation: sensoriumDrift 480s linear infinite;
+        }
+    """
     rainbow_anim_css = """
         @property --rainbow-hue {
             syntax: "<number>";
@@ -5742,6 +5798,7 @@ def render_html_page(theme: Dict[str, Any]) -> str:
             --eq-peak: {t['eq_peak']};
             --rainbow-hue: 272;
         }}
+        {sensorium_anim_css}
         {rainbow_anim_css}
         * {{
             box-sizing: border-box;
@@ -7388,7 +7445,7 @@ def render_html_page(theme: Dict[str, Any]) -> str:
         }}
     </style>
 </head>
-<body class="{'dynamic-rainbow-glass-active' if t.get('is_dynamic_rainbow') else ''}">
+<body class="{'dynamic-rainbow-glass-active' if t.get('is_dynamic_rainbow') else ''}{' sensorium-reimagined-active' if t.get('id') == 'sensorium_reimagined' else ''}">
     <!-- Hue wash for Dynamic Liquid Glass. Hidden until that theme is on.
          A ::before cannot sit above the body's opaque background on iOS. -->
     <div id="rainbowWash" aria-hidden="true"></div>
@@ -8865,6 +8922,7 @@ def render_html_page(theme: Dict[str, Any]) -> str:
             r.style.setProperty('--badge-color', th.badge_color);
             r.style.setProperty('--eq-bar', th.eq_bar);
             r.style.setProperty('--eq-peak', th.eq_peak);
+            document.body.classList.toggle('sensorium-reimagined-active', th.id === 'sensorium_reimagined');
             syncRainbowDrive();
         }}
 

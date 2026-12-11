@@ -47,15 +47,26 @@ class TestLabels(unittest.TestCase):
 
 
 class TestPlatformCase(unittest.TestCase):
-    def test_only_linux_is_wired(self):
-        self.assertEqual(set(web._TOGGLE_CASES), {"Linux"})
+    def test_linux_and_windows_are_wired(self):
+        self.assertEqual(set(web._TOGGLE_CASES), {"Linux", "Windows"})
 
-    def test_darwin_and_windows_are_rejected(self):
-        for name in ("Darwin", "Windows", "FreeBSD"):
+    def test_other_platforms_are_rejected(self):
+        for name in ("Darwin", "FreeBSD"):
             with patch.object(web, "companion_running", return_value=False):
                 result = web.toggle_companion(name)
             self.assertFalse(result["supported"], name)
             self.assertEqual(result["action"], "unsupported", name)
+
+    def test_windows_toggle_uses_the_batch_launcher(self):
+        from pathlib import Path
+        with patch.object(web, "_windows_companion_launcher", return_value=Path("launch_web_companion.bat")), \
+             patch.object(web, "companion_running", side_effect=[False, False, True]), \
+             patch.object(web, "_run") as run:
+            result = web.toggle_companion("Windows")
+        self.assertTrue(result["supported"])
+        self.assertTrue(result["running"])
+        self.assertEqual(result["action"], "start")
+        run.assert_called_once()
 
     @unittest.skipUnless(__import__("sys").platform.startswith("linux"),
                          "this assertion describes the Linux tray case")

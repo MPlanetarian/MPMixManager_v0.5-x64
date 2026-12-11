@@ -931,6 +931,14 @@ function Start-MpUpdate {
         Write-MpTrayLog "update: updater script missing"
         return
     }
+    if (-not (Test-Path -LiteralPath (Join-Path $Root ".git"))) {
+        # The MSI install has no Git checkout. Running update_manager.sh there
+        # used to print "not a git repository", exit 0, and let the tray claim
+        # a successful update. Say what actually happened.
+        Show-MpNotice -Title "Update MP Mix Manager" -Message "This copy was installed with the MSI and has no Git update source. Download and run the latest MP Mix Manager installer instead."
+        Write-MpTrayLog "update: no .git in $Root; MSI copy cannot self-update"
+        return
+    }
     $bash = Get-MpBash
     if (-not $bash) {
         Show-MpNotice -Title "Update MP Mix Manager" -Message "No Bash environment was found for the update."
@@ -990,7 +998,8 @@ function Start-MpUpdate {
                 if ($proc.ExitCode -eq 0) {
                     $State.Ok = $true
                 } else {
-                    $State.Error = "The updater exited with code $($proc.ExitCode)."
+                    $tail = (($text -split "`n") | Where-Object { $_.Trim() } | Select-Object -Last 6) -join " "
+                    $State.Error = "The updater exited with code $($proc.ExitCode). $tail"
                 }
             } catch {
                 $State.Error = "$($_.Exception.Message)"
@@ -1076,8 +1085,29 @@ function Get-MpCompanionPort {
     return $port
 }
 
+function Get-MpCompanionHost {
+    $hostName = "127.0.0.1"
+    $config = Join-Path $Root "config.env"
+    if (-not (Test-Path -LiteralPath $config)) {
+        $config = Join-Path $env:USERPROFILE ".config\mix-manager\config.env"
+    }
+    if (Test-Path -LiteralPath $config) {
+        foreach ($line in Get-Content -LiteralPath $config -ErrorAction SilentlyContinue) {
+            if ($line -match '^\s*WEB_COMPANION_HOST\s*=\s*"?([^"\s]+)"?') {
+                $hostName = $Matches[1].Trim()
+                break
+            }
+        }
+    }
+    return $hostName
+}
+
 function Get-MpCompanionUrl {
     $port = Get-MpCompanionPort
+    $bind = Get-MpCompanionHost
+    if ($bind -eq "127.0.0.1" -or $bind -eq "localhost" -or $bind -eq "::1") {
+        return "http://localhost:$port"
+    }
     $lan = ""
     try {
         $lan = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |

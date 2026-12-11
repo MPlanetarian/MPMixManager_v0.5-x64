@@ -204,6 +204,16 @@ class IntegrationCleanup(unittest.TestCase):
             self.assertFalse((startup / name).exists())
         self.assertTrue((startup / "Something Else.lnk").is_file())
 
+    def test_windows_integration_marker_is_removed(self):
+        marker = self.config / ".windows_integration"
+        _write(marker, r"C:\Program Files\MP Mix Manager")
+
+        integration.remove_config_integration(
+            self.home, dry_run=False, printer=self._print
+        )
+
+        self.assertFalse(marker.exists())
+
     def test_dry_run_keeps_everything(self):
         _write(self._unit("mp-web-companion.service"), "[Unit]\n")
         _write(self.home / ".local/share/icons/hicolor/256x256/apps/mp_liquid_glass_icon.png")

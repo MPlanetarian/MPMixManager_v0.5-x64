@@ -2,7 +2,17 @@
   <img src="MP_SAMPLES/The_Orbits_of_Planets_Dreamworlds_Cover.png" width="600" alt="The Orbits of Planets (Cosmic Dreamworlds Remake) — release theme track cover for MP Mix Manager 0.5 (Sensorium)">
 </p>
 
-MP Mix Manager 0.5.5 by Dreamworlds Productions (MPlanetarian) - [Sensorium Release - HOT FIX] - Page Last Updated: 4th of December 2026
+**"Those who do not Quit are never Defeated..."**
+
+## Welcome to the Sensorium Interface (4.44444443555556e17) - MP Mix Manager (Sensorium) - [Release Date: 11-12-2026]
+
+The Sensorium Interface is a Portal in to a New Dimension of Audio Workflow, Mix Management & Music Listening Experiences with Active 3D Music Visualisation & Advanced Intelligence Audio Software Sub Systems. Press 'C' to Change the Theme, Look for the Transparency bar at the bottom of the Liquid Windows, Enable Shuffle Mode by Pressing 'S', Setup Music Folders & Mix Archive Folders First, Update the Manager, read the README.MD, Ask your AI Asisstant how to use it if you get stuck. Press 'E' to change the equaliser, press 'W' to open a Pure Liquid Glass Window and then press 'R' to turn it in to a Dyanmic Rainbow, set your theme to Dyanmic Liquid Glass Raimbow, Open all MP Apps and watch them all Dance in Harmonic Colours, Finally set your Equaliser to the Stream of Frequency Visualizer Effect by pressing 'E'. Open Multiple MP Visualization windows by pressing Z, Turn on and off Visualization by pressing the Visualization button in MP Liquid Player, Open MP Gui press G, open MP Liquid Player press L, Change MP Audio Player Size Mode by pressing 'M', inspect the Audio Track by pressing I, Open the file location of track by pressing 'F', Update the MP Mix Manager (Old Command) - ./Mix_Archive_Manager.sh (Original).
+
+<p align="center">
+  <img src="assets/MP_Mix_Manager_Icon_Sensorium.PNG" width="600" alt="Sensorium Interface artwork — MP Mix Manager (Sensorium) — release date 11-12-2026">
+</p>
+
+MP Mix Manager 0.5.5 by Dreamworlds Productions (MPlanetarian) - [Sensorium Release - HOT FIX] - Page Last Updated: 11th of December 2026
 
 > [!IMPORTANT]
 > ## 🎉 MP Mix Manager 0.5.5 (Sensorium) — HOT FIX — [Dreamworlds Productions / MPlanetarian] — Stable Release: Mac, Windows 10/11, Linux 7.x (Ubuntu, Fedora, Bazzite, SuSE, Arch), FreeBSD, Raspberry Pi
@@ -93,11 +103,11 @@ MP Mix Manager 0.5.5 by Dreamworlds Productions (MPlanetarian) - [Sensorium Rele
 
 # MP Mix Manager 0.5.5 Stable (Sensorium) by Dreamworlds Productions (MPlanetarian)
 
-> 📅 **Last Updated:** December 4, 2026 • **Latest Release:** `v0.5.5 Stable (Sensorium)` — released **December 2, 2026** (hot-fix release)
+> 📅 **Last Updated:** December 11, 2026 • **Latest Release:** `v0.5.5 Stable (Sensorium)` — released **December 2, 2026** (hot-fix release)
 >
-> ✍️ **Last edited by MPlanetarian on 4th of December 2026**
+> ✍️ **Last edited by MPlanetarian on 11th of December 2026**
 
-[![Last Updated](https://img.shields.io/badge/Last%20Updated-December%204%2C%202026-brightgreen.svg)]()
+[![Last Updated](https://img.shields.io/badge/Last%20Updated-December%2011%2C%202026-brightgreen.svg)]()
 [![Version](https://img.shields.io/badge/Version-0.5.5%20Stable%20(Sensorium)-f72585.svg)](VERSION)
 [![Liquid Glass Player](https://img.shields.io/badge/Liquid%20Glass%20Player-OpenGL%20%7C%20Vulkan%20%7C%20Metal-00f0ff.svg)](MP_Audio_Player_Liquid_Glass_OpenGL.py)
 [![MP Liquid Visualizer](https://img.shields.io/badge/MP%20Liquid%20Visualizer-Vulkan%20%7C%20OpenGL%203D%20Audio--Reactive-ff007f.svg)](MP_Liquid_Visualizer.py)
@@ -1581,8 +1591,10 @@ brew install --cask vlc audacity strawberry musicbrainz-picard gimp reaper fooba
 ### 3. Microsoft Windows 10 & Microsoft Windows 11 (x64)
 
 #### Prerequisites
-MP Mix Archive Manager runs on Windows through **WSL2**, or as the native `MP_Mix_Manager.exe` console:
+MP Mix Archive Manager runs on Windows through **Git for Windows (Git Bash)** or **WSL2**. The bundled `manager.exe` / `MP_Mix_Manager.exe` is a native launcher, not a replacement for Bash: it finds and starts Git Bash or WSL. The MSI installs neither.
 
+- **Git for Windows** (recommended; includes Git Bash): `winget install --id Git.Git -e --source winget`
+- **Python 3.10-3.13** (64-bit): `winget install --id Python.Python.3.12 -e --source winget`
 - **Windows Terminal**: Built-in on Windows 11; available via Microsoft Store on Windows 10.
 
 Install recommended utilities using `winget` in PowerShell:
@@ -1590,9 +1602,9 @@ Install recommended utilities using `winget` in PowerShell:
 winget install Gyan.FFmpeg Rclone.Rclone jqlang.jq
 winget install VideoLAN.VLC
 ```
-Download and install MP Mix Manager 0.5.5 (GitHub only):
+Install MP Mix Manager 0.5.5 from the MSI, or clone and run the launcher:
 1. `git clone https://github.com/MPlanetarian/MPMixManager_v0.5-x64.git "MP Mix Manager"`
-2. Run `MP_Mix_Manager.exe`.
+2. Run `manager.bat` (Git Bash) or `manager.exe`.
 
 Starter tip: configure your Mix Archive and Music Folders first.
 
@@ -1621,20 +1633,20 @@ Play Music Folders using MP Audio Player
 Note: If you plan to clone it into `C:\Program Files`, run it as Administrator (right-click → **Run as administrator**).
 
 #### Running MP Mix Manager on Microsoft Windows 10 / 11 (x64)
--  **Double-click `MP_Mix_Manager.exe`** (native 64-bit Windows console executable).
-
-- Or run inside PowerShell:
+-  **Double-click the Start Menu / Desktop shortcut**, which runs `manager.bat`.
+-  Or double-click `MP_Mix_Manager.exe` / `manager.exe` (native 64-bit launcher; it still needs Git Bash or WSL2).
+-  Or run inside PowerShell:
   ```powershell
   manager.ps1
   ```
 ---
 
-- **Git for Windows (Experimental)**: Download from [https://git-scm.com/download/win](https://git-scm.com/download/win).
-
-Note: MP Mix Manager with Git Bash on Windows 10/11 is currently experimental (unsupported).
-If you want to try it, run `manager.sh` using Git Bash.
+- **Git for Windows** is the supported Windows shell. It is not experimental: the MSI's shortcut and `manager.exe` both use it. Download from [https://git-scm.com/download/win](https://git-scm.com/download/win), or install with `winget install --id Git.Git -e --source winget`.
+- **WSL2** is the alternative if you prefer a Linux environment; set it up with `wsl --install` and install a distribution.
 
 MP Liquid Glass Player runs on Windows 10 and 11. `launch_liquid_glass.bat` starts the OpenGL host. After the window loads, drag the top strip or the outer bezel, or hold Alt or the Windows key. The console follows. The glass theme shows through that console, and the scrollbar stays hidden. `./install.sh` puts **MP Liquid Player**, **MP Mix Manager**, **MP Gui**, **MP Liquid Visualizer** and now **MP Liquid Mixer** on the signed-in user's Desktop and Start Menu, and keeps the tray icon on the taskbar.
+
+Repairing the Windows shortcuts, tray and Startup entries is now deliberate rather than a side effect of every launch: the launcher records the install path and version after the first integration pass. To recreate them on demand, set `MP_FORCE_INTEGRATION=1` before launching, or delete `%USERPROFILE%\.config\mix-manager\.windows_integration` and start the manager again.
 
 #### MP Liquid Mixer on Windows 10 & 11
 

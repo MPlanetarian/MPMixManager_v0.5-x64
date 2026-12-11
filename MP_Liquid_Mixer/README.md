@@ -1,10 +1,10 @@
-# MP Liquid Mixer 0.0.2
+# MP Liquid Mixer 0.0.1
 
 A full-screen, liquid-glass DJ mixer built from the **MP Liquid Player**. Four
 real player engines feed a four-channel mixer with a crossfader, and the MP
 Liquid Visualizer runs behind the whole surface.
 
-> **Status: 0.0.2.** One 1920x1080 (or 4K) full-screen window. All four
+> **Status: 0.0.1.** One 1920x1080 (or 4K) full-screen window. All four
 > channels - **A, B, C and D** - have their own engine, fader, EQ, filter knob,
 > effect insert and level meter. The two playlist windows each switch between a
 > pair of decks (left: A/C, right: B/D), so two windows reach all four channels.
@@ -486,7 +486,7 @@ side: the Favorites toggle and the per-channel insert effect.
 
 ---
 
-## Known limits (0.0.2)
+## Known limits (0.0.1)
 
 - The four engines all play through the master output (or the monitor output
   for a cued deck). External mode sets every deck to unity; it does not route

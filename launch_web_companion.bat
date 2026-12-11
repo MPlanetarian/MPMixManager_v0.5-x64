@@ -88,10 +88,11 @@ if /I "%ACTION%"=="status" (
 )
 
 rem --- host / port ------------------------------------------------------------
-rem Mirror scripts/mix_web_companion.sh: source config.env when present, then
-rem default the host to 0.0.0.0 so the phone/tablet dashboard works on the LAN
-rem exactly as it does on Linux and macOS. (The bare Python default is
-rem loopback; the wrapper is what opts into LAN, and Windows has no wrapper.)
+rem Mirror scripts/mix_web_companion.sh: source config.env when present. The
+rem Python default is loopback; this wrapper must not force 0.0.0.0, because
+rem that exposed the unauthenticated dashboard to every network the laptop
+rem joined. A user who wants phone/tablet access sets WEB_COMPANION_HOST to
+rem 0.0.0.0 (or a LAN address) in config.env and accepts that choice.
 if exist "%BASE_DIR%\config.env" (
     for /f "usebackq tokens=1,* delims==" %%A in ("%BASE_DIR%\config.env") do (
         set "_mpk=%%A"
@@ -108,7 +109,7 @@ if exist "%BASE_DIR%\config.env" (
         )
     )
 )
-if not defined WEB_COMPANION_HOST set "WEB_COMPANION_HOST=0.0.0.0"
+if not defined WEB_COMPANION_HOST set "WEB_COMPANION_HOST=127.0.0.1"
 if not defined WEB_COMPANION_PORT set "WEB_COMPANION_PORT=8888"
 
 set "COMPANION_ARGS=--host %WEB_COMPANION_HOST% --port %WEB_COMPANION_PORT%"

@@ -12,7 +12,36 @@
 #
 # Closing this window stops playback and closes the MP Liquid Visualizer,
 # even when the Liquid Player window is still open.
+#
+#   MP_Gui.sh --help
+#   MP_Gui.sh --keep-theme
+#   MP_Gui.sh --theme NAME
+#   MP_Gui.sh --no-visualizer
 # ==============================================================================
+
+# Help has to win before theme writes, the tray, and the Liquid Glass host.
+# Sourced helpers keep their own arguments; only a direct launch prints this.
+case "$0" in
+    *MP_Gui.sh|*MP_Gui)
+        for _arg in "$@"; do
+            case "$_arg" in
+                -h|--help)
+                    cat <<'EOF'
+MP Mix Manager GUI
+
+Usage: MP_Gui.sh [--keep-theme] [--theme NAME] [--no-visualizer]
+
+  --keep-theme       Leave ~/.config/mix-manager/theme unchanged
+  --theme NAME       Write NAME as the shared theme, then open the window
+  --no-visualizer    Do not start the background visualizer
+  -h, --help         Show this help and exit
+EOF
+                    exit 0
+                    ;;
+            esac
+        done
+        ;;
+esac
 
 _RESOLVED_SRC="${BASH_SOURCE[0]}"
 while [ -h "$_RESOLVED_SRC" ]; do

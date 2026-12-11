@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,12 +28,20 @@ BASH_BIN = find_bash()
 
 
 def run_bash(script: str) -> subprocess.CompletedProcess:
+    env = os.environ.copy()
+    # The manager exports MP_PY_BIN after resolving a real interpreter. The
+    # test evaluates the extracted function instead of starting the manager,
+    # so give it the same contract; otherwise bare `python3` is the Microsoft
+    # Store stub on a clean Windows host.
+    env["MP_PY_BIN"] = sys.executable
+    env["MP_PYTHON"] = sys.executable
     return subprocess.run(
         [BASH_BIN, "-c", script],
         cwd=str(BASE_DIR),
         capture_output=True,
         text=True,
         check=True,
+        env=env,
     )
 
 
@@ -146,6 +155,74 @@ class TestStartupAutoplayAlreadyPlaying(unittest.TestCase):
             self.assertIn(f"PLAYED_FILE={mix_file.as_posix()}", res.stdout)
             self.assertIn("SEEK_POS=142.5", res.stdout)
             self.assertIn("Resumed playback: previous_mix.flac at 02:22 (MP Audio Player)", res.stdout)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_resume_calls_mp_py_bin_instead_of_python3(self):
+        """Startup resume must invoke the resolved interpreter, not the Store alias."""
+        tmp = tempfile.mkdtemp(prefix="mp_autoplay_")
+        try:
+            state_dir = Path(tmp) / ".config" / "mix-manager"
+            state_dir.mkdir(parents=True)
+            # The function only asks the interpreter for a resume line when a
+            # saved state file exists. The fake below supplies the line; this
+            # file just selects the branch under test.
+            (state_dir / "playback_resume.json").write_text("{}", encoding="utf-8")
+            mix_file = Path(tmp) / "previous_mix.flac"
+            mix_file.write_text("dummy audio")
+            home = tmp.replace("\\", "/")
+            if len(home) >= 2 and home[1] == ":":
+                home = "/" + home[0].lower() + home[2:]
+            mix_unix = str(mix_file).replace("\\", "/")
+            if len(mix_unix) >= 2 and mix_unix[1] == ":":
+                mix_unix = "/" + mix_unix[0].lower() + mix_unix[2:]
+            fake = Path(tmp) / "fake-py"
+            fake.write_text(
+                "#!/usr/bin/env bash\n"
+                "printf '%s\\n' called >> \"$HOME/py.log\"\n"
+                "printf '%s\\n' \"$MP_RESUME_LINE\"\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            script = f"""
+            set -e
+            export HOME="{home}"
+            export PATH="/usr/bin:/bin"
+            unset -f python3 2>/dev/null || true
+            chmod +x "$HOME/fake-py"
+            export MP_PY_BIN="$HOME/fake-py"
+            export MP_RESUME_LINE="{mix_unix}"$'\t'"142.5"$'\t'"3600"$'\t'"mp_audio_player"$'\t'"MIX_ARCHIVE"
+            eval "$(sed -n '/^execute_startup_autoplay() {{/,/^}}/p' Mix_Archive_Manager.sh)"
+            AUTO_PLAY_ON_STARTUP="true"
+            AUTO_SHOW_COVER_ON_STARTUP="false"
+            AUTO_PLAY_YOUTUBE_ON_STARTUP="false"
+            DEFAULT_AUDIO_PLAYER="mp_audio_player"
+            PLAY_CALLED=0
+            play_audio_file() {{ PLAY_CALLED=1; }}
+            is_remote_or_cloud_path() {{ return 1; }}
+            align_mix_windows_on_screen() {{ :; }}
+            get_mp_audio_player_track_info() {{ return 1; }}
+            get_audacious_track_info() {{ return 1; }}
+            get_strawberry_track_info() {{ return 1; }}
+            get_cliamp_track_info() {{ return 1; }}
+            detect_currently_playing_mix() {{ return 1; }}
+            execute_startup_autoplay
+            echo "PLAY_CALLED=$PLAY_CALLED"
+            echo "LOG=$(cat "$HOME/py.log")"
+            """
+            env = os.environ.copy()
+            env.pop("MP_PY_BIN", None)
+            env.pop("MP_PYTHON", None)
+            res = subprocess.run(
+                [BASH_BIN, "-c", script],
+                cwd=str(BASE_DIR),
+                capture_output=True,
+                text=True,
+                check=True,
+                env=env,
+            )
+            self.assertIn("PLAY_CALLED=1", res.stdout)
+            self.assertIn("LOG=called", res.stdout)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
