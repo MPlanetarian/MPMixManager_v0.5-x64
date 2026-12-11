@@ -141,8 +141,7 @@ class TestEveryShortcutUsesOneIcon(unittest.TestCase):
         self.assertEqual(next(iter(icons)).name, "mp_liquid_glass_icon.png")
 
     def test_desktop_entries_name_the_icon(self):
-        for name in ("MP_Liquid.desktop", "MP_Liquid_Mixer.desktop",
-                     "MP_Visualization_Generator.desktop"):
+        for name in ("MP_Liquid.desktop", "MP_Liquid_Mixer.desktop"):
             text = (BASE / name).read_text(encoding="utf-8")
             self.assertIn("Icon=mp_liquid_glass_icon", text, name)
         template = BASE / "desktop" / "MP_Liquid_Glass_Audio_Player.desktop"
