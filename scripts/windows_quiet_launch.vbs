@@ -66,8 +66,10 @@ If role = "manager" Then
     ' The tray clears MP_TRAY_MANAGER_FULLSCREEN as soon as this hand-off
     ' returns, so an environment-only flag races the child. Pass it on the
     ' command line too: manager.ps1 reads -FullScreen directly, and the
-    ' environment form stays for an older manager.ps1.
-    If shell.Environment("PROCESS")("MP_TRAY_MANAGER_FULLSCREEN") = "1" Then
+    ' environment form stays for an older manager.ps1. Do not append a second
+    ' -FullScreen when the tray already put one in `extra`: PowerShell rejects
+    ' a switch bound twice and the manager never starts.
+    If shell.Environment("PROCESS")("MP_TRAY_MANAGER_FULLSCREEN") = "1" And InStr(LCase(extra), "-fullscreen") = 0 Then
         extra = extra & " -FullScreen"
     End If
     cmd = "cmd.exe /c set MP_QUIET_LAUNCH=1&& set MP_APP_USER_MODEL_ID=" & AppIdFor(role) & "&&" & full & " " & Quote(ps) & " -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " & Quote(root & "\manager.ps1") & extra

@@ -350,6 +350,10 @@ class StreamSessionTest(unittest.TestCase):
             mock.patch.object(mwc, "CONFIG_DIR", self.tmp),
             mock.patch.object(mwc, "VOLUME_FILE", self.state),
             mock.patch.object(mwc, "build_stream_queue", return_value=self.queue),
+            # The session fixtures live in a temp directory rather than a real
+            # archive, so make that directory the configured library for the
+            # host-file containment check.
+            mock.patch.object(mwc, "_configured_stream_roots", return_value=[self.tmp]),
             mock.patch.object(mwc, "probe_duration", return_value=600.0),
         ]
         for p in self.patches:

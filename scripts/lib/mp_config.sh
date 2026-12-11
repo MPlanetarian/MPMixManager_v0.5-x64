@@ -45,6 +45,46 @@ mp_config_path() {
     return 1
 }
 
+_MP_READY_DRIVES=""
+_MP_READY_DRIVES_AT=0
+_mp_ready_drives_refresh() {
+    local now="${EPOCHSECONDS:-$(date +%s 2>/dev/null || echo 0)}"
+    [ $((now - _MP_READY_DRIVES_AT)) -lt 10 ] && return 0
+    command -v powershell.exe >/dev/null 2>&1 || return 1
+    _MP_READY_DRIVES="$(powershell.exe -NoProfile -Command \
+        '[System.IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady } | ForEach-Object { $_.Name.Substring(0,2) }' \
+        2>/dev/null | tr -d '\r' | tr 'A-Z' 'a-z' | tr '\n' ' ')"
+    _MP_READY_DRIVES_AT="$now"
+    return 0
+}
+
+# A disconnected Windows mapped drive can make `test -d W:/` block for the
+# full SMB timeout. Check the ready-drive list first, then only touch a path on
+# a drive that Windows says is ready.
+mp_dir_ready() {
+    local path="${1:-}" test_bin="" drive=""
+    [ -n "$path" ] || return 1
+    case "$path" in
+        [A-Za-z]:|\\\\*|[A-Za-z]:/*) ;;
+        *) [ -d "$path" ]; return $? ;;
+    esac
+    if [[ "$path" =~ ^([A-Za-z]): ]]; then
+        drive="${BASH_REMATCH[1],,}:"
+        if _mp_ready_drives_refresh; then
+            case " ${_MP_READY_DRIVES} " in
+                *" ${drive} "*) [ -d "$path" ]; return $? ;;
+                *) return 1 ;;
+            esac
+        fi
+    fi
+    test_bin="$(type -P test 2>/dev/null || true)"
+    if [ -n "$test_bin" ] && command -v timeout >/dev/null 2>&1; then
+        timeout 1s "$test_bin" -d "$path" 2>/dev/null
+        return $?
+    fi
+    [ -d "$path" ]
+}
+
 # Source a config file without tripping over the encodings a Windows editor
 # writes. Notepad and PowerShell save UTF-8 with a BOM and/or CRLF; `source`
 # then treats the BOM as part of the first command name:

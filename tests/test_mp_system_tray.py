@@ -1223,6 +1223,10 @@ class TestTrayVisualizerWindows(unittest.TestCase):
         self.assertIn("-WindowStyle Maximized", launcher)
         quiet = (ROOT / "scripts" / "windows_quiet_launch.vbs").read_text(encoding="utf-8")
         self.assertIn("MP_TRAY_MANAGER_FULLSCREEN", quiet)
+        # The tray already puts -FullScreen on the command line. Appending a
+        # second one makes PowerShell reject the switch before the manager
+        # starts, so the quiet launcher must detect an existing flag.
+        self.assertIn('InStr(LCase(extra), "-fullscreen") = 0', quiet)
 
     def test_the_count_is_one_python_window(self):
         source = (ROOT / "scripts" / "windows_tray.ps1").read_text(encoding="utf-8")

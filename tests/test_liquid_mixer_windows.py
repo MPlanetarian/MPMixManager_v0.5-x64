@@ -190,6 +190,10 @@ class TestTheTwoPlayerPanes(unittest.TestCase):
 
     def setUp(self):
         self.app = mixer.LiquidMixerWindows([])
+        # This class asserts the archive pane labels; the host may have music
+        # folders configured, whose normal default is MUSIC. Pin the mode so
+        # the fixture tests the labels it names.
+        self.app.library_mode = "MIX_ARCHIVE"
         self.app.canvas = MagicMock()
         self.app._w, self.app._h = 1920, 1080
         self.app._relayout(1920, 1080)
@@ -377,6 +381,14 @@ class TestEngineAndVisualizerWiring(unittest.TestCase):
         slots = mixer.mixer_effects_slots()
         for mode in ("FLANGER", "REVERB", "DELAY", "GATER", "FILTER"):
             self.assertIn(mode, slots)
+
+    def test_preset_keys_target_the_mixers_own_visualizer_tree(self):
+        source = Path(mixer.__file__).read_text(encoding="utf-8")
+        self.assertIn("_post_key_to_pid", source)
+        self.assertIn("_process_tree_pids", source)
+        self.assertIn("self._post_key_to_visualizer(char)", source)
+        # A title-only lookup was ambiguous when MP Gui had a second visualizer.
+        self.assertNotIn('_post_key_to_title("MP Liquid Visualizer", char)', source)
 
 
 class TestTheInstallerOffersTheMixerOnWindows(unittest.TestCase):

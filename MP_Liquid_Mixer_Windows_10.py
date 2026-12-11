@@ -237,6 +237,99 @@ def _post_key_to_title(title_part: str, key: str) -> bool:
         return False
 
 
+def _post_key_to_pid(pid: int, key: str, title_part: str = "MP Liquid Visualizer") -> bool:
+    """Send one key to a visible window owned by a specific process tree.
+
+    The suite can have more than one visualizer alive (for example MP Gui's
+    companion and the mixer's own). Posting to the first matching *title* let a
+    preset key land on the other window, so the visible mixer visualizer never
+    changed after the first successful press. The mixer knows its own Popen
+    PID, so target the window that process (or its venv redirector child) owns.
+    """
+    if sys.platform != "win32" or not pid:
+        return False
+    targets = _process_tree_pids(int(pid))
+    try:
+        user32 = ctypes.windll.user32
+        WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+        found: List[int] = []
+
+        def visit(hwnd, _lparam):
+            length = user32.GetWindowTextLengthW(hwnd)
+            if length <= 0 or not user32.IsWindowVisible(hwnd):
+                return True
+            owner = ctypes.c_ulong(0)
+            user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(owner))
+            if int(owner.value) not in targets:
+                return True
+            buf = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buf, length + 1)
+            if title_part.lower() in buf.value.lower():
+                found.append(int(hwnd))
+                return False
+            return True
+
+        user32.EnumWindows(WNDENUMPROC(visit), 0)
+        if not found:
+            return False
+        user32.PostMessageW(ctypes.c_void_p(found[0]), KEY_EVENT, ord(key), 0)
+        return True
+    except Exception:
+        return False
+
+
+class _ProcessEntry32W(ctypes.Structure):
+    _fields_ = [
+        ("dwSize", wintypes.DWORD),
+        ("cntUsage", wintypes.DWORD),
+        ("th32ProcessID", wintypes.DWORD),
+        ("th32DefaultHeapID", ctypes.c_size_t),
+        ("th32ModuleID", wintypes.DWORD),
+        ("cntThreads", wintypes.DWORD),
+        ("th32ParentProcessID", wintypes.DWORD),
+        ("pcPriClassBase", ctypes.c_long),
+        ("dwFlags", wintypes.DWORD),
+        ("szExeFile", wintypes.WCHAR * 260),
+    ]
+
+
+def _process_tree_pids(root_pid: int) -> set:
+    """The root PID plus every descendant (venv python.exe redirects to base)."""
+    if sys.platform != "win32" or not root_pid:
+        return {int(root_pid)} if root_pid else set()
+    tree = {int(root_pid)}
+    try:
+        kernel32 = ctypes.windll.kernel32
+        TH32CS_SNAPPROCESS = 0x00000002
+        kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_ProcessEntry32W)]
+        kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_ProcessEntry32W)]
+        snapshot = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+        if not snapshot or int(snapshot) == -1:
+            return tree
+        entry = _ProcessEntry32W()
+        entry.dwSize = ctypes.sizeof(entry)
+        parents = {}
+        try:
+            if kernel32.Process32FirstW(snapshot, ctypes.byref(entry)):
+                while True:
+                    parents[int(entry.th32ProcessID)] = int(entry.th32ParentProcessID)
+                    if not kernel32.Process32NextW(snapshot, ctypes.byref(entry)):
+                        break
+        finally:
+            kernel32.CloseHandle(snapshot)
+        changed = True
+        while changed:
+            changed = False
+            for child, parent in parents.items():
+                if parent in tree and child not in tree:
+                    tree.add(child)
+                    changed = True
+    except Exception:
+        return {int(root_pid)}
+    return tree
+
+
 # ---------------------------------------------------------------------------
 # Windows MIDI input (winmm)
 # ---------------------------------------------------------------------------
@@ -814,6 +907,20 @@ class LiquidMixerWindows:
         self._relayout(event.width, event.height)
         self._draw()
 
+    def _post_key_to_visualizer(self, key: str) -> bool:
+        """Send a preset key to this mixer's own visualizer window.
+
+        A title lookup alone is ambiguous when the suite has two visualizers
+        open. The Popen PID is authoritative; the title fallback is only for
+        the case where the mixer did not start the visualizer itself.
+        """
+        proc = self.visualizer
+        if proc is not None and proc.poll() is None:
+            # If the process is alive but the window is not ready yet, do not
+            # send the key to another visualizer window.
+            return _post_key_to_pid(proc.pid, key)
+        return _post_key_to_title("MP Liquid Visualizer", key)
+
     def _on_key(self, event) -> None:
         key = (event.keysym or "").lower()
         char = (event.char or "").lower()
@@ -889,7 +996,7 @@ class LiquidMixerWindows:
         elif key in ("up", "down", "prior", "next"):
             self._scroll_playlist(key)
         elif char in "123456789":
-            _post_key_to_title("MP Liquid Visualizer", char)
+            self._post_key_to_visualizer(char)
 
     # -- engine lifecycle -------------------------------------------------
     def _start_engines(self) -> None:

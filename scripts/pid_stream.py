@@ -17,8 +17,10 @@ The module is deliberately dependency-free and safe to poll from a render
 loop:
 
 * :class:`PidStreamSource` reads ``/proc`` directly on Linux.
-* On macOS / Windows / BSD it reports no events, so the saver falls back to
-  its normal slow river rather than stalling.
+* On Windows it uses the process snapshot API, so the same Dynamic Waves
+  screen saver responds to new processes there too.
+* On macOS / BSD it reports no events, so the saver falls back to its normal
+  slow river rather than stalling.
 * Reading ``/proc`` is a directory listing plus integer parsing — about
   0.1 ms on a busy desktop — and is rate limited to one scan per
   ``scan_interval`` seconds.
@@ -34,6 +36,7 @@ from __future__ import annotations
 import math
 import os
 import platform
+import sys
 import time
 from dataclasses import dataclass
 from typing import Optional, Set
@@ -70,13 +73,38 @@ def _pid_scan_available() -> bool:
     system = platform.system().lower()
     if system == "linux":
         return os.path.isdir("/proc")
+    if system == "windows":
+        return True
     return False
 
 
+def _read_windows_pids() -> Optional[Set[int]]:
+    """Every live PID from the Windows process snapshot API."""
+    try:
+        import ctypes
+
+        psapi = ctypes.windll.psapi
+        count = 4096
+        while count <= 262144:
+            array = (ctypes.c_ulong * count)()
+            needed = ctypes.c_ulong(0)
+            if not psapi.EnumProcesses(array, ctypes.sizeof(array), ctypes.byref(needed)):
+                return None
+            used = int(needed.value) // ctypes.sizeof(ctypes.c_ulong)
+            if used < count:
+                return {int(array[i]) for i in range(used) if array[i]}
+            count *= 2
+    except Exception:
+        return None
+    return None
+
+
 def read_pids() -> Optional[Set[int]]:
-    """Every numeric entry in ``/proc``, or ``None`` when unavailable."""
+    """Every live PID, or ``None`` when unavailable."""
     if not _pid_scan_available():
         return None
+    if sys.platform == "win32":
+        return _read_windows_pids()
     try:
         names = os.listdir("/proc")
     except OSError:

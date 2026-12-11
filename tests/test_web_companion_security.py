@@ -50,6 +50,35 @@ def _load_companion():
     return module
 
 
+class WindowsPathAndHostFilterTest(unittest.TestCase):
+    def test_git_bash_drive_path_is_native_on_windows(self):
+        if sys.platform != "win32":
+            self.skipTest("Git Bash drive spelling is a Windows concern")
+        companion = _load_companion()
+        self.assertEqual(
+            companion._local_path("/b/MIX_ARCHIVE"),
+            Path("B:/MIX_ARCHIVE"),
+        )
+        self.assertEqual(
+            companion._local_path("/c/Users/Test/Mixes"),
+            Path("C:/Users/Test/Mixes"),
+        )
+
+    def test_a_host_file_outside_the_library_is_not_followed(self):
+        companion = _load_companion()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "MIX_ARCHIVE"
+            root.mkdir()
+            inside = root / "mix.flac"
+            inside.write_bytes(b"fLaC" + b"\0" * 100)
+            outside = Path(tmp) / "MP_SAMPLES" / "sample.flac"
+            outside.parent.mkdir()
+            outside.write_bytes(b"fLaC" + b"\0" * 100)
+            with mock.patch.object(companion, "_configured_stream_roots", return_value=[root]):
+                self.assertTrue(companion._host_file_in_library(str(inside)))
+                self.assertFalse(companion._host_file_in_library(str(outside)))
+
+
 class AllowlistAccessModelTest(unittest.TestCase):
     """The companion has no password; access is gated by an opt-in CIDR list.
 

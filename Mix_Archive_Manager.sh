@@ -1379,8 +1379,11 @@ read_nav_key() {
     # ticks are picked up promptly without waiting for a keypress.
     if [[ "$read_rc" -ne 0 ]]; then
         if [[ "${_NAV_WIN_CON:-0}" -eq 1 ]]; then
-            local _win_to="0.4"
-            [ -n "${WT_SESSION:-}" ] && _win_to="0.25"
+            # Windows console input is polled; a long timeout is added to every
+            # arrow because the console does not always wake the read. Match
+            # the Linux cadence so navigation is instant and resize is still
+            # detected within 50 ms.
+            local _win_to="0.05"
             IFS= read -rsn1 -t "$_win_to" _k
             read_rc=$?
         else
@@ -1833,6 +1836,25 @@ mp_screen_terminal_pixels() {
         off|OFF|0|false|FALSE|no|NO) return 1 ;;
     esac
     [ -t 0 ] || return 1
+    # Windows Terminal and conhost do not answer TIOCGWINSZ. Ask Win32 for the
+    # console/foreground window rectangle instead; the menu layout uses this to
+    # decide whether the window really spans the detected displays.
+    case "${OS_TYPE:-}" in
+        windows|wsl)
+            if command -v powershell.exe >/dev/null 2>&1 \
+               && [ -f "$SCRIPT_DIR/scripts/windows_screen_geometry.ps1" ]; then
+                _raw="$(powershell.exe -NoProfile -ExecutionPolicy Bypass \
+                    -File "$SCRIPT_DIR/scripts/windows_screen_geometry.ps1" -Mode pixels 2>/dev/null \
+                    | tr -d '\r' | tail -n 1)"
+                if [[ "$_raw" =~ ^[0-9]+[[:space:]]+[0-9]+$ ]]; then
+                    read -r _MS_TERM_PX _MS_TERM_PY <<< "$_raw"
+                    [ "${_MS_TERM_PX:-0}" -ge 200 ] && return 0
+                fi
+                _MS_TERM_PX=0
+                _MS_TERM_PY=0
+            fi
+            ;;
+    esac
     local _py="" _raw=""
     for _py in "${MP_PY_BIN:-}" python3 python; do
         [ -n "$_py" ] || continue
@@ -1944,7 +1966,9 @@ mp_screen_query_widths() {
             ;;
         windows|wsl)
             if command -v powershell.exe >/dev/null 2>&1; then
-                powershell.exe -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { \$_.Bounds.Width }" 2>/dev/null | tr -d '\r' | awk '/^[0-9]+$/'
+                powershell.exe -NoProfile -ExecutionPolicy Bypass \
+                    -File "$SCRIPT_DIR/scripts/windows_screen_geometry.ps1" -Mode monitors 2>/dev/null \
+                    | tr -d '\r' | awk '/^[0-9]+ [0-9]+$/ { print $1 }'
                 return 0
             fi
             ;;
@@ -2003,6 +2027,14 @@ mp_screen_query_heights() {
                         }
                     }
                 '
+                return 0
+            fi
+            ;;
+        windows|wsl)
+            if command -v powershell.exe >/dev/null 2>&1; then
+                powershell.exe -NoProfile -ExecutionPolicy Bypass \
+                    -File "$SCRIPT_DIR/scripts/windows_screen_geometry.ps1" -Mode monitors 2>/dev/null \
+                    | tr -d '\r' | awk '/^[0-9]+ [0-9]+$/ { print }'
                 return 0
             fi
             ;;
@@ -2297,6 +2329,19 @@ mp_screen_span_console() {
     local _h="${_MS_GROUP_H:-0}"
     if [ "$_h" -le 0 ]; then _h="${_MS_TERM_PY:-0}"; fi
     if [ "$_h" -le 0 ]; then _h=1080; fi
+    case "${OS_TYPE:-}" in
+        windows|wsl)
+            # Windows Terminal/conhost: resize the manager window to the
+            # combined display rectangle. Title lookup finds the right window
+            # even when the console handle is a hidden ConPTY window.
+            if command -v powershell.exe >/dev/null 2>&1; then
+                powershell.exe -NoProfile -ExecutionPolicy Bypass \
+                    -File "$SCRIPT_DIR/scripts/windows_screen_geometry.ps1" \
+                    -Mode span -Width "$_w" -Height "$_h" \
+                    -Title "MP Mix Archive Manager" >/dev/null 2>&1 && return 0
+            fi
+            ;;
+    esac
     local _title="MP Mix Archive Manager"
     # Match the window that holds this shell. Konsole's PID is the manager's
     # parent, so the KWin script can ask for the exact window instead of
@@ -2406,7 +2451,7 @@ declare -F _paint_theme_background_on_load >/dev/null 2>&1 && _paint_theme_backg
 [ -z "${_LAST_SET_TITLE:-}" ] && ensure_manager_windowed
 local _menu_exit_hint="q to exit"; [ "${MP_GUI_SESSION:-0}" = "1" ] && _menu_exit_hint="q or Esc to close"; local menu_title="$1"; local menu_header="$2"; local -n _opts_ref="$3"; local cur_idx="${4:-0}"; local total_opts="${#_opts_ref[@]}"; command -v update_mp_bridge_menu &>/dev/null && update_mp_bridge_menu "${menu_title:-Main Console / Workstation Menu}" "true"; if [ "$total_opts" -eq 0 ]; then REPLY="0"; return 0; fi; local start_attempts=0; while [ "$start_attempts" -lt "$total_opts" ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then break; fi; cur_idx=$(( (cur_idx + 1) % total_opts )); ((start_attempts++)); done; local -a selectable_map=(); local s_count=0; local i; for (( i=0; i<total_opts; i++ )); do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$i]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then selectable_map[i]=$s_count; ((s_count++)); else selectable_map[i]=-1; fi; done; _find_menu_search_match() { local q="${1,,}" start="${2:-0}" dir="${3:-1}"; [ -z "$q" ] && return 0; local step=0 idx="$start"; while [ "$step" -lt "$total_opts" ]; do local ok="" ol="" oe=""; IFS='|' read -r ok ol oe <<< "${_opts_ref[$idx]}"; if [ "$ok" != "SECTION" ] && [ "$ok" != "SEP" ]; then local haystack="${ok} ${ol} ${oe}"; haystack="${haystack,,}"; if [[ "$haystack" == *"$q"* ]]; then cur_idx=$idx; return 0; fi; fi; idx=$(( (idx + dir + total_opts) % total_opts )); ((step++)); done; return 1; }; if [ ! -t 0 ]; then clear; if [ -n "$menu_title" ]; then echo -e "${BOLD}${MAGENTA}${S70}${NC}\n${BOLD}${MAGENTA}       $menu_title${NC}\n${BOLD}${MAGENTA}${S70}${NC}"; elif [ -z "$menu_title" ] && [ -z "$menu_header" ] && command -v render_main_header &>/dev/null; then update_terminal_geometry 0; render_main_header "$(( _TERM_COLS - 4 ))" >/dev/null; menu_header="${_RENDERED_MAIN_HEADER:-}"; fi; [ -n "$menu_header" ] && echo -e "$menu_header"; if get_mp_audio_player_track_info 2>/dev/null; then local st_sym="${BOLD}${GREEN}▶ PLAYING${NC}"; [ "$MP_PLAYER_STATE" = "paused" ] && st_sym="${BOLD}${YELLOW}⏸ PAUSED${NC}"; local disp_title="$MP_PLAYER_TITLE"; [ ${#disp_title} -gt 40 ] && disp_title="${disp_title:0:37}..."; local p_hdr="♫ MP AUDIO PLAYER"; [ "$MP_PLAYER_MODE" = "MUSIC" ] && p_hdr="♫ MP AUDIO PLAYER [MUSIC MODE - TRACKS]"; local p_dashes=$(( 74 - ${#p_hdr} - 4 )); [ "$p_dashes" -lt 0 ] && p_dashes=0; local p_dash_str; printf -v p_dash_str '%*s' "$p_dashes" ''; p_dash_str="${p_dash_str// /─}"; echo -e "  ${BOLD}${MAGENTA}╭── ${p_hdr} ${p_dash_str}╮${NC}"; printf "  ${BOLD}${MAGENTA}│${NC} %b  ${BOLD}${YELLOW}%-40s${NC}  ${CYAN}%s/%s${NC} ${DIM}(%2s%%)${NC} ${BOLD}${MAGENTA}│\n" "$st_sym" "$disp_title" "$MP_PLAYER_POS_FMT" "$MP_PLAYER_DUR_FMT" "${MP_PLAYER_PROGRESS_PCT%.*}"; printf "  ${BOLD}${MAGENTA}│${NC}   %b %b  %b %b\n" "${MENU_WHITE}EQ:" "${MENU_WHITE}${MP_PLAYER_MINI_EQ:-        }" "${MENU_WHITE}Controls: [Space] Toggle [L] Liquid [C] Theme [n] Next [</>] Track [p] UI [f] FM" "${NC}${BOLD}${MAGENTA}│"; echo -e "  ${BOLD}${MAGENTA}╰──────────────────────────────────────────────────────────────────────────╯${NC}"; fi; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key o_label o_extra <<< "$opt_entry"; case "$o_key" in SECTION) echo -e "\n  ${BOLD}${BLUE}─── [ $o_label ] ─────────${NC}" ;; SEP) echo -e "  ${BOLD}${BLUE}──────────────────────────────────────────────────────────────────────────${NC}" ;; *) echo -e "  ${MENU_INK}${BOLD}$o_key)${NC}${MENU_INK} $o_label $o_extra${NC}" ;; esac; done; echo ""; run_deferred_startup; read -r -p "Enter choice: " REPLY; return 0; fi; update_terminal_geometry 0; local box_w; _set_menu_box_width box_w "${_TERM_COLS:-80}"; _CURRENT_BOX_W="$box_w"; _MENU_CURSOR_LOCK=1; local header_count=0; local cached_header_block=""; local cached_header_lines=0; local overhead=4
 build_header_block() {
-header_count=0; cached_header_block=""; cached_header_lines=0; local inner_w=$(( box_w - 2 )); local text_w=$(( box_w - 4 )); local h_border; printf -v h_border '%*s' "$inner_w" ''; h_border="${h_border// /─}"; if [ -n "$menu_title" ]; then cached_header_block+="  ${BOLD}${MAGENTA}╭${h_border}╮\033[K${NC}\n"; local title_line; printf -v title_line "  ${BOLD}${MAGENTA}│ %-${text_w}s │\033[K${NC}\n" "  ${menu_title}"; cached_header_block+="$title_line"; cached_header_block+="  ${BOLD}${MAGENTA}╰${h_border}╯\033[K${NC}\n"; cached_header_lines=$((cached_header_lines + 3)); fi; if [ -z "$menu_title" ] && command -v render_main_header &>/dev/null; then render_main_header "$box_w" >/dev/null; menu_header="${_RENDERED_MAIN_HEADER:-}"; fi; if [ -n "$menu_header" ]; then local exp_hdr=""; printf -v exp_hdr "%b" "$menu_header"; exp_hdr="${exp_hdr%$'\n'}"; while IFS= read -r h_line; do cached_header_block+="${h_line}\033[K\n"; ((header_count++)); done <<< "$exp_hdr"; cached_header_lines=$((cached_header_lines + header_count)); fi; # The [Shift+A] hint is only advertised when the optional MP Harmony Agent
+header_count=0; cached_header_block=""; cached_header_lines=0; local inner_w=$(( box_w - 2 )); local text_w=$(( box_w - 4 )); local banner_right=$(( box_w + 2 )); local h_border; printf -v h_border '%*s' "$inner_w" ''; h_border="${h_border// /─}"; if [ -n "$menu_title" ]; then cached_header_block+="  ${BOLD}${MAGENTA}╭${h_border}╮\033[K${NC}\n"; local title_line; printf -v title_line "  ${BOLD}${MAGENTA}│ %-${text_w}s │\033[K${NC}\n" "  ${menu_title}"; cached_header_block+="$title_line"; cached_header_block+="  ${BOLD}${MAGENTA}╰${h_border}╯\033[K${NC}\n"; cached_header_lines=$((cached_header_lines + 3)); fi; if [ -z "$menu_title" ] && command -v render_main_header &>/dev/null; then render_main_header "$box_w" >/dev/null; menu_header="${_RENDERED_MAIN_HEADER:-}"; fi; if [ -n "$menu_header" ]; then local exp_hdr=""; printf -v exp_hdr "%b" "$menu_header"; exp_hdr="${exp_hdr%$'\n'}"; while IFS= read -r h_line; do cached_header_block+="${h_line}\033[K\n"; ((header_count++)); done <<< "$exp_hdr"; cached_header_lines=$((cached_header_lines + header_count)); fi; # The [Shift+A] hint is only advertised when the optional MP Harmony Agent
 # is installed, so no menu points at a key that cannot open anything.
 local _harmony_hint=""; if declare -F mp_harmony_agent_installed >/dev/null 2>&1 && mp_harmony_agent_installed; then _harmony_hint=", [Shift+A] MP Harmony"; fi; if [ -n "$menu_title" ]; then _append_fitted_hint "$(( box_w + 2 ))" "Use [↑/↓] Arrows to navigate, [/] to search, [Enter] to select, [G] MP Gui, [B] Bash${_harmony_hint}, [Esc] to return immediately"; else _append_fitted_hint "$(( box_w + 2 ))" "Use [↑/↓] Arrows to navigate, [/] to search, [Enter] to select, [G] MP Gui, [B] Bash${_harmony_hint}, [C] Theme, [V] Visualizer, ${_menu_exit_hint}"; fi; ((cached_header_lines++)); overhead=$((cached_header_lines + 4))
 }
@@ -2952,11 +2997,11 @@ _menu_handle_mouse() {
 cleanup_submenu_screen() {
 _menu_restore_input; _MENU_CURSOR_LOCK=0; _stop_win_cursor_hider; _nav_mouse_disable; printf '\033[?7h\033[?12h\033[?25h\033[?2026l'
 }                                            
-_MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _nav_mouse_enable; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background; _nav_mouse_apply; printf '\033[?25l\033[?12l\033[?7l'; local _mp_gui_vis_row=0 _mp_gui_vis_span_c1=0 _mp_gui_vis_span_c2=0; local _last_menu_frame=""; local typed_buffer=""; local search_mode=0; local search_query=""; local view_top=0; local last_term_lines="$_TERM_LINES"; local _MENU_FRAME_FRESH=0; local _LAST_MENU_TICK_S="${SECONDS:-0}"; local -a _menu_item_row=(); local _menu_status_row=0; local _menu_fast_ok=0; local _ARROW_HOLD=0; local _LAST_NAV_TIME="${SECONDS:-0}" _BREATH_STEP=0 _BREATH_TICK_DIV=0 _IS_BREATHING=0; local _LAST_MOUSE_AT=0 _LAST_MOUSE_IDX="" _MENU_MOUSE_ACTIVATE=0 _MENU_MOUSE_SELECTED=0; local -a _BREATH_FACTORS=(100 98 94 88 82 74 66 58 50 42 35 30 26 24 22 20 20 22 24 26 30 35 42 50 58 66 74 82 88 94 98 100); while true; do _rainbow_tick_menu; _menu_quiet_input; update_terminal_geometry 0; local cur_box_w; _set_menu_box_width cur_box_w "${_TERM_COLS:-80}"; local _draw=1; if [ "$cur_box_w" -eq "$box_w" ] && [ "$_TERM_LINES" -eq "$last_term_lines" ] && [ -n "$_last_menu_frame" ] && [ "${_MENU_FRAME_FRESH:-0}" -eq 1 ]; then _draw=0; fi; if [ "$_draw" -eq 0 ]; then printf '\033[?25l\033[?12l\033[?7l'; else if [ "$cur_box_w" -ne "$box_w" ] || [ "$_TERM_LINES" -ne "$last_term_lines" ]; then box_w="$cur_box_w"; last_term_lines="$_TERM_LINES"; _CURRENT_BOX_W="$box_w"; build_header_block; fi; if _ms_layout_panels; then _ms_render_frame; if [ "${STARTUP_AUTOPLAY_EXECUTED:-0}" -eq 0 ]; then run_deferred_startup; fi; _MENU_FRAME_FRESH=1; else local inner_w=$(( box_w - 2 )); local text_w=$(( box_w - 4 )); local h_border; printf -v h_border '%*s' "$inner_w" ''; h_border="${h_border// /─}"; local menu_rule; printf -v menu_rule '%*s' "$((inner_w + 1))" ''; menu_rule="${menu_rule// /─}"; local player_banner=""; local banner_lines=0; if get_mp_audio_player_track_info 2>/dev/null; then local st_color="$GREEN"; local st_icon="▶"; if [ "$MP_PLAYER_STATE" = "paused" ]; then st_color="$YELLOW"; st_icon="⏸"; fi; local st_low="$(printf "%s" "$MP_PLAYER_STATE" | tr "A-Z" "a-z")"; local st_sym="${BOLD}${st_color}${st_icon} ${st_low}${NC}"; local st_raw="${st_icon} ${st_low}"; if [ "${MP_PLAYER_RECORDING:-false}" = "true" ]; then st_sym+=" ${BOLD}${RED}● REC${NC}"; st_raw+=" ● REC"; fi; local p_mode_title="♫ MP AUDIO PLAYER"; [ "$MP_PLAYER_MODE" = "MUSIC" ] && p_mode_title="♫ MP AUDIO PLAYER [MUSIC MODE - TRACKS]"; local rem_dashes=$(( inner_w - ${#p_mode_title} - 4 )); [ "$rem_dashes" -lt 0 ] && rem_dashes=0; local p_top_dashes; printf -v p_top_dashes '%*s' "$rem_dashes" ''; p_top_dashes="${p_top_dashes// /─}"; player_banner+="  ${BOLD}${MAGENTA}╭── ${p_mode_title} ${p_top_dashes}╮\033[K${NC}\n"; local pos_pct_str="${MP_PLAYER_POS_FMT}/${MP_PLAYER_DUR_FMT} (${MP_PLAYER_PROGRESS_PCT%.*}%)"; local max_t_len=$(( text_w - ${#pos_pct_str} - ${#st_raw} - 4 )); [ "$max_t_len" -lt 4 ] && max_t_len=4; [ "$max_t_len" -gt "$text_w" ] && max_t_len="$text_w"; local disp_title="$MP_PLAYER_TITLE"; if [ ${#disp_title} -gt "$max_t_len" ]; then disp_title="${disp_title:0:$((max_t_len - 3))}..."; fi; local l1_left="${st_sym}  ${BOLD}${YELLOW}${disp_title}${NC}"; local l1_right="${CYAN}${MP_PLAYER_POS_FMT}/${MP_PLAYER_DUR_FMT}${NC} ${DIM}(${MP_PLAYER_PROGRESS_PCT%.*}%)${NC}"; local raw_l1_len=$(( ${#st_raw} + 2 + ${#disp_title} + ${#pos_pct_str} )); local l1_pad=$(( text_w - raw_l1_len )); if [ "$l1_pad" -lt 1 ]; then local _over=$((1 - l1_pad)); local _tlen=${#disp_title}; if [ $((_tlen - _over)) -gt 3 ]; then disp_title="${disp_title:0:$((_tlen - _over - 3))}..."; else disp_title="${disp_title:0:$(( _tlen > _over ? _tlen - _over : 0 ))}"; fi; l1_left="${st_sym}  ${BOLD}${YELLOW}${disp_title}${NC}"; raw_l1_len=$(( ${#st_raw} + 2 + ${#disp_title} + ${#pos_pct_str} )); l1_pad=$(( text_w - raw_l1_len )); [ "$l1_pad" -lt 1 ] && l1_pad=1; fi; local l1_sp
-printf -v l1_sp '%*s' "$l1_pad" ''; player_banner+="  ${BOLD}${MAGENTA}│${NC} ${l1_left}${l1_sp}${l1_right} ${BOLD}${MAGENTA}│\033[K${NC}\n"; local line2_ctrl="[Space] Toggle [M] Player [L] Liquid [G] MP Gui [X] Mixer [C] Theme [n] Next [</>] Track [p] UI [f] FM";
+_MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _nav_mouse_enable; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background; _nav_mouse_apply; printf '\033[?25l\033[?12l\033[?7l'; local _mp_gui_vis_row=0 _mp_gui_vis_span_c1=0 _mp_gui_vis_span_c2=0; local _last_menu_frame=""; local typed_buffer=""; local search_mode=0; local search_query=""; local view_top=0; local last_term_lines="$_TERM_LINES"; local _MENU_FRAME_FRESH=0; local _LAST_MENU_TICK_S="${SECONDS:-0}"; local -a _menu_item_row=(); local _menu_status_row=0; local _menu_fast_ok=0; local _ARROW_HOLD=0; local _LAST_NAV_TIME="${SECONDS:-0}" _BREATH_STEP=0 _BREATH_TICK_DIV=0 _IS_BREATHING=0; local _LAST_MOUSE_AT=0 _LAST_MOUSE_IDX="" _MENU_MOUSE_ACTIVATE=0 _MENU_MOUSE_SELECTED=0; local -a _BREATH_FACTORS=(100 98 94 88 82 74 66 58 50 42 35 30 26 24 22 20 20 22 24 26 30 35 42 50 58 66 74 82 88 94 98 100); while true; do _rainbow_tick_menu; _menu_quiet_input; update_terminal_geometry 0; local cur_box_w; _set_menu_box_width cur_box_w "${_TERM_COLS:-80}"; local _draw=1; if [ "$cur_box_w" -eq "$box_w" ] && [ "$_TERM_LINES" -eq "$last_term_lines" ] && [ -n "$_last_menu_frame" ] && [ "${_MENU_FRAME_FRESH:-0}" -eq 1 ]; then _draw=0; fi; if [ "$_draw" -eq 0 ]; then printf '\033[?25l\033[?12l\033[?7l'; else if [ "$cur_box_w" -ne "$box_w" ] || [ "$_TERM_LINES" -ne "$last_term_lines" ]; then box_w="$cur_box_w"; last_term_lines="$_TERM_LINES"; _CURRENT_BOX_W="$box_w"; build_header_block; fi; if _ms_layout_panels; then _ms_render_frame; if [ "${STARTUP_AUTOPLAY_EXECUTED:-0}" -eq 0 ]; then run_deferred_startup; fi; _MENU_FRAME_FRESH=1; else local inner_w=$(( box_w - 2 )); local text_w=$(( box_w - 4 )); local banner_right=$(( box_w + 2 )); local h_border; printf -v h_border '%*s' "$inner_w" ''; h_border="${h_border// /─}"; local menu_rule; printf -v menu_rule '%*s' "$((inner_w + 1))" ''; menu_rule="${menu_rule// /─}"; local player_banner=""; local banner_lines=0; if get_mp_audio_player_track_info 2>/dev/null; then local st_color="$GREEN"; local st_icon=">"; if [ "$MP_PLAYER_STATE" = "paused" ]; then st_color="$YELLOW"; st_icon="||"; fi; local st_low="$(printf "%s" "$MP_PLAYER_STATE" | tr "A-Z" "a-z")"; local st_sym="${BOLD}${st_color}${st_icon} ${st_low}${NC}"; local st_raw="${st_icon} ${st_low}"; if [ "${MP_PLAYER_RECORDING:-false}" = "true" ]; then st_sym+=" ${BOLD}${RED}REC${NC}"; st_raw+=" REC"; fi; local p_mode_title="MP AUDIO PLAYER"; [ "$MP_PLAYER_MODE" = "MUSIC" ] && p_mode_title="MP AUDIO PLAYER [MUSIC MODE - TRACKS]"; local rem_dashes=$(( inner_w - ${#p_mode_title} - 4 )); [ "$rem_dashes" -lt 0 ] && rem_dashes=0; local p_top_dashes; printf -v p_top_dashes '%*s' "$rem_dashes" ''; p_top_dashes="${p_top_dashes// /─}"; player_banner+="  ${BOLD}${MAGENTA}╭── ${p_mode_title} ${p_top_dashes}\033[${banner_right}G╮\033[K${NC}\n"; local pos_pct_str="${MP_PLAYER_POS_FMT}/${MP_PLAYER_DUR_FMT} (${MP_PLAYER_PROGRESS_PCT%.*}%)"; local max_t_len=$(( text_w - ${#pos_pct_str} - ${#st_raw} - 4 )); [ "$max_t_len" -lt 4 ] && max_t_len=4; [ "$max_t_len" -gt "$text_w" ] && max_t_len="$text_w"; local disp_title="$MP_PLAYER_TITLE"; if [ ${#disp_title} -gt "$max_t_len" ]; then disp_title="${disp_title:0:$((max_t_len - 3))}..."; fi; local l1_left="${st_sym}  ${BOLD}${YELLOW}${disp_title}${NC}"; local l1_right="${CYAN}${MP_PLAYER_POS_FMT}/${MP_PLAYER_DUR_FMT}${NC} ${DIM}(${MP_PLAYER_PROGRESS_PCT%.*}%)${NC}"; local raw_l1_len=$(( ${#st_raw} + 2 + ${#disp_title} + ${#pos_pct_str} )); local l1_pad=$(( text_w - raw_l1_len )); if [ "$l1_pad" -lt 1 ]; then local _over=$((1 - l1_pad)); local _tlen=${#disp_title}; if [ $((_tlen - _over)) -gt 3 ]; then disp_title="${disp_title:0:$((_tlen - _over - 3))}..."; else disp_title="${disp_title:0:$(( _tlen > _over ? _tlen - _over : 0 ))}"; fi; l1_left="${st_sym}  ${BOLD}${YELLOW}${disp_title}${NC}"; raw_l1_len=$(( ${#st_raw} + 2 + ${#disp_title} + ${#pos_pct_str} )); l1_pad=$(( text_w - raw_l1_len )); [ "$l1_pad" -lt 1 ] && l1_pad=1; fi; local l1_sp
+printf -v l1_sp '%*s' "$l1_pad" ''; player_banner+="  ${BOLD}${MAGENTA}│${NC} ${l1_left}${l1_sp}${l1_right} \033[${banner_right}G${BOLD}${MAGENTA}│\033[K${NC}\n"; local line2_ctrl="[Space] Toggle [M] Player [L] Liquid [G] MP Gui [X] Mixer [C] Theme [n] Next [</>] Track [p] UI [f] FM";
     # W opens an MP Black Glass pane at this window's size, but only inside
     # MP Gui: on a pure console W is a letter for type-to-select.
-    [ "${MP_GUI_SESSION:-0}" = "1" ] && line2_ctrl="[Space] Toggle [M] Player [L] Liquid [G] MP Gui [X] Mixer [W] Black Glass [C] Theme [n] Next [</>] Track [p] UI [f] FM"; local eq_raw="$(_mp_player_eq_field "${MP_PLAYER_MINI_EQ:-}")"; local eq_disp="${MENU_WHITE}${eq_raw}${NC}"; local l2_pad=$(( text_w - 16 - ${#eq_raw} - ${#line2_ctrl} )); if [ "$l2_pad" -lt 0 ]; then local _keep=$(( ${#line2_ctrl} + l2_pad )); [ "$_keep" -lt 0 ] && _keep=0; if [ "$_keep" -gt 3 ]; then line2_ctrl="${line2_ctrl:0:$((_keep - 3))}..."; else line2_ctrl="${line2_ctrl:0:$_keep}"; fi; l2_pad=0; fi; local l2_sp=""; [ "$l2_pad" -gt 0 ] && printf -v l2_sp '%*s' "$l2_pad" ''; player_banner+="  ${BOLD}${MAGENTA}│${NC}   ${MENU_WHITE}EQ: ${eq_raw}${l2_sp}Controls: ${line2_ctrl}${NC} ${BOLD}${MAGENTA}│\033[K${NC}\n";
+    [ "${MP_GUI_SESSION:-0}" = "1" ] && line2_ctrl="[Space] Toggle [M] Player [L] Liquid [G] MP Gui [X] Mixer [W] Black Glass [C] Theme [n] Next [</>] Track [p] UI [f] FM"; local eq_raw="$(_mp_player_eq_field "${MP_PLAYER_MINI_EQ:-}")"; eq_raw="${eq_raw//$'\u25ae'/#}"; eq_raw="${eq_raw//$'\u25af'/-}"; eq_raw="${eq_raw//$'\u25a0'/#}"; eq_raw="${eq_raw//$'\u25a1'/-}"; eq_raw="${eq_raw//$'\u25aa'/-}"; eq_raw="${eq_raw//$'\u2588'/#}"; eq_raw="${eq_raw//$'\u2591'/-}"; local eq_disp="${MENU_WHITE}${eq_raw}${NC}"; local l2_pad=$(( text_w - 16 - ${#eq_raw} - ${#line2_ctrl} )); if [ "$l2_pad" -lt 0 ]; then local _keep=$(( ${#line2_ctrl} + l2_pad )); [ "$_keep" -lt 0 ] && _keep=0; if [ "$_keep" -gt 3 ]; then line2_ctrl="${line2_ctrl:0:$((_keep - 3))}..."; else line2_ctrl="${line2_ctrl:0:$_keep}"; fi; l2_pad=0; fi; local l2_sp=""; [ "$l2_pad" -gt 0 ] && printf -v l2_sp '%*s' "$l2_pad" ''; player_banner+="  ${BOLD}${MAGENTA}│${NC}   ${MENU_WHITE}EQ: ${eq_raw}${l2_sp}Controls: ${line2_ctrl}${NC} \033[${banner_right}G${BOLD}${MAGENTA}│\033[K${NC}\n";
     # MP Gui's own Visualization button, the twin of the MP Liquid Player's
     # chip. The menu runs the same companion window behind itself, so this
     # turns that window off and back on without closing it. Only shown in
@@ -2995,7 +3040,7 @@ printf -v l1_sp '%*s' "$l1_pad" ''; player_banner+="  ${BOLD}${MAGENTA}│${NC} 
         printf -v _vis_sp '%*s' "$_vis_pad" ''
         local _vis_text="${_vis_chip}"
         [ "$_vis_show_hint" -eq 1 ] && _vis_text+="  ${_vis_hint}"
-        player_banner+="  ${BOLD}${MAGENTA}│${NC}   ${_vis_text}${_vis_sp}${BOLD}${MAGENTA}│\033[K${NC}\n"
+        player_banner+="  ${BOLD}${MAGENTA}│${NC}   ${_vis_text}${_vis_sp}\033[${banner_right}G${BOLD}${MAGENTA}│\033[K${NC}\n"
         # Row and column span of the chip, so a click can hit it like a key.
         _mp_gui_vis_row=$(( cached_header_lines + 4 ))
         _mp_gui_vis_span_c1=6
@@ -3003,7 +3048,7 @@ printf -v l1_sp '%*s' "$l1_pad" ''; player_banner+="  ${BOLD}${MAGENTA}│${NC} 
         banner_lines=5
     else
         banner_lines=4
-    fi; player_banner+="  ${BOLD}${MAGENTA}╰${h_border}╯\033[K${NC}\n"; fi; local effective_overhead=$(( overhead + banner_lines )); local max_visible=$(( _TERM_LINES - effective_overhead - 1 )); max_visible=$(( max_visible < 2 ? 2 : max_visible )); if [ "$max_visible" -ge "$total_opts" ]; then max_visible=$total_opts; view_top=0; else view_top=$(( cur_idx < view_top ? cur_idx : view_top )); view_top=$(( cur_idx >= view_top + max_visible ? cur_idx - max_visible + 1 : view_top )); view_top=$(( view_top > total_opts - max_visible ? total_opts - max_visible : view_top )); view_top=$(( view_top < 0 ? 0 : view_top )); fi; if [ "$cur_idx" -le 1 ]; then view_top=0; elif [ "$cur_idx" -gt 0 ]; then local _pk=""; IFS='|' read -r _pk _ _ <<< "${_opts_ref[$((cur_idx - 1))]}"; [ "$_pk" = "SECTION" ] && [ "$((cur_idx - 1))" -lt "$view_top" ] && view_top=$((cur_idx - 1)); fi; local view_end=$(( view_top + max_visible - 1 )); [ "$view_end" -ge "$total_opts" ] && view_end=$(( total_opts - 1 ));
+    fi; player_banner+="  ${BOLD}${MAGENTA}╰${h_border}\033[${banner_right}G╯\033[K${NC}\n"; fi; local effective_overhead=$(( overhead + banner_lines )); local max_visible=$(( _TERM_LINES - effective_overhead - 1 )); max_visible=$(( max_visible < 2 ? 2 : max_visible )); if [ "$max_visible" -ge "$total_opts" ]; then max_visible=$total_opts; view_top=0; else view_top=$(( cur_idx < view_top ? cur_idx : view_top )); view_top=$(( cur_idx >= view_top + max_visible ? cur_idx - max_visible + 1 : view_top )); view_top=$(( view_top > total_opts - max_visible ? total_opts - max_visible : view_top )); view_top=$(( view_top < 0 ? 0 : view_top )); fi; if [ "$cur_idx" -le 1 ]; then view_top=0; elif [ "$cur_idx" -gt 0 ]; then local _pk=""; IFS='|' read -r _pk _ _ <<< "${_opts_ref[$((cur_idx - 1))]}"; [ "$_pk" = "SECTION" ] && [ "$((cur_idx - 1))" -lt "$view_top" ] && view_top=$((cur_idx - 1)); fi; local view_end=$(( view_top + max_visible - 1 )); [ "$view_end" -ge "$total_opts" ] && view_end=$(( total_opts - 1 ));
     # MP Gui's portrait window is taller than this menu needs, so the footer
     # used to stop halfway down the glass and leave a strip of unused rows
     # under it. When every option already fits, the spare rows are shared out
@@ -3073,7 +3118,7 @@ printf -v l1_sp '%*s' "$l1_pad" ''; player_banner+="  ${BOLD}${MAGENTA}│${NC} 
         while [ "$_gap_n" -gt 0 ]; do frame_buf+="\033[K\n"; _menu_row=$((_menu_row + 1)); _gap_n=$((_gap_n - 1)); done
     fi;
     _menu_item_row[$idx]=$((_menu_row++)); if [ "$o_key" = "SECTION" ]; then local sec_rem=$(( inner_w - ${#o_label} - 8 )); [ "$sec_rem" -lt 4 ] && sec_rem=4; local sec_dashes; printf -v sec_dashes '%*s' "$sec_rem" ''; sec_dashes="${sec_dashes// /─}"; frame_buf+="  ${BOLD}${BLUE}─── [ ${o_label} ] ${sec_dashes}\033[K${NC}\n"; continue; elif [ "$o_key" = "SEP" ]; then frame_buf+="  ${BOLD}${BLUE}${menu_rule}\033[K${NC}\n"; continue; fi; if [ "$idx" -eq "$cur_idx" ]; then local sel_color_idx="${selectable_map[$cur_idx]:-0}"; local h_line=""; highlight_menu_line "$o_key" "$o_label" "$o_extra" "$sel_color_idx" h_line "$box_w"; frame_buf+="${h_line}\n"; else local key_formatted; printf -v key_formatted "[%2s]" "$o_key"; local key_display="${MENU_INK}${BOLD}${key_formatted}${NC}"; local label_display="${MENU_INK}${o_label}"; local extra_display=""; local _fitted_extra=""; _fitted_extra="$(_fit_menu_extra "$o_key" "$o_label" "$o_extra" "$(( box_w + 2 ))")"; [ -n "$_fitted_extra" ] && extra_display="${MENU_INK}  ${_fitted_extra}"
-frame_buf+="     ${key_display} ${label_display}${extra_display}\033[K\n"; fi; done; _menu_status_row=$((_menu_row + 2)); _menu_fast_ok=1; local remaining_below=$(( total_opts - 1 - view_end )); if [ "$remaining_below" -gt 0 ]; then frame_buf+="  ${BOLD}${YELLOW}▼  (${remaining_below} more option$([ "$remaining_below" -gt 1 ] && echo "s") below - press ↓ to scroll)\033[K${NC}\n"; else frame_buf+="\033[K\n"; fi; frame_buf+="  ${BOLD}${BLUE}${menu_rule}\033[K${NC}\n"; frame_buf+="$_status_line"; if [ "$frame_buf" != "$_last_menu_frame" ]; then _last_menu_frame="$frame_buf"; printf '\033[?25l\033[?12l\033[?7l\033[H%b\033[J\r\033[?25l' "$frame_buf"; else printf '\033[?25l\033[?12l\033[?7l'; fi; if [ "${STARTUP_AUTOPLAY_EXECUTED:-0}" -eq 0 ]; then run_deferred_startup; fi; _MENU_FRAME_FRESH=1; fi; fi; if [ "${_ARROW_HOLD:-0}" -eq 1 ]; then _defer_buffered_vertical_arrows; _ARROW_HOLD=0; fi; local key_action=""; local _mr0=""; [[ "${MP_MENU_TIMING:-0}" == "1" ]] && _mr0="$(date +%s%N)"; read_nav_key key_action; [[ "${MP_MENU_TIMING:-0}" == "1" ]] && printf 'read %s key=%s\n' "$(( ($(date +%s%N) - _mr0) / 1000000 ))" "$key_action" >> "$HOME/.config/mix-manager/menu_timing.log"; if [ "$key_action" != "TICK" ]; then _MENU_FRAME_FRESH=0; _LAST_NAV_TIME="${SECONDS:-0}"; if [ "$_IS_BREATHING" -eq 1 ]; then _IS_BREATHING=0; _BREATH_STEP=0; _BREATH_TICK_DIV=0; fi; fi; case "$key_action" in MOUSE:*) if _menu_handle_mouse "$key_action"; then if [ "${_MENU_MOUSE_ACTIVATE:-0}" -eq 1 ]; then cleanup_submenu_screen; clear; if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; elif [ -n "$typed_buffer" ]; then REPLY="$typed_buffer"; else IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; fi; return 0; fi; _MENU_FRAME_FRESH=0; fi; continue ;; MOUSE_RELEASE) continue ;; TOGGLE_FULLSCREEN) toggle_manager_fullscreen; _TERM_RESIZED=1; last_term_lines=0; _last_menu_frame=""; printf '\033[?25l\033[?12l\033[?7l'; continue ;;
+frame_buf+="     ${key_display} ${label_display}${extra_display}\033[K\n"; fi; done; _menu_status_row=$((_menu_row + 2)); _menu_fast_ok=1; local remaining_below=$(( total_opts - 1 - view_end )); if [ "$remaining_below" -gt 0 ]; then frame_buf+="  ${BOLD}${YELLOW}▼  (${remaining_below} more option$([ "$remaining_below" -gt 1 ] && echo "s") below - press ↓ to scroll)\033[K${NC}\n"; else frame_buf+="\033[K\n"; fi; frame_buf+="  ${BOLD}${BLUE}${menu_rule}\033[K${NC}\n"; frame_buf+="$_status_line"; if [ "$frame_buf" != "$_last_menu_frame" ]; then _last_menu_frame="$frame_buf"; printf '\033[?25l\033[?12l\033[?7l\033[H%b\033[J\r\033[?25l' "$frame_buf"; else printf '\033[?25l\033[?12l\033[?7l'; fi; if [ "${STARTUP_AUTOPLAY_EXECUTED:-0}" -eq 0 ]; then run_deferred_startup; fi; _MENU_FRAME_FRESH=1; fi; fi; if [ "${_ARROW_HOLD:-0}" -eq 1 ]; then if [ "${_NAV_WIN_CON:-0}" -ne 1 ]; then _defer_buffered_vertical_arrows; fi; _ARROW_HOLD=0; fi; local key_action=""; local _mr0=""; [[ "${MP_MENU_TIMING:-0}" == "1" ]] && _mr0="$(date +%s%N)"; read_nav_key key_action; [[ "${MP_MENU_TIMING:-0}" == "1" ]] && printf 'read %s key=%s\n' "$(( ($(date +%s%N) - _mr0) / 1000000 ))" "$key_action" >> "$HOME/.config/mix-manager/menu_timing.log"; if [ "$key_action" != "TICK" ]; then _MENU_FRAME_FRESH=0; _LAST_NAV_TIME="${SECONDS:-0}"; if [ "$_IS_BREATHING" -eq 1 ]; then _IS_BREATHING=0; _BREATH_STEP=0; _BREATH_TICK_DIV=0; fi; fi; case "$key_action" in MOUSE:*) if _menu_handle_mouse "$key_action"; then if [ "${_MENU_MOUSE_ACTIVATE:-0}" -eq 1 ]; then cleanup_submenu_screen; clear; if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; elif [ -n "$typed_buffer" ]; then REPLY="$typed_buffer"; else IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; fi; return 0; fi; _MENU_FRAME_FRESH=0; fi; continue ;; MOUSE_RELEASE) continue ;; TOGGLE_FULLSCREEN) toggle_manager_fullscreen; _TERM_RESIZED=1; last_term_lines=0; _last_menu_frame=""; printf '\033[?25l\033[?12l\033[?7l'; continue ;;
 
 RESIZE) 
     update_terminal_geometry 1
@@ -6011,13 +6056,13 @@ is_remote_or_cloud_path() {
 local p="$1"; [ -z "$p" ] && return 1; case "$p" in *GoogleDrive*|*google-drive*|*rclone*|*Dropbox*|*dropbox*|*iCloud*|*icloud*|*OneDrive*|*onedrive*|*Nextcloud*|*nextcloud*) return 0 ;; esac; [[ "${OS_TYPE:-}" == "windows" || "${UNAME_S:-}" =~ (MINGW|MSYS|CYGWIN) ]] && return 1; if [ "$_CACHED_REMOTE_MOUNTS_LOADED" -eq 0 ]; then _CACHED_REMOTE_MOUNTS_LOADED=1; if [ -f /proc/mounts ]; then local _mp _fst; while read -r _ _mp _fst _; do case "$_fst" in fuse.rclone|nfs|nfs4|cifs|smbfs|fuse.sshfs|davfs) _CACHED_REMOTE_MOUNTS+=("$_mp") ;; esac; done < /proc/mounts 2>/dev/null; fi; fi; local _rmp; for _rmp in "${_CACHED_REMOTE_MOUNTS[@]}"; do [[ "$p" == "$_rmp"* ]] && return 0; done; return 1
 }
 get_all_mix_archive_dirs() {
-local key="all_mix_archive_dirs"; if [[ -n "${_CACHED_ARCHIVE_DIRS[$key]}" ]]; then printf '%s\n' "${_CACHED_ARCHIVE_DIRS[$key]}"; return 0; fi; local dirs=(); local primary="${MIX_ARCHIVE_DIR:-$SCRIPT_DIR/MIX_ARCHIVE}"; if [ -n "$primary" ]; then local clean_p="${primary//\\//}"; if [[ ! "$clean_p" =~ ^[a-zA-Z]:/$ && "$clean_p" != "/" ]]; then clean_p="${clean_p%/}"; fi; if ! is_remote_or_cloud_path "$clean_p" || is_internet_connected; then dirs+=("$clean_p"); fi; fi; local raw_extras="${EXTRA_MIX_ARCHIVE_DIRS:-${MIX_ARCHIVE_DIRS:-}}"; if [ -n "$raw_extras" ]; then local item; while IFS= read -r item || [ -n "$item" ]; do [ -z "$item" ] && continue; if is_remote_or_cloud_path "$item" && ! is_internet_connected; then continue; fi; dirs+=("$item"); done < <(mp_split_extra_dirs "$raw_extras"); fi; if [ -n "${ICLOUD_PATH:-}" ] && [ -d "$ICLOUD_PATH" ]; then dirs+=("${ICLOUD_PATH%/}"); fi; if [ -n "${DROPBOX_PATH:-}" ] && [ -d "$DROPBOX_PATH" ]; then dirs+=("${DROPBOX_PATH%/}"); fi; _CACHED_ARCHIVE_DIRS[$key]=$(IFS=$'\n'; echo "${dirs[*]}"); printf '%s\n' "${_CACHED_ARCHIVE_DIRS[$key]}"
+local key="all_mix_archive_dirs"; if [[ -n "${_CACHED_ARCHIVE_DIRS[$key]}" ]]; then printf '%s\n' "${_CACHED_ARCHIVE_DIRS[$key]}"; return 0; fi; local dirs=(); local primary="${MIX_ARCHIVE_DIR:-$SCRIPT_DIR/MIX_ARCHIVE}"; if [ -n "$primary" ]; then local clean_p="${primary//\\//}"; if [[ ! "$clean_p" =~ ^[a-zA-Z]:/$ && "$clean_p" != "/" ]]; then clean_p="${clean_p%/}"; fi; if ! is_remote_or_cloud_path "$clean_p" || is_internet_connected; then if [[ "$clean_p" =~ ^[A-Za-z]:/?$ ]]; then local _proot="${clean_p%/}"; if mp_dir_ready "$_proot/MIX_ARCHIVE"; then dirs+=("$_proot/MIX_ARCHIVE"); elif mp_dir_ready "$_proot/FLAC_CONVERTED_OUTPUTS"; then dirs+=("$_proot/FLAC_CONVERTED_OUTPUTS"); fi; elif mp_dir_ready "$clean_p"; then dirs+=("$clean_p"); fi; fi; fi; local raw_extras="${EXTRA_MIX_ARCHIVE_DIRS:-${MIX_ARCHIVE_DIRS:-}}"; if [ -n "$raw_extras" ]; then local item; while IFS= read -r item || [ -n "$item" ]; do [ -z "$item" ] && continue; if is_remote_or_cloud_path "$item" && ! is_internet_connected; then continue; fi; if [[ "$item" =~ ^[A-Za-z]:/?$ ]]; then local _root="${item%/}"; if mp_dir_ready "$_root/MIX_ARCHIVE"; then dirs+=("$_root/MIX_ARCHIVE"); elif mp_dir_ready "$_root/FLAC_CONVERTED_OUTPUTS"; then dirs+=("$_root/FLAC_CONVERTED_OUTPUTS"); fi; continue; fi; mp_dir_ready "$item" || continue; dirs+=("$item"); done < <(mp_split_extra_dirs "$raw_extras"); fi; if [ -n "${ICLOUD_PATH:-}" ] && [ -d "$ICLOUD_PATH" ]; then dirs+=("${ICLOUD_PATH%/}"); fi; if [ -n "${DROPBOX_PATH:-}" ] && [ -d "$DROPBOX_PATH" ]; then dirs+=("${DROPBOX_PATH%/}"); fi; _CACHED_ARCHIVE_DIRS[$key]=$(IFS=$'\n'; echo "${dirs[*]}"); printf '%s\n' "${_CACHED_ARCHIVE_DIRS[$key]}"
 }
 get_all_flac_output_dirs() {
-if [ "${1:-}" != "--refresh" ] && [ ${#_CACHED_ALL_FLAC_OUTPUT_DIRS[@]} -gt 0 ]; then printf '%s\n' "${_CACHED_ALL_FLAC_OUTPUT_DIRS[@]}"; return 0; fi; local flac_dirs=(); local seen=(); if [ -n "${OUTPUT_DIR:-}" ] && [ -d "$OUTPUT_DIR" ]; then local clean_out="${OUTPUT_DIR%/}"; flac_dirs+=("$clean_out"); seen+=("$clean_out"); fi; while IFS= read -r adir; do [ -z "$adir" ] && continue; local clean_a="${adir%/}"; if [[ "$clean_a" =~ FLAC_CONVERTED_OUTPUTS$ ]]; then if [ -d "$clean_a" ] && [[ ! " ${seen[*]} " =~ " ${clean_a} " ]]; then seen+=("$clean_a"); flac_dirs+=("$clean_a"); fi; elif [ -d "$clean_a/FLAC_CONVERTED_OUTPUTS" ]; then local sub="$clean_a/FLAC_CONVERTED_OUTPUTS"; if [[ ! " ${seen[*]} " =~ " ${sub} " ]]; then seen+=("$sub"); flac_dirs+=("$sub"); fi; elif [ -d "$clean_a" ]; then if [[ ! " ${seen[*]} " =~ " ${clean_a} " ]]; then local has_flac=0; shopt -s nullglob nocaseglob; local test_flacs=("$clean_a"/*.flac); shopt -u nullglob nocaseglob; [ ${#test_flacs[@]} -gt 0 ] && has_flac=1; if [ "$has_flac" -eq 1 ]; then seen+=("$clean_a"); flac_dirs+=("$clean_a"); fi; fi; fi; done < <(get_all_mix_archive_dirs); _CACHED_ALL_FLAC_OUTPUT_DIRS=("${flac_dirs[@]}"); printf '%s\n' "${flac_dirs[@]}"
+if [ "${1:-}" != "--refresh" ] && [ ${#_CACHED_ALL_FLAC_OUTPUT_DIRS[@]} -gt 0 ]; then printf '%s\n' "${_CACHED_ALL_FLAC_OUTPUT_DIRS[@]}"; return 0; fi; local flac_dirs=(); local seen=(); if [ -n "${OUTPUT_DIR:-}" ] && mp_dir_ready "$OUTPUT_DIR"; then local clean_out="${OUTPUT_DIR%/}"; flac_dirs+=("$clean_out"); seen+=("$clean_out"); fi; while IFS= read -r adir; do [ -z "$adir" ] && continue; local clean_a="${adir%/}"; if [[ "$clean_a" =~ FLAC_CONVERTED_OUTPUTS$ ]]; then if mp_dir_ready "$clean_a" && [[ ! " ${seen[*]} " =~ " ${clean_a} " ]]; then seen+=("$clean_a"); flac_dirs+=("$clean_a"); fi; elif mp_dir_ready "$clean_a/FLAC_CONVERTED_OUTPUTS"; then local sub="$clean_a/FLAC_CONVERTED_OUTPUTS"; if [[ ! " ${seen[*]} " =~ " ${sub} " ]]; then seen+=("$sub"); flac_dirs+=("$sub"); fi; elif mp_dir_ready "$clean_a"; then if [[ ! " ${seen[*]} " =~ " ${clean_a} " ]]; then local has_flac=0; shopt -s nullglob nocaseglob; local test_flacs=("$clean_a"/*.flac); shopt -u nullglob nocaseglob; [ ${#test_flacs[@]} -gt 0 ] && has_flac=1; if [ "$has_flac" -eq 1 ]; then seen+=("$clean_a"); flac_dirs+=("$clean_a"); fi; fi; fi; done < <(get_all_mix_archive_dirs); _CACHED_ALL_FLAC_OUTPUT_DIRS=("${flac_dirs[@]}"); printf '%s\n' "${flac_dirs[@]}"
 }
 get_all_wav_archive_dirs() {
-if [ "${1:-}" != "--refresh" ] && [ ${#_CACHED_ALL_WAV_ARCHIVE_DIRS[@]} -gt 0 ]; then printf '%s\n' "${_CACHED_ALL_WAV_ARCHIVE_DIRS[@]}"; return 0; fi; local wav_dirs=(); local seen=(); if [ -n "${ARCHIVE_DIR:-}" ] && [ -d "$ARCHIVE_DIR" ]; then local clean_a="${ARCHIVE_DIR%/}"; wav_dirs+=("$clean_a"); seen+=("$clean_a"); fi; while IFS= read -r adir; do [ -z "$adir" ] && continue; local clean_a="${adir%/}"; if [[ "$clean_a" =~ CONVERTED_WAV_FILES$ ]]; then if [ -d "$clean_a" ] && [[ ! " ${seen[*]} " =~ " ${clean_a} " ]]; then seen+=("$clean_a"); wav_dirs+=("$clean_a"); fi; elif [ -d "$clean_a/CONVERTED_WAV_FILES" ]; then local sub="$clean_a/CONVERTED_WAV_FILES"; if [[ ! " ${seen[*]} " =~ " ${sub} " ]]; then seen+=("$sub"); wav_dirs+=("$sub"); fi; fi; done < <(get_all_mix_archive_dirs); _CACHED_ALL_WAV_ARCHIVE_DIRS=("${wav_dirs[@]}"); printf '%s\n' "${wav_dirs[@]}"
+if [ "${1:-}" != "--refresh" ] && [ ${#_CACHED_ALL_WAV_ARCHIVE_DIRS[@]} -gt 0 ]; then printf '%s\n' "${_CACHED_ALL_WAV_ARCHIVE_DIRS[@]}"; return 0; fi; local wav_dirs=(); local seen=(); if [ -n "${ARCHIVE_DIR:-}" ] && mp_dir_ready "$ARCHIVE_DIR"; then local clean_a="${ARCHIVE_DIR%/}"; wav_dirs+=("$clean_a"); seen+=("$clean_a"); fi; while IFS= read -r adir; do [ -z "$adir" ] && continue; local clean_a="${adir%/}"; if [[ "$clean_a" =~ CONVERTED_WAV_FILES$ ]]; then if mp_dir_ready "$clean_a" && [[ ! " ${seen[*]} " =~ " ${clean_a} " ]]; then seen+=("$clean_a"); wav_dirs+=("$clean_a"); fi; elif mp_dir_ready "$clean_a/CONVERTED_WAV_FILES"; then local sub="$clean_a/CONVERTED_WAV_FILES"; if [[ ! " ${seen[*]} " =~ " ${sub} " ]]; then seen+=("$sub"); wav_dirs+=("$sub"); fi; fi; done < <(get_all_mix_archive_dirs); _CACHED_ALL_WAV_ARCHIVE_DIRS=("${wav_dirs[@]}"); printf '%s\n' "${wav_dirs[@]}"
 }
 if is_mix_archive_configured && { ! is_remote_or_cloud_path "$MIX_ARCHIVE_DIR" || is_internet_connected; } && [ -d "$MIX_ARCHIVE_DIR" ]; then
     # Never die here. The archive is usually a removable or network mount, so an
@@ -9344,6 +9389,22 @@ manage_visualizer_screensaver() {
         press_enter
         return 1
     fi
+    local py="${MP_PY_BIN:-python3}"
+    local pyw="$py"
+    case "$py" in
+        *python.exe)
+            [ -f "${py%python.exe}pythonw.exe" ] && pyw="${py%python.exe}pythonw.exe"
+            ;;
+    esac
+    case "${OS_TYPE:-}" in
+        linux|macos|windows|freebsd) ;;
+        *)
+            echo -e "\n${YELLOW}The MP Visualizer screen saver is available on Linux, macOS and Windows 10/11.${NC}"
+            echo -e "${DIM}Current platform: ${OS_TYPE:-unknown}${NC}\n"
+            press_enter
+            return 1
+            ;;
+    esac
     local opts=()
     while true; do
         local idle_seconds="" dwell_seconds="" state_line="" running_line="" saver_hdr=""
@@ -9354,7 +9415,7 @@ manage_visualizer_screensaver() {
             [ -n "$state_line" ] && idle_seconds="$state_line"
             dwell_seconds="$(grep -o '"dwell": [0-9.]*' "$HOME/.config/mix-manager/visualizer_idle_saver.json" 2>/dev/null | head -1 | grep -o '[0-9.]*$' || echo "$dwell_seconds")"
         fi
-        if python3 "$saver_py" --status 2>/dev/null | grep -q RUNNING; then
+        if "$py" "$saver_py" --status 2>/dev/null | grep -q RUNNING; then
             running_line="${GREEN}● RUNNING${NC}"
         else
             running_line="${RED}○ STOPPED${NC}"
@@ -9379,12 +9440,12 @@ manage_visualizer_screensaver() {
         case "$REPLY" in
             1)
                 echo -e "\n${BOLD}${CYAN}Starting screen saver preview — press any key or move the mouse to exit...${NC}\n"
-                [ -f "$vis_py" ] && "${MP_PY_BIN:-python3}" "$vis_py" --screensaver --saver-dwell "$dwell_seconds"
+                [ -f "$vis_py" ] && "$py" "$vis_py" --screensaver --saver-dwell "$dwell_seconds"
                 press_enter
                 ;;
             2)
                 mkdir -p "$HOME/.config/mix-manager"
-                nohup python3 "$saver_py" --idle "$idle_seconds" --dwell "$dwell_seconds" \
+                nohup "$pyw" "$saver_py" --idle "$idle_seconds" --dwell "$dwell_seconds" \
                     >> "$HOME/.config/mix-manager/visualizer_idle_saver.log" 2>&1 &
                 disown
                 sleep 1
@@ -9392,11 +9453,11 @@ manage_visualizer_screensaver() {
                 sleep 1
                 ;;
             3)
-                python3 "$saver_py" --stop
+                "$py" "$saver_py" --stop
                 press_enter
                 ;;
             4)
-                python3 "$saver_py" --status
+                "$py" "$saver_py" --status
                 press_enter
                 ;;
             5)
@@ -9424,23 +9485,56 @@ manage_visualizer_screensaver() {
                 sleep 1
                 ;;
             7)
-                local autostart_dir="$HOME/.config/autostart"
-                mkdir -p "$autostart_dir"
-                cat > "$autostart_dir/mp-visualizer-screensaver.desktop" <<DESKTOP
+                if [ "${OS_TYPE:-}" = "windows" ]; then
+                    powershell.exe -NoProfile -ExecutionPolicy Bypass \
+                        -File "$SCRIPT_DIR/scripts/windows_screensaver_autostart.ps1" \
+                        -Action Install -Python "$pyw" -Script "$saver_py" \
+                        -Idle "$idle_seconds" -Dwell "$dwell_seconds" || true
+                    echo -e "\n${GREEN}✔ Windows Startup shortcut installed for the screen saver daemon.${NC}"
+                elif [ "${OS_TYPE:-}" = "macos" ]; then
+                    local plist="$HOME/Library/LaunchAgents/com.mplanetarian.mp-visualizer-screensaver.plist"
+                    mkdir -p "${plist%/*}"
+                    cat > "$plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.mplanetarian.mp-visualizer-screensaver</string>
+  <key>ProgramArguments</key><array>
+    <string>$pyw</string><string>$saver_py</string>
+    <string>--idle</string><string>$idle_seconds</string>
+    <string>--dwell</string><string>$dwell_seconds</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+</dict></plist>
+PLIST
+                    echo -e "\n${GREEN}✔ macOS login agent installed:${NC} ${plist}"
+                else
+                    local autostart_dir="$HOME/.config/autostart"
+                    mkdir -p "$autostart_dir"
+                    cat > "$autostart_dir/mp-visualizer-screensaver.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=MP Visualizer Idle Screen Saver
 Comment=Launches the MP Visualizer as a screensaver after desktop inactivity
-Exec=python3 "$saver_py" --idle ${idle_seconds} --dwell ${dwell_seconds}
+Exec="$pyw" "$saver_py" --idle ${idle_seconds} --dwell ${dwell_seconds} --saver-pools all
 Terminal=false
 X-GNOME-Autostart-enabled=true
 Categories=Graphics;
 DESKTOP
-                echo -e "\n${GREEN}✔ Autostart entry installed:${NC} ${autostart_dir}/mp-visualizer-screensaver.desktop"
+                    echo -e "\n${GREEN}✔ Autostart entry installed:${NC} ${autostart_dir}/mp-visualizer-screensaver.desktop"
+                fi
                 sleep 1
                 ;;
             8)
-                rm -f "$HOME/.config/autostart/mp-visualizer-screensaver.desktop"
+                if [ "${OS_TYPE:-}" = "windows" ]; then
+                    powershell.exe -NoProfile -ExecutionPolicy Bypass \
+                        -File "$SCRIPT_DIR/scripts/windows_screensaver_autostart.ps1" \
+                        -Action Remove >/dev/null 2>&1 || true
+                elif [ "${OS_TYPE:-}" = "macos" ]; then
+                    rm -f "$HOME/Library/LaunchAgents/com.mplanetarian.mp-visualizer-screensaver.plist"
+                else
+                    rm -f "$HOME/.config/autostart/mp-visualizer-screensaver.desktop"
+                fi
                 echo -e "\n${GREEN}✔ Autostart entry removed.${NC}"
                 sleep 1
                 ;;

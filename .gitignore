@@ -16,6 +16,9 @@ config.env
 # Runtime lock/scratch state (for example data/email_dispatch.lock)
 data/
 
+# Generated daily report PDFs/HTML (runtime output)
+EMAIL_REPORTS/
+
 # Media Archives & High-Res Content (Preserve directory structure via .gitkeep)
 FLAC_CONVERTED_OUTPUTS/*
 !FLAC_CONVERTED_OUTPUTS/.gitkeep

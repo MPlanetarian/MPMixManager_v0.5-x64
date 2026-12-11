@@ -27,26 +27,23 @@ class TestAudioPlayerBannerAlignment(unittest.TestCase):
         self.assertNotIn("text_w - raw_l1_len - 1", text)
         self.assertIn("text_w - 16 - ${#eq_raw}", text)
         self.assertIn("inner_w - ${#p_mode_title} - 4", text)
-        self.assertIn(
-            'player_banner+="  ${BOLD}${MAGENTA}╭── ${p_mode_title} ${p_top_dashes}╮\\033[K${NC}\\n"',
-            text,
-        )
-        self.assertIn(
-            'player_banner+="  ${BOLD}${MAGENTA}│${NC} ${l1_left}${l1_sp}${l1_right} ${BOLD}${MAGENTA}│\\033[K${NC}\\n"',
-            text,
-        )
-        # The EQ line uses MENU_WHITE (theme-aware ink, black on the white
-        # theme) and the raw band glyphs, not the DIM/eq_disp form.
-        self.assertIn(
-            'player_banner+="  ${BOLD}${MAGENTA}│${NC}   ${MENU_WHITE}EQ: ${eq_raw}${l2_sp}Controls: ${line2_ctrl}${NC} ${BOLD}${MAGENTA}│\\033[K${NC}\\n"',
-            text,
-        )
-        self.assertIn(
-            'player_banner+="  ${BOLD}${MAGENTA}╰${h_border}╯\\033[K${NC}\\n"',
-            text,
-        )
-        for glyph in ("╮", "│", "╯"):
-            self.assertNotIn(f"\\033[1;37m{glyph}", text)
+        # The player panel pins every right border to the same terminal
+        # column. The title and state text are ASCII so Bash's character count
+        # matches the terminal cell count; the EQ bars are normalised too.
+        self.assertIn("banner_right=$(( box_w + 2 ))", text)
+        for marker in (
+            "${p_top_dashes}\\033[${banner_right}G╮",
+            "${l1_right} \\033[${banner_right}G${BOLD}${MAGENTA}│",
+            "${line2_ctrl}${NC} \\033[${banner_right}G${BOLD}${MAGENTA}│",
+            "${_vis_text}${_vis_sp}\\033[${banner_right}G",
+            "${h_border}\\033[${banner_right}G╯",
+        ):
+            self.assertIn(marker, text)
+        self.assertIn('local st_icon=">"', text)
+        self.assertIn('st_icon="||"', text)
+        self.assertIn('p_mode_title="MP AUDIO PLAYER"', text)
+        self.assertNotIn('p_mode_title="♫', text)
+        self.assertIn("eq_raw=\"${eq_raw//$'\\u25ae'/#}\"", text)
 
     def test_banner_box_straight_right_border(self):
         """Player rows end on the header's right column. Section and footer match each other."""

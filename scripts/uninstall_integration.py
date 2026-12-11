@@ -69,7 +69,11 @@ DESKTOP_HELPER = Path(".local") / "bin" / "mp-desktop-exec"
 # Startup shortcuts. The tray is included because manager.ps1 used to recreate
 # it on every launch, so an uninstall that only removed the companion shortcut
 # always left a tray icon behind.
-WINDOWS_STARTUP_FILES = ("MP Web Companion.lnk", "MP Mix Manager Tray.lnk")
+WINDOWS_STARTUP_FILES = (
+    "MP Web Companion.lnk",
+    "MP Mix Manager Tray.lnk",
+    "MP Visualizer Screensaver.lnk",
+)
 
 # Scheduled tasks and the firewall rule windows_user_integration.ps1 creates.
 # The rule name carries the configured port, so the PowerShell cleanup matches

@@ -67,15 +67,36 @@ SAVER_POOLS = {
 
 
 def saver_pool(name: Optional[str]) -> tuple:
-    """Resolve a pool name to a tuple of preset keys, defaulting to the pair."""
+    """Resolve a pool name to a tuple of preset keys.
+
+    The default is the complete installed preset library, so the saver keeps
+    pace with the visualizer's current graphics and themes. ``dynamic_waves``
+    remains available for the Stream of Frequency pair.
+    """
     key = str(name or "").strip().lower().replace("-", "_")
-    if not key:
-        return DEFAULT_SAVER_PRESETS
+    if not key or key in ("all", "every", "library", "full"):
+        return all_saver_presets()
     if key in SAVER_POOLS:
         return tuple(SAVER_POOLS[key])
     # An unknown name is treated as a comma-separated preset list.
     parts = tuple(p.strip() for p in str(name).split(",") if p.strip())
-    return parts or DEFAULT_SAVER_PRESETS
+    return parts or all_saver_presets()
+
+
+def all_saver_presets() -> tuple:
+    """Every preset the installed visualizer advertises, in slot order."""
+    try:
+        from mp_liquid_visualizer_vulkan import VISUALIZER_PRESETS
+        keys = tuple(
+            str(p.get("key"))
+            for p in VISUALIZER_PRESETS
+            if str(p.get("key") or "").strip()
+        )
+        if keys:
+            return keys
+    except Exception:
+        pass
+    return DEFAULT_SAVER_PRESETS
 
 
 def _visualizer_entry() -> Optional[Path]:
@@ -86,6 +107,25 @@ def _visualizer_entry() -> Optional[Path]:
 
 
 def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            STILL_ACTIVE = 259
+            kernel32 = ctypes.windll.kernel32
+            handle = kernel32.OpenProcess(
+                PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid)
+            )
+            if not handle:
+                return False
+            code = ctypes.c_ulong(0)
+            ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+            kernel32.CloseHandle(handle)
+            return bool(ok) and code.value == STILL_ACTIVE
+        except Exception:
+            return False
     try:
         os.kill(pid, 0)
     except OSError:
@@ -162,7 +202,12 @@ def _launch_saver(dwell: float, preset: Optional[str], windowed: bool,
     entry = _visualizer_entry()
     if entry is None:
         raise RuntimeError("MP_Liquid_Visualizer.py was not found")
-    cmd = [sys.executable, str(entry), "--screensaver", "--saver-dwell", str(dwell)]
+    exe = sys.executable
+    if sys.platform == "win32" and exe.lower().endswith("python.exe"):
+        windowless = Path(exe[: -len("python.exe")] + "pythonw.exe")
+        if windowless.is_file():
+            exe = str(windowless)
+    cmd = [exe, str(entry), "--screensaver", "--saver-dwell", str(dwell)]
     if preset:
         # An explicit preset locks the saver to one theme.
         cmd += ["--saver-preset", preset]
@@ -174,9 +219,12 @@ def _launch_saver(dwell: float, preset: Optional[str], windowed: bool,
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     log = open(LOG_FILE, "a", encoding="utf-8")  # noqa: SIM115 - handed to the child
     try:
+        extra = {}
+        if sys.platform == "win32":
+            extra["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
         proc = subprocess.Popen(
             cmd, cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-            start_new_session=True,
+            start_new_session=True, **extra,
         )
     finally:
         log.close()
@@ -202,8 +250,11 @@ def run(idle_threshold: float, dwell: float, cooldown: float,
     def _stop(_signum, _frame):
         stopping["flag"] = True
 
-    signal.signal(signal.SIGTERM, _stop)
-    signal.signal(signal.SIGINT, _stop)
+    for _sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(_sig, _stop)
+        except (ValueError, OSError):
+            pass
 
     print(f"MP Visualizer idle saver started (PID {os.getpid()}).", flush=True)
     print(f"  Triggers after {idle_threshold:.0f}s idle, {dwell:.0f}s per preset.", flush=True)
@@ -258,8 +309,8 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--dwell", type=float, default=DEFAULT_DWELL, help="Seconds per preset inside the saver (default: 45)")
     ap.add_argument("--cooldown", type=float, default=DEFAULT_COOLDOWN, help="Seconds before it may trigger again after closing (default: 20)")
     ap.add_argument("--preset", type=str, default=None, help="Lock the saver to a single preset instead of cycling")
-    ap.add_argument("--saver-pools", type=str, default="dynamic_waves",
-                    help="Named preset pool the saver cycles (dynamic_waves), or a comma-separated key list")
+    ap.add_argument("--saver-pools", type=str, default="all",
+                    help="Preset pool the saver cycles (all, dynamic_waves), or a comma-separated key list")
     ap.add_argument("--windowed", action="store_true", help="Run the saver in a window instead of fullscreen")
     ap.add_argument("--stop", action="store_true", help="Stop a running idle saver and exit")
     ap.add_argument("--status", action="store_true", help="Report whether the idle saver is running")

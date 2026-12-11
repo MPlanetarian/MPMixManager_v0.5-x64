@@ -12,6 +12,7 @@ Covers:
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import unittest
@@ -22,6 +23,8 @@ sys.path.insert(0, str(ROOT_DIR))
 sys.path.insert(0, str(ROOT_DIR / "scripts"))
 
 import mp_liquid_visualizer_vulkan as vis
+import mp_visualizer_idle_saver as saver
+import pid_stream
 
 
 class TestPresetCycling(unittest.TestCase):
@@ -213,6 +216,41 @@ class TestIdleSaverScript(unittest.TestCase):
 
     def test_idle_seconds_is_a_number(self):
         self.assertIsInstance(float(vis.idle_seconds()), float)
+
+    def test_windows_idle_uses_getlastinputinfo(self):
+        source = (ROOT_DIR / "scripts" / "mp_liquid_visualizer_vulkan.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("GetLastInputInfo", source)
+        self.assertIn("GetTickCount", source)
+        if sys.platform == "win32":
+            self.assertGreaterEqual(float(vis.idle_seconds()), 0.0)
+
+    def test_windows_pid_stream_reads_process_snapshot(self):
+        source = (ROOT_DIR / "scripts" / "pid_stream.py").read_text(encoding="utf-8")
+        self.assertIn("EnumProcesses", source)
+        if sys.platform == "win32":
+            pids = pid_stream.read_pids()
+            self.assertIsInstance(pids, set)
+            self.assertIn(os.getpid(), pids)
+
+    def test_all_saver_pool_uses_the_current_preset_library(self):
+        all_pool = saver.saver_pool("all")
+        self.assertGreaterEqual(len(all_pool), 2)
+        self.assertIn(vis.VISUALIZER_PRESETS[0]["key"], all_pool)
+        self.assertEqual(saver.saver_pool("dynamic_waves"), saver.DEFAULT_SAVER_PRESETS)
+
+    def test_manager_uses_a_windows_autostart_helper(self):
+        text = (ROOT_DIR / "Mix_Archive_Manager.sh").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        self.assertIn("windows_screensaver_autostart.ps1", text)
+        self.assertIn('nohup "$pyw" "$saver_py"', text)
+        helper = (ROOT_DIR / "scripts" / "windows_screensaver_autostart.ps1").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("MP Visualizer Screensaver.lnk", helper)
+        self.assertIn("--saver-pools all", helper)
 
 
 if __name__ == "__main__":

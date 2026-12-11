@@ -1678,6 +1678,103 @@ def _is_volume_or_share_root(path: Path) -> bool:
     return False
 
 
+_DIR_READY_CACHE: Dict[str, Any] = {}
+
+
+def _dir_ready(path: Path, timeout: float = 1.0) -> bool:
+    """``Path.is_dir`` with a deadline for disconnected Windows drives.
+
+    A mapped drive whose host is offline can park ``is_dir`` for the full SMB
+    timeout. The daemon is allowed to leave the probe thread behind; it is a
+    daemon, and the playlist must not wait for a share that is not there.
+    """
+    if sys.platform != "win32":
+        return path.is_dir()
+    key = str(path).casefold()
+    now = time.time()
+    cached = _DIR_READY_CACHE.get(key)
+    if cached and now - cached[0] < 10.0:
+        return bool(cached[1])
+    result = {"ok": False}
+
+    def probe() -> None:
+        try:
+            result["ok"] = path.is_dir()
+        except OSError:
+            result["ok"] = False
+
+    thread = threading.Thread(target=probe, daemon=True)
+    thread.start()
+    thread.join(timeout)
+    ok = bool(result["ok"]) if not thread.is_alive() else False
+    _DIR_READY_CACHE[key] = (now, ok)
+    return ok
+
+
+_READY_DRIVES_CACHE: Dict[str, Any] = {"at": 0.0, "drives": set()}
+
+
+def _ready_drives() -> set:
+    """Drive letters Windows says are ready, cached for ten seconds."""
+    now = time.time()
+    if now - float(_READY_DRIVES_CACHE.get("at", 0.0)) < 10.0:
+        return set(_READY_DRIVES_CACHE.get("drives") or ())
+    drives = set()
+    if sys.platform == "win32":
+        try:
+            script = (
+                "[System.IO.DriveInfo]::GetDrives() | "
+                "Where-Object { $_.IsReady } | "
+                "ForEach-Object { $_.Name.Substring(0,2) }"
+            )
+            result = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-Command", script],
+                capture_output=True, text=True, timeout=3, check=False,
+            )
+            drives = {
+                line.strip().upper()
+                for line in (result.stdout or "").splitlines()
+                if len(line.strip()) >= 2
+            }
+        except (OSError, subprocess.SubprocessError):
+            drives = set()
+    _READY_DRIVES_CACHE["at"] = now
+    _READY_DRIVES_CACHE["drives"] = drives
+    return drives
+
+
+def _windows_path_ready(path: Path) -> bool:
+    """Check the drive/share root before resolving a path on it."""
+    if sys.platform != "win32":
+        return True
+    text = str(path)
+    match = re.match(r"^([A-Za-z]):", text)
+    if match:
+        drives = _ready_drives()
+        if drives:
+            return (match.group(1).upper() + ":") in drives
+        return _dir_ready(Path(match.group(1).upper() + ":/"))
+    if text.startswith("\\\\"):
+        parts = [part for part in text[2:].split("\\") if part]
+        if len(parts) >= 2:
+            return _dir_ready(Path("\\\\" + parts[0] + "\\" + parts[1]))
+    return True
+
+
+def _native_path(value: Any) -> Path:
+    """Turn a Git Bash Windows path (``/b/MIX_ARCHIVE``) into a native Path."""
+    text = str(value).strip().strip('"\'')
+    if sys.platform == "win32":
+        match = re.match(r"^/([A-Za-z])(?:/(.*))?$", text)
+        if match:
+            text = f"{match.group(1).upper()}:/{match.group(2) or ''}"
+        elif text.lower().startswith("/cygdrive/"):
+            drive, _, rest = text[len("/cygdrive/"):].partition("/")
+            if len(drive) == 1 and drive.isalpha():
+                text = f"{drive.upper()}:/{rest}"
+    return Path(os.path.expanduser(text))
+
+
 def _archive_folders_on_volume(root: Path, max_depth: int = 2) -> List[Path]:
     """``MIX_ARCHIVE`` folders within ``max_depth`` of a volume root.
 
@@ -1827,16 +1924,33 @@ class MixArchiveScanner:
         dirs, seen = [], set()
         def add(p_str):
             if not p_str: return
+            raw = os.path.expanduser(str(p_str).strip().strip('"\''))
             try:
-                p = Path(os.path.expanduser(str(p_str).strip().strip('"\''))).resolve()
+                candidate = _native_path(raw)
             except Exception:
                 return
-            # A configured drive root (Z:/) resolves to the whole mapped share.
-            # Walk the MIX_ARCHIVE on that volume, not every audio file on it.
-            targets = _archive_folders_on_volume(p) if _is_volume_or_share_root(p) else [p]
+            # Decide a configured drive root before resolving it: a mapped
+            # drive can resolve to a UNC share root, and scanning that whole
+            # share was the slow path. Prefer its MIX_ARCHIVE/FLAC folder.
+            if not _windows_path_ready(candidate):
+                return
+            if _is_volume_or_share_root(candidate):
+                direct = candidate / "MIX_ARCHIVE"
+                direct_flac = candidate / "FLAC_CONVERTED_OUTPUTS"
+                if _dir_ready(direct):
+                    candidate = direct
+                elif _dir_ready(direct_flac):
+                    candidate = direct_flac
+                else:
+                    return
+            try:
+                p = candidate.resolve()
+            except Exception:
+                return
+            targets = [p]
             for target in targets:
                 try:
-                    if target.is_dir() and str(target) not in seen:
+                    if _dir_ready(target) and str(target) not in seen:
                         seen.add(str(target))
                         dirs.append(target)
                 except OSError:
@@ -1852,7 +1966,7 @@ class MixArchiveScanner:
             cfg = parse_env_file(ef)
             add(cfg.get("MIX_ARCHIVE_DIR"))
             parse(cfg.get("EXTRA_MIX_ARCHIVE_DIRS") or cfg.get("MIX_ARCHIVE_DIRS"))
-        for n in ("MIX_ARCHIVE", "MP_SAMPLES", "FLAC_CONVERTED_OUTPUTS", "MP3_CONVERTED_OUTPUTS", "WAV_CONVERTED_OUTPUTS"): add(self.base_dir / n)
+        for n in ("MIX_ARCHIVE", "FLAC_CONVERTED_OUTPUTS", "MP3_CONVERTED_OUTPUTS", "WAV_CONVERTED_OUTPUTS"): add(self.base_dir / n)
         # Guessed drive letters (B:/MIX_ARCHIVE, X:/MIX_ARCHIVE, every letter in
         # BDEFGNVXZ) used to be added here on Windows. A letter the user had
         # mapped to a backup share then became a second library, and the
@@ -1874,7 +1988,7 @@ class MixArchiveScanner:
         # --list-mixes on every menu paint, and each call used to re-walk every
         # archive (seconds on a Raspberry Pi SD card, worse on an SMB mount).
         archive_dirs = [d for d in self._get_archive_dirs()
-                        if d.is_dir() and d not in (Path.home(), Path("/"))]
+                        if _dir_ready(d) and d not in (Path.home(), Path("/"))]
         cached = _read_archive_scan_cache(archive_dirs)
         if cached is not None:
             self.mixes = cached

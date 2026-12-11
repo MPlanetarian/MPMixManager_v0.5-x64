@@ -20,7 +20,7 @@ $shortcutNames = @(
     "MP Liquid Visualizer",
     "MP Liquid Mixer"
 )
-$startupNames = @("MP Web Companion.lnk", "MP Mix Manager Tray.lnk")
+$startupNames = @("MP Web Companion.lnk", "MP Mix Manager Tray.lnk", "MP Visualizer Screensaver.lnk")
 
 function Remove-MpFile {
     param([string]$Path)

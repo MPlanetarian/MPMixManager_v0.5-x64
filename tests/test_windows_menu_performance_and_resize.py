@@ -23,6 +23,17 @@ def _bash(body: str) -> subprocess.CompletedProcess:
 
 
 class WindowsMenuPerformanceAndResizeTest(unittest.TestCase):
+    def test_windows_key_read_uses_a_short_timeout(self):
+        """Arrow input must not wait on the old 250-400 ms console timeout."""
+        source = MANAGER.read_text(encoding="utf-8", errors="replace")
+        fn = source.split("read_nav_key() {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn('local _win_to="0.05"', fn)
+        self.assertNotIn('local _win_to="0.4"', fn)
+        self.assertIn(
+            'if [ "${_NAV_WIN_CON:-0}" -ne 1 ]; then _defer_buffered_vertical_arrows; fi',
+            source,
+        )
+
     def test_read_nav_key_on_windows_uses_timed_read_for_resize(self):
         """Windows read_nav_key must not block forever, or resize never fires."""
         source = MANAGER.read_text(encoding="utf-8", errors="replace")

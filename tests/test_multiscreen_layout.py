@@ -599,5 +599,23 @@ class MultiScreenWindowGeometryTest(unittest.TestCase):
         self.assertIn("10;0t", body)
 
 
+class WindowsGeometrySourceTest(unittest.TestCase):
+    """The Windows layout must use real Win32 geometry, not the Linux probes."""
+
+    def test_the_three_geometry_modes_are_wired(self):
+        text = MGR.read_text(encoding="utf-8", errors="replace")
+        self.assertIn('windows_screen_geometry.ps1" -Mode monitors', text)
+        self.assertIn('windows_screen_geometry.ps1" -Mode pixels', text)
+        self.assertIn("-Mode span", text)
+
+    def test_the_probe_enumerates_all_windows_and_is_dpi_aware(self):
+        ps = (ROOT / "scripts" / "windows_screen_geometry.ps1").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("EnumWindows", ps)
+        self.assertIn("SetProcessDPIAware", ps)
+        self.assertIn('Title = "MP Mix Archive Manager"', ps)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

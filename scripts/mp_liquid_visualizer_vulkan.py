@@ -3872,6 +3872,27 @@ def _stop_saver_child(proc: subprocess.Popen) -> None:
         pass
 
 
+def _windows_idle_seconds() -> float:
+    """Seconds since the last keyboard or mouse input via GetLastInputInfo."""
+    try:
+        class LASTINPUTINFO(ctypes.Structure):
+            _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_ulong)]
+
+        info = LASTINPUTINFO()
+        info.cbSize = ctypes.sizeof(LASTINPUTINFO)
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        if not user32.GetLastInputInfo(ctypes.byref(info)):
+            return 0.0
+        # GetTickCount and dwTime are both 32-bit DWORDs and wrap together, so
+        # mask the subtraction to keep the result correct across the 49-day wrap.
+        tick = int(kernel32.GetTickCount()) & 0xFFFFFFFF
+        elapsed = (tick - int(info.dwTime)) & 0xFFFFFFFF
+        return max(0.0, elapsed / 1000.0)
+    except Exception:
+        return 0.0
+
+
 def idle_seconds() -> float:
     """Seconds since the last user input, best-effort per platform.
 
@@ -3880,7 +3901,7 @@ def idle_seconds() -> float:
     """
     import shutil as _shutil
     if _IS_WIN:
-        return 0.0
+        return _windows_idle_seconds()
     if _IS_MAC:
         try:
             out = subprocess.run(["ioreg", "-c", "IOHIDSystem"], capture_output=True, text=True, timeout=3).stdout

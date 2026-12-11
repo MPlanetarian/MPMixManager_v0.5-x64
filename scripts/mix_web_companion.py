@@ -1277,6 +1277,26 @@ def _config_value(key: str, default: str = "") -> str:
     return read_config_env().get(key, default)
 
 
+def _local_path(value: Any) -> Path:
+    """Turn a config path into a native path.
+
+    The manager and Git Bash write Windows paths as ``/b/MIX_ARCHIVE``. Python
+    on Windows resolves that against the current drive (``X:\\b\\MIX_ARCHIVE``),
+    so the companion saw an empty archive while the CLI played it fine. Convert
+    the Git Bash drive spelling to ``B:/MIX_ARCHIVE`` before resolving.
+    """
+    text = str(value).strip().strip("\"'")
+    if sys.platform == "win32":
+        match = re.match(r"^/([A-Za-z])(?:/(.*))?$", text)
+        if match:
+            text = f"{match.group(1).upper()}:/{match.group(2) or ''}"
+        elif text.lower().startswith("/cygdrive/"):
+            drive, _, rest = text[len("/cygdrive/"):].partition("/")
+            if len(drive) == 1 and drive.isalpha():
+                text = f"{drive.upper()}:/{rest}"
+    return Path(os.path.expanduser(text))
+
+
 def is_audio_file(path: Any) -> bool:
     try:
         return bool(path) and Path(str(path)).suffix.lower() in AUDIO_EXTENSIONS
@@ -1648,7 +1668,7 @@ def scan_playlist_files() -> List[str]:
     """
     explicit = _config_value("WEB_COMPANION_PLAYLIST", "").strip()
     if explicit:
-        return _read_playlist_file(Path(os.path.expanduser(explicit)))
+        return _read_playlist_file(_local_path(explicit))
 
     if get_library_mode() == LIBRARY_MODE_MUSIC:
         # Music mode plays the music playlist. An unmounted share used to fall
@@ -2383,7 +2403,7 @@ def _archive_dirs() -> List[Path]:
         if not value:
             return
         try:
-            p = Path(os.path.expanduser(str(value).strip().strip("\"'"))).resolve()
+            p = _local_path(value).resolve()
         except Exception:
             return
         # A configured drive root (Z:/) resolves to the whole mapped share.
@@ -2494,7 +2514,7 @@ def music_mount_roots() -> List[Path]:
         except ImportError:
             from scripts import music_folders_manager as mfm
         configured = mfm.load_music_config().get("mount_root")
-        root = Path(configured) if configured else Path.home() / "MUSIC_SMB"
+        root = _local_path(configured) if configured else Path.home() / "MUSIC_SMB"
     except Exception:
         root = Path.home() / "MUSIC_SMB"
     try:
@@ -4461,9 +4481,88 @@ def _no_live_player() -> Tuple[Optional[Dict[str, Any]], str]:
     decide that.
     """
     resumed = _live_resume_status()
-    if resumed is not None:
+    if resumed is not None and _host_file_in_library(str(resumed.get("path", "") or "")):
         return resumed, "resume_file"
     return None, "none"
+
+
+def _path_is_under(root: Path, candidate: Path) -> bool:
+    """True when candidate is root or a file inside it.
+
+    Resolve both sides. A Git Bash path, an 8.3 short name and a long name
+    can all name the same folder, and a raw parent check misses that pair.
+    """
+    try:
+        resolved = Path(root).resolve(strict=False)
+    except (OSError, RuntimeError, ValueError):
+        resolved = Path(root)
+    if candidate == resolved or resolved in candidate.parents:
+        return True
+    root_key = os.path.normcase(os.path.normpath(str(resolved)))
+    cand_key = os.path.normcase(os.path.normpath(str(candidate)))
+    if root_key == cand_key:
+        return True
+    return cand_key.startswith(root_key.rstrip("\\/") + os.sep)
+
+
+def _configured_stream_roots() -> List[Path]:
+    """Configured library roots without touching the filesystem.
+
+    Status polling runs every few seconds. Walking SMB/UNC roots there can block
+    for the full directory-probe timeout and make `/api/status` time out, so
+    this deliberately only expands the configured strings.
+    """
+    roots: List[Path] = []
+    seen = set()
+    values = [_config_value("MIX_ARCHIVE_DIR", "")]
+    values.extend(
+        re.split(r"[;\n,]", _config_value("EXTRA_MIX_ARCHIVE_DIRS", "") or "")
+    )
+    base = get_base_dir()
+    values.extend([str(base / "MIX_ARCHIVE"), str(base / "FLAC_CONVERTED_OUTPUTS")])
+    for value in values:
+        text = str(value or "").strip().strip("\"'")
+        if not text:
+            continue
+        try:
+            root = _local_path(text)
+            key = str(root).casefold()
+        except Exception:
+            continue
+        if key not in seen:
+            seen.add(key)
+            roots.append(root)
+    return roots
+
+
+def _host_file_in_library(path: str) -> bool:
+    """True when the phone may stream the host player's current file.
+
+    The CLI can play a bundled `MP_SAMPLES` track or a file outside the
+    archive. The companion used to report that file as the active stream even
+    though `safe_stream_path` refused it, so the browser got a 404/empty body
+    and raised `NotSupportedError`. The decision uses the same `stream_roots()`
+    the stream handler uses, so a music-folder or SMB track the phone can
+    play is followed and a file outside every library root is not.
+    """
+    if not path:
+        return True
+    try:
+        candidate = Path(path).resolve(strict=False)
+        sample_root = (Path(__file__).resolve().parent.parent / "MP_SAMPLES").resolve(
+            strict=False
+        )
+    except (OSError, RuntimeError, ValueError):
+        return False
+    if _path_is_under(sample_root, candidate):
+        return False
+    for root in _configured_stream_roots():
+        try:
+            if _path_is_under(root, candidate):
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
 
 
 def host_player_status() -> Tuple[Optional[Dict[str, Any]], str]:
@@ -4480,7 +4579,8 @@ def host_player_status() -> Tuple[Optional[Dict[str, Any]], str]:
         pid = live.get("pid")
         # The socket answering is already proof of a live daemon; the pid field
         # is only a cross-check for older IPC payloads.
-        if not pid or is_pid_alive(pid):
+        if (not pid or is_pid_alive(pid)) and _host_file_in_library(
+                str(live.get("path", "") or "")):
             return live, "ipc_socket"
 
     state = read_player_state_file()
@@ -4493,7 +4593,7 @@ def host_player_status() -> Tuple[Optional[Dict[str, Any]], str]:
             pid = int(pid_file.read_text(encoding="utf-8").strip())
         except (OSError, ValueError):
             pid = None
-    if is_pid_alive(pid):
+    if is_pid_alive(pid) and _host_file_in_library(str(state.get("path", "") or "")):
         return state, "state_file"
     return _no_live_player()
 
