@@ -88,6 +88,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     hours. `--batch-resolve` resolves a folder in a single process.
 
 ### Fixed
+- **The first Play DJ Mixes in Windows no longer paints a narrow, scrolled
+  player** (`Mix_Archive_Manager.sh`, `MP_Audio_Player.py`,
+  `scripts/windows_console_scroll.py`,
+  `tests/test_player_first_load_console_fit.py`,
+  `tests/test_windows_console_scroll.py`):
+  - **Symptom.** The first launch after opening the manager showed a slow
+    player that started at playlist row 4 with the header missing and a large
+    blank area below the footer. Closing and opening Option 1 a second time
+    looked correct.
+  - **Why.** The manager had already been stretched, but the player's console
+    could still report the old 80x24 screen buffer (or the old width with the
+    new height). A 47-row frame written into that short buffer scrolled its
+    own header away and left unused rows underneath. The second launch
+    inherited the grid the first one had settled into, which is why it looked
+    better.
+  - **The fix.** The manager refreshes its measured grid and passes
+    `MP_TERM_COLS` / `MP_TERM_LINES` at launch. The player prefers that grid
+    for the first five seconds, then goes back to the live console. Before the
+    first paint it grows and pins the console buffer to the frame, and a size
+    change now clears the old frame before drawing.
+  - **Also faster.** The manager prewarms `archive_scan_cache.json` in the
+    background, so a cold first Play DJ Mixes does not walk every archive
+    before its first frame.
+
 - **The macOS MP Liquid Player now looks like the Windows one, and its MP
   Visualizer sits behind it** (`MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py`,
   `scripts/visualizer_player_bond.py`, `tests/test_macos_player_render_parity.py`,

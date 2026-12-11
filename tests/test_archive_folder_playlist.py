@@ -60,7 +60,10 @@ class ArchiveFolderDiscoveryTests(unittest.TestCase):
         resolved = volume.resolve()
 
         def only_this_volume(path):
-            return Path(path) == resolved
+            # The scanner deliberately tests the configured path before
+            # resolving it (a mapped root can resolve to a UNC share), so the
+            # predicate has to resolve the probe as well.
+            return Path(path).resolve() == resolved
 
         with mock.patch.object(player, "parse_env_file", return_value={}), \
              mock.patch.dict(os.environ, {
@@ -74,6 +77,31 @@ class ArchiveFolderDiscoveryTests(unittest.TestCase):
         self.assertNotIn(resolved, dirs)
         self.assertFalse(any(str(d).upper().startswith("B:\\MIX_ARCHIVE") for d in dirs))
         self.assertFalse(any("X:" in str(d) and str(d).upper().endswith("MIX_ARCHIVE") for d in dirs))
+
+    def test_a_remote_volume_root_is_not_walked(self):
+        """A mapped/UNC root only gets the direct MIX_ARCHIVE check.
+
+        Listing a network share two levels deep is the multi-second stall the
+        player must never do before its first frame.
+        """
+        scanner = player.MixArchiveScanner.__new__(player.MixArchiveScanner)
+        with tempfile.TemporaryDirectory() as tmp:
+            scanner.base_dir = Path(tmp) / "app"
+            scanner.base_dir.mkdir()
+            volume = Path(tmp) / "share"
+            volume.mkdir()
+            with mock.patch.object(player, "parse_env_file", return_value={}), \
+                 mock.patch.dict(os.environ, {
+                     "MIX_ARCHIVE_DIR": "",
+                     "EXTRA_MIX_ARCHIVE_DIRS": str(volume),
+                     "MIX_ARCHIVE_DIRS": "",
+                 }, clear=False), \
+                 mock.patch.object(player, "_is_volume_or_share_root", return_value=True), \
+                 mock.patch.object(player, "_is_remote_windows_path", return_value=True), \
+                 mock.patch.object(player, "_archive_folders_on_volume") as walk:
+                dirs = scanner._get_archive_dirs()
+        walk.assert_not_called()
+        self.assertEqual(dirs, [])
 
 
 class ArchiveCacheTests(unittest.TestCase):

@@ -1655,6 +1655,30 @@ def _archive_dirs_signature(dirs: Sequence[Path]) -> str:
     return hashlib.sha1("\n".join(parts).encode("utf-8", "replace")).hexdigest()
 
 
+def _is_remote_windows_path(path: Path) -> bool:
+    """True for a UNC share or a mapped network drive.
+
+    A network volume root must never be probed for MIX_ARCHIVE folders:
+    listing a share two levels deep can stall for many seconds when its host
+    is slow, and that runs before the player's first frame. Remote roots still
+    get the direct ``MIX_ARCHIVE`` / ``FLAC_CONVERTED_OUTPUTS`` check.
+    """
+    if sys.platform != "win32":
+        return False
+    text = str(path)
+    if text.startswith("\\\\"):
+        return True
+    match = re.match(r"^([A-Za-z]):", text)
+    if not match:
+        return False
+    try:
+        import ctypes
+        drive = match.group(1).upper() + ":\\"
+        return int(ctypes.windll.kernel32.GetDriveTypeW(drive)) == 4
+    except Exception:
+        return False
+
+
 def _is_volume_or_share_root(path: Path) -> bool:
     """True for a whole disk or a whole UNC share.
 
@@ -1934,25 +1958,36 @@ class MixArchiveScanner:
             # share was the slow path. Prefer its MIX_ARCHIVE/FLAC folder.
             if not _windows_path_ready(candidate):
                 return
+            targets: List[Path] = []
             if _is_volume_or_share_root(candidate):
                 direct = candidate / "MIX_ARCHIVE"
                 direct_flac = candidate / "FLAC_CONVERTED_OUTPUTS"
                 if _dir_ready(direct):
-                    candidate = direct
+                    targets = [direct]
                 elif _dir_ready(direct_flac):
-                    candidate = direct_flac
+                    targets = [direct_flac]
                 else:
-                    return
-            try:
-                p = candidate.resolve()
-            except Exception:
-                return
-            targets = [p]
+                    # A local drive letter can mean a library one or two
+                    # folders down (EVT_004_P1_1TB/MIX_ARCHIVE). The helper
+                    # lists directory names only; it never walks the volume's
+                    # audio. A remote/mapped root is not probed: its host can
+                    # stall for seconds and this runs before the first frame.
+                    if _is_remote_windows_path(candidate):
+                        return
+                    targets = _archive_folders_on_volume(candidate)
+                    if not targets:
+                        return
+            else:
+                targets = [candidate]
             for target in targets:
                 try:
-                    if _dir_ready(target) and str(target) not in seen:
-                        seen.add(str(target))
-                        dirs.append(target)
+                    p = target.resolve()
+                except Exception:
+                    continue
+                try:
+                    if _dir_ready(p) and str(p) not in seen:
+                        seen.add(str(p))
+                        dirs.append(p)
                 except OSError:
                     continue
         def parse(ex):
@@ -5575,6 +5610,72 @@ def _tty_size(fallback: Tuple[int, int] = (80, 24)) -> Tuple[int, int]:
     except Exception:
         return fallback
 
+_MANAGER_GRID_SEEN_AT: Optional[float] = None
+_WIN_FRAME_FIT: Dict[str, Any] = {"size": None, "at": 0.0}
+
+
+def _manager_terminal_grid() -> Optional[Tuple[int, int]]:
+    """The grid the manager measured immediately before launching us.
+
+    The console API can still report 80x24 (or an old width with the new
+    height) while the terminal window has already been stretched. The manager
+    knows the grid it just painted and passes it in ``MP_TERM_COLS`` /
+    ``MP_TERM_LINES``. It is only trusted for the launch window: a resize made
+    after the player is up must come from the live console, not this snapshot.
+    """
+    global _MANAGER_GRID_SEEN_AT
+    try:
+        cols = int(str(os.environ.get("MP_TERM_COLS") or "").strip())
+        rows = int(str(os.environ.get("MP_TERM_LINES") or "").strip())
+    except (TypeError, ValueError):
+        return None
+    if cols < 20 or rows < 5:
+        return None
+    now = time.monotonic()
+    if _MANAGER_GRID_SEEN_AT is None:
+        _MANAGER_GRID_SEEN_AT = now
+    if now - _MANAGER_GRID_SEEN_AT > 5.0:
+        return None
+    return cols, rows
+
+
+def _win_console_grid_size() -> Optional[Tuple[int, int]]:
+    """The console's visible window rectangle, or None outside Windows."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        class COORD(ctypes.Structure):
+            _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
+
+        class SMALL_RECT(ctypes.Structure):
+            _fields_ = [
+                ("Left", ctypes.c_short), ("Top", ctypes.c_short),
+                ("Right", ctypes.c_short), ("Bottom", ctypes.c_short),
+            ]
+
+        class CSBI(ctypes.Structure):
+            _fields_ = [
+                ("dwSize", COORD), ("dwCursorPosition", COORD),
+                ("wAttributes", wintypes.WORD), ("srWindow", SMALL_RECT),
+                ("dwMaximumWindowSize", COORD),
+            ]
+
+        handle = msvcrt.get_osfhandle(sys.stdout.fileno())
+        info = CSBI()
+        if ctypes.windll.kernel32.GetConsoleScreenBufferInfo(handle, ctypes.byref(info)):
+            cols = int(info.srWindow.Right) - int(info.srWindow.Left) + 1
+            rows = int(info.srWindow.Bottom) - int(info.srWindow.Top) + 1
+            if cols >= 20 and rows >= 5:
+                return cols, rows
+    except Exception:
+        pass
+    return None
+
+
 def _win_visible_size(fallback: Tuple[int, int] = (80, 24)) -> Tuple[int, int]:
     """The visible console window, not the (often wider) screen buffer.
 
@@ -5582,39 +5683,49 @@ def _win_visible_size(fallback: Tuple[int, int] = (80, 24)) -> Tuple[int, int]:
     keeps a buffer wider than the window in some modes, so the player drew
     panel borders and playlist rows for a wider canvas than the window showed;
     the rows then wrapped outside the visible panel.
+
+    When the manager launched us it also passes the grid it just painted. The
+    console can still be the old 80x24 buffer for a moment after a stretch, so
+    take the larger of the two during that launch window. That is what stops
+    the first Play DJ Mixes from drawing a narrow frame into a wide terminal.
     """
-    if sys.platform == "win32":
-        try:
-            import ctypes
-            import msvcrt
-            from ctypes import wintypes
-
-            class COORD(ctypes.Structure):
-                _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
-
-            class SMALL_RECT(ctypes.Structure):
-                _fields_ = [
-                    ("Left", ctypes.c_short), ("Top", ctypes.c_short),
-                    ("Right", ctypes.c_short), ("Bottom", ctypes.c_short),
-                ]
-
-            class CSBI(ctypes.Structure):
-                _fields_ = [
-                    ("dwSize", COORD), ("dwCursorPosition", COORD),
-                    ("wAttributes", wintypes.WORD), ("srWindow", SMALL_RECT),
-                    ("dwMaximumWindowSize", COORD),
-                ]
-
-            handle = msvcrt.get_osfhandle(sys.stdout.fileno())
-            info = CSBI()
-            if ctypes.windll.kernel32.GetConsoleScreenBufferInfo(handle, ctypes.byref(info)):
-                cols = int(info.srWindow.Right) - int(info.srWindow.Left) + 1
-                rows = int(info.srWindow.Bottom) - int(info.srWindow.Top) + 1
-                if cols >= 20 and rows >= 5:
-                    return cols, rows
-        except Exception:
-            pass
+    console = _win_console_grid_size()
+    manager = _manager_terminal_grid()
+    if manager:
+        if console is None:
+            console = manager
+        else:
+            console = (max(console[0], manager[0]), max(console[1], manager[1]))
+    if console is not None:
+        return console
     return _tty_size(fallback)
+
+
+def _win_fit_frame_console(width: int, height: int) -> bool:
+    """Fit the console to the frame before painting it.
+
+    A short screen buffer makes a 47-row frame scroll its own header away and
+    leaves unused rows beneath the footer. This is checked at most twice a
+    second; an already-exact console costs one query and no writes.
+    """
+    if sys.platform != "win32":
+        return False
+    key = (int(width), int(height))
+    now = time.monotonic()
+    if (_WIN_FRAME_FIT.get("size") == key
+            and now - float(_WIN_FRAME_FIT.get("at", 0.0)) < 0.5):
+        return False
+    try:
+        script_dir = Path(__file__).resolve().parent / "scripts"
+        if str(script_dir) not in sys.path:
+            sys.path.insert(0, str(script_dir))
+        from windows_console_scroll import fit_attached_console
+        changed = bool(fit_attached_console(*key))
+    except Exception:
+        changed = False
+    _WIN_FRAME_FIT["size"] = key
+    _WIN_FRAME_FIT["at"] = now
+    return changed
 
 def _win_hide_console_scrollbar():
     """Drop the conhost scrollbar. A taller screen buffer draws it on the right."""
@@ -6091,6 +6202,7 @@ def _strip_bold_ansi_cached(s: str) -> str:
 _MP_VISUALIZER_TEXT = False
 _LIQUID_FRAME_CACHE = None
 _LIQUID_FRAME_SIZE = None
+_LAST_PRESENT_SIZE = None
 _FG_TRUECOLOR_RE = re.compile(r"\033\[((?:\d+;)*)38;2;(\d+);(\d+);(\d+)((?:;\d+)*)m")
 
 def _lift_visualizer_rgb(r: int, g: int, b: int) -> Tuple[int, int, int]:
@@ -6228,7 +6340,7 @@ def _fit_frame_row(index: int, plan: Optional[Tuple[int, int]], total: int) -> i
 
 
 def _present_frame(lines: List[str], width: int, height: int):
-    global _MP_VISUALIZER_TEXT, _LIQUID_FRAME_CACHE, _LIQUID_FRAME_SIZE
+    global _MP_VISUALIZER_TEXT, _LIQUID_FRAME_CACHE, _LIQUID_FRAME_SIZE, _LAST_PRESENT_SIZE
     usable = max(1, width - 1)
     guard = bool(_MP_VISUALIZER_TEXT) and os.environ.get("MP_LIQUID_GLASS") == "1"
     _MP_VISUALIZER_TEXT = False
@@ -6239,7 +6351,12 @@ def _present_frame(lines: List[str], width: int, height: int):
         lines = [_guard_visualizer_text(l) for l in lines]
     clipped = [_clip_display(l, usable) + "\033[K" for l in lines[:height]]
     clipped.extend(["\033[K"] * (height - len(clipped)))
-    clear = "\033[2J" if _tty_resized() else ""
+    # A size change must start from an empty screen. Without this, rows left
+    # by the old grid stayed outside the new frame when the window settled.
+    size = (usable, height)
+    size_changed = _LAST_PRESENT_SIZE != size
+    _LAST_PRESENT_SIZE = size
+    clear = "\033[2J" if (_tty_resized() or size_changed) else ""
     if liquid:
         frame = tuple(clipped)
         size = (usable, height)
@@ -9464,6 +9581,9 @@ class TerminalPlayerUI:
         self.eq_naming_mode = False
         self.eq_custom_name_input = ""
         self.running, self.inspector_hud_active = True, False
+        # Only a live run may resize the host console. Tests and preview
+        # renderers patch the grid and must never move the real window.
+        self._fit_console = False
         self.search_mode, self.search_query, self.export_mode, self.export_path = False, "", False, ""
         # The export prompt picks a container first, then a path. The rows
         # are frozen when the prompt opens, so changing the search filter
@@ -12208,6 +12328,7 @@ class TerminalPlayerUI:
         apply_terminal_theme_background(self.visualizer.theme, force=True)
         sys.stdout.write("\033[?1049h\033[?25l\033[?7l\033[?1000h\033[?1002h\033[?1006h\033[2J\033[H"); sys.stdout.flush()
         _win_hide_console_scrollbar()
+        self._fit_console = True
         threading.Thread(target=self._input_loop, daemon=True).start()
         # Pace by deadline rather than sleeping a fixed time after each draw.
         # Sleeping *after* the draw made the period `draw_time + 20 ms`, so a
@@ -13084,7 +13205,17 @@ class TerminalPlayerUI:
 
     def _draw_frame(self):
         w, h = _win_visible_size((80, 24))
-        w, h, st = max(40, w), max(5, h), self._get_status()
+        w, h = max(40, w), max(5, h)
+        # The first launch after a stretch can still have the old short
+        # screen buffer. Fit it before building the frame, then clear so no
+        # scrolled rows from the old geometry remain.
+        if getattr(self, "_fit_console", False) and _win_fit_frame_console(w, h):
+            try:
+                sys.stdout.write("\033[2J\033[H")
+                sys.stdout.flush()
+            except Exception:
+                pass
+        st = self._get_status()
         self._arm_visualizer_text()
         if self.ui_size_mode == "MINI": return self._draw_mini_frame(w, h, st)
         if self.ui_size_mode == "MICRO": return self._draw_micro_frame(w, h, st)

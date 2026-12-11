@@ -4837,12 +4837,24 @@ _run_mp_audio_player() {
         fi
     fi
     local rc=0
+    # The player can start while the terminal is mid-stretch. Its console can
+    # still report the old 80x24 buffer even though this menu has already been
+    # painted at the real size, which made the first Play DJ Mixes draw a
+    # narrow frame that scrolled its own header away. Refresh the grid now and
+    # pass the numbers this shell actually painted; the player only trusts
+    # them for the first few seconds, so a later resize still comes from the
+    # live console.
+    update_terminal_geometry 1 >/dev/null 2>&1 || true
+    local -a grid_env=()
+    if [[ "${_TERM_COLS:-}" =~ ^[0-9]+$ && "${_TERM_LINES:-}" =~ ^[0-9]+$ ]]; then
+        grid_env=(MP_TERM_COLS="$_TERM_COLS" MP_TERM_LINES="$_TERM_LINES")
+    fi
     if type mp_tty_audio_mode_active >/dev/null 2>&1 && mp_tty_audio_mode_active; then
-        env -u LINES -u COLUMNS PYTHONUNBUFFERED=1 MP_MIX_MANAGER_TTY_MODE=1 "$bin" "$@" || rc=$?
+        env -u LINES -u COLUMNS PYTHONUNBUFFERED=1 MP_MIX_MANAGER_TTY_MODE=1 "${grid_env[@]}" "$bin" "$@" || rc=$?
         type mp_tty_restore_terminal >/dev/null 2>&1 && mp_tty_restore_terminal
         return "$rc"
     fi
-    env -u LINES -u COLUMNS "$bin" "$@"
+    env -u LINES -u COLUMNS "${grid_env[@]}" "$bin" "$@"
 }
 # True while MP Gui is in its Vertical (portrait) window. M publishes the
 # shape on every press, so the menu can read it and give the spare rows back
@@ -6381,6 +6393,26 @@ sys.exit(1)' >/dev/null 2>&1; then
             sleep 0.75
         fi
         "$py_bin" "$py_script" --reset-eq >/dev/null 2>&1 || true
+    ) >/dev/null 2>&1 &
+    disown 2>/dev/null || true
+}
+# Build the archive sidecar while the user is still reading the menu. A cold
+# Play DJ Mixes otherwise walks every configured archive before its first
+# frame, which is the "slow to load" half of the first-launch report.
+_prewarm_mix_archive_cache() {
+    local py_script="$SCRIPT_DIR/MP_Audio_Player.py"
+    [ ! -f "$py_script" ] && py_script="$SCRIPT_DIR/scripts/MP_Audio_Player.py"
+    [ -f "$py_script" ] || return 0
+    local py_bin=""
+    if command -v mp_python_bin >/dev/null 2>&1; then
+        py_bin="$(mp_python_bin 2>/dev/null || true)"
+    fi
+    [ -n "$py_bin" ] || py_bin="${MP_PY_BIN:-}"
+    [ -n "$py_bin" ] || return 0
+    (
+        trap - EXIT INT TERM HUP
+        trap '' INT HUP
+        "$py_bin" "$py_script" --list-mixes >/dev/null 2>&1
     ) >/dev/null 2>&1 &
     disown 2>/dev/null || true
 }
@@ -12481,6 +12513,7 @@ if mp_tty_audio_mode_active && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then :
 ensure_first_run_equalizer
 ensure_first_run_sample_track
 ensure_liquid_glass_first_run_reward
+_prewarm_mix_archive_cache
 _STOP_AUDIO_ON_EXIT=1; while true; do update_mp_bridge_menu "Main Console / Workstation Menu" "true"; update_terminal_geometry 0; _set_menu_box_width box_w "${_TERM_COLS:-80}"; main_header=""; maintenance_label="Universal System Maintenance & Cleanup"; if [ "$OS_TYPE" = "windows" ] || [ "$OS_TYPE" = "wsl" ]; then maintenance_label="Windows 10/11 System Cleanup"; fi; main_opts=("SECTION|SECTION 1: Listen to Mixes & Tracks / Convert Audio / Import Mixes / Plus More|" "AI|Load MP Mix Manager AI Assistant (MP Harmony) (New)|(Shift+A • starts Ollama if needed • loads gpt-oss-pinned:latest)" "MP|MP GUI Mix Manager (New)|(Press G • Liquid Glass window • runs MP Gui)" "VR|Enter VR Mode with MP Liquid Player (BigScreen)|(Linux & Windows • Bigscreen VR through Steam • Windows centers the player)" "0|Run Any Desktop Shortcuts|(Games, Audio, Files, Tools, AI Servers — Linux/Windows/macOS)" "1|Play DJ Mixes (MP Audio Player - Mix Archive Mode)|(Built-in Player, Custom Animated EQ, FLAC/WAV/MP3)" "2|Play Tracks from MUSIC Folders using MP Audio Player|(Music Library • Local Drives & SMB Shares • Add / Remove Folders)" "3|MP Audio Player (Liquid Glass Mode)|(Liquid glass window • OpenGL [Default - All GPUs] or Vulkan • light theme reflections)" "4|Run Mix Conversion|(FLAC, MP3, WAV, or YouTube MP4)" "5|Audio Conversion, EBU R128 Mastering & CUE Sheets|(WAV, MP3, AAC, LUFS, CUE, Splitter)" "6|Retrieve Unconverted WAVs from Archive|(MOVE_NOT_CONVERTED_WAVS.sh)" "7|Search & Import Mixes from Local Drives & SMB|(search_and_import_mixes.sh / import_new_mixes.sh)" "8|Rename a Mix and Associated Assets|(FLAC, Tracklist, Spek)" "9|Find & Remove Duplicate Audio Files / Mixes|(Exact Content & Episode Match)" "10|Export / Copy Mixes to Specified Path|(Audio, Covers, Tracklists, Spek)" "11|Audio Integrity, Bit-Rot Scrub & FLAC Verification|(SHA-256, Bit-Rot Daemon, Fake FLAC)" "12|Cloud & Remote Backup Suite|(Google Drive, iCloud, Dropbox, Custom Folder)" "13|Storage Management & Multiple Mix Archives Setup|(Drive Space, Rescan, Configure Archives)" "SECTION|SECTION 2: STUDIO AUDIO, PLAYBACK, METADATA & VIDEO|" "14|Tracklist Management, Scanning & Metadata Suite|(Browse, Search, Picard, HTML Index)" "15|Audio Players & Retro Playback Suite|(cliamp, Strawberry, VLC, Audacity, Haruna, Winamp...)" "16|Configure Mix Archive Storage Locations|(Primary & Multiple Archives)" "17|Custom Mix Playlists & DJ History Suite|(.m3u, .m3u8, .xspf, DJ 3 Playlists)" "18|Digital Audio Workstations (DAWs) & Mix Dispatch|(Reaper, Logic, FL Studio, Ardour, DJ)" "19|Studio Hardware, Audio Interfaces & Master Volume Control|(PipeWire, ALSA, MIDI, Mute)" "20|Spectrogram Generation & Audio Frequency Analysis|(Single & Multiple Spek, SoX, Praat)" "21|Morning Alarm Clock & DJ Mix Playback Suite|(Steam Games, Wake-Up Mixes, Scheduler)" "22|YouTube Video Suite|(Generate 4K/1080p Videos & Shorts Promos)" "23|Visual Media, Cover Art & Companion Video Suite|(Cut/Split Video, Converters, PPM, Launchers)" "24|Record Video of DJ Mix using GPU Screen Recorder (Linux)|(New Desktop Window)" "25|Listen to Your Top 5 Tracks Right Now (Pre-Selected - Special Option)|${_CACHED_TOP_5_BADGE:-[Ready]}" "SECTION|SECTION 3: SYSTEM, NETWORK, AI & SETTINGS|" "26|Live Session, Stream & Transfer Monitors Suite|(Tracklist, DJ, Transfers, Uploads, Tasks)" "27|System & Hardware Process Monitors Suite|(btop, nvtop, top)" "28|MP Reporter Suite & Automated Reports Management|(Daily, Weekly, Monthly, Yearly, 12-Month Calendar & Email)" "29|Promotional Outreach, Syndication & Music Shopping|(Emails, RSS/Podcasts, Beatport/Bandcamp)" "30|Network Services, Congen & Internet Control|(SSH, Samba, FTP, Congen, Restart MP Web Audio Companion)" "31|Desktop Display Settings, Audio Routing & App Control|(Wayland/X11/macOS/Windows, Close Apps)" "32|${maintenance_label}|(Drive space, Windows Cleanup, Package Clean, Logs)" "33|Monitor System Processes and Bash Commands with System Info|(MP_Monitor_Bash.sh, new Terminal tab)" "34|Dynamic MOTD Banner Manager & Drive Burner|(Last 3 Mixes, Netpbm, ISO USB Burner)" "35|Manager Settings, Themes, Shell CLI & Reboot|(Themes, Migration, Reinstall/Reset, Bash CLI, Reboot)" "36|MP Mix Manager GUI|(Liquid Glass window • MP Liquid Player interface • Retro Linux Memories and built-in themes)" "SEP|SEP|"); if [ "${OS_TYPE:-}" = "linux" ]; then main_opts+=("37|Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)|(Text console • enables MP Mix Manager TTY Audio Mode)"); fi; main_opts+=("38|Exit Manager|(or q / exit)"); if [ -n "$CLI_INITIAL_ACTION" ]; then run_deferred_startup; choice="$CLI_INITIAL_ACTION"; CLI_INITIAL_ACTION=""; else run_interactive_submenu "" "$main_header" main_opts 0; choice="$REPLY"; fi; case $choice in AI|ai|"Load MP Mix Manager AI Assistant (MP Harmony) (New)"*) launch_mp_harmony_from_menu ;; MP|"MP GUI Mix Manager (New)"*) launch_mp_gui_from_menu ;; VR|vr|"Enter VR Mode with MP Liquid Player (BigScreen)"*|vr-mode|bigscreen|bigscreen-vr) enter_bigscreen_vr_mode ;; 1|p|P|play|Play|player|mp_player|mp-player|mpplayer|mp|"Play DJ Mixes (MP Audio Player - Mix Archive Mode)"*|"Play Mix/Audio File (MP Audio Player)"*)
 manage_mp_audio_player --mix-archive-mode ;; 2|music|MUSIC|"Play Tracks from MUSIC Folders using MP Audio Player"*|"NEW Feature - Play Tracks from MUSIC Folders using MP Audio Player"*)
 manage_music_folders_menu ;; 3|liquid|liquid-glass|glass|"MP Audio Player (Liquid Glass Mode)"*) launch_liquid_glass_from_menu ;; liquid-config|glass-config|liquid-backend|glass-backend) configure_liquid_glass_backend ;; 4|convert|mix-conversion|flac-conversion|"Run Mix Conversion"*)

@@ -16,6 +16,7 @@ from windows_console_scroll import (  # noqa: E402
     choose_console_cell,
     console_fit_due,
     console_grid_or_none,
+    fit_attached_console,
     grow_playlist_past_corner,
     popen_embedded_console,
     read_console_grid,
@@ -162,6 +163,58 @@ if not buffer_matches_window(int(info.dwSize.X), int(info.dwSize.Y), int(info.sr
     sys.exit(5)
 if int(info.dwSize.Y) >= 400:
     sys.exit(6)
+sys.exit(0)
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=str(ROOT / "scripts"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+
+    def test_fit_attached_console_pins_the_frame_grid(self):
+        if sys.platform != "win32":
+            self.skipTest("windows console")
+        import subprocess
+        script = r"""
+import ctypes, sys
+from ctypes import wintypes
+from windows_console_scroll import buffer_matches_window, fit_attached_console
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+kernel32.FreeConsole.restype = ctypes.c_int
+kernel32.AllocConsole.restype = ctypes.c_int
+kernel32.GetConsoleWindow.restype = wintypes.HWND
+kernel32.FreeConsole()
+if not kernel32.AllocConsole():
+    sys.exit(2)
+hwnd = int(kernel32.GetConsoleWindow() or 0)
+if hwnd:
+    ctypes.windll.user32.ShowWindow(hwnd, 0)
+kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+kernel32.CreateFileW.restype = wintypes.HANDLE
+handle = kernel32.CreateFileW("CONOUT$", 0xC0000000, 3, None, 3, 0, None)
+class COORD(ctypes.Structure):
+    _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
+class SMALL_RECT(ctypes.Structure):
+    _fields_ = [("Left", ctypes.c_short), ("Top", ctypes.c_short), ("Right", ctypes.c_short), ("Bottom", ctypes.c_short)]
+class INFO(ctypes.Structure):
+    _fields_ = [("dwSize", COORD), ("dwCursorPosition", COORD), ("wAttributes", wintypes.WORD), ("srWindow", SMALL_RECT), ("dwMaximumWindowSize", COORD)]
+kernel32.SetConsoleScreenBufferSize.argtypes = [wintypes.HANDLE, COORD]
+kernel32.GetConsoleScreenBufferInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(INFO)]
+kernel32.GetConsoleScreenBufferInfo.restype = ctypes.c_int
+kernel32.SetConsoleScreenBufferSize(handle, COORD(80, 400))
+if not fit_attached_console(120, 50):
+    sys.exit(3)
+info = INFO()
+if not kernel32.GetConsoleScreenBufferInfo(handle, ctypes.byref(info)):
+    sys.exit(4)
+if (int(info.dwSize.X), int(info.dwSize.Y)) != (120, 50):
+    sys.exit(5)
+if not buffer_matches_window(int(info.dwSize.X), int(info.dwSize.Y), int(info.srWindow.Left), int(info.srWindow.Top), int(info.srWindow.Right), int(info.srWindow.Bottom)):
+    sys.exit(6)
+if fit_attached_console(120, 50):
+    sys.exit(7)
 sys.exit(0)
 """
         result = subprocess.run(

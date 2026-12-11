@@ -146,6 +146,91 @@ def _fit_buffer(kernel32, handle, buf_w: int, buf_h: int, left: int, top: int, r
     return True
 
 
+def fit_attached_console(columns: int, rows: int) -> bool:
+    """Make the attached console buffer and viewport exactly columns x rows.
+
+    A player started while the host is still resizing can see an old 80x24
+    screen buffer, or a mixed grid such as the old width with the new height.
+    Drawing a full-height frame into that short buffer scrolls the top of the
+    player out of view and leaves blank rows underneath. Grow the buffer to at
+    least the requested grid, pin the visible window to 0,0, then shrink the
+    buffer to the frame so nothing can scroll.
+
+    Returns True only when a change was made. A console that already matches
+    is left alone, so the caller can use this as "did the grid move?".
+    """
+    if sys.platform != "win32":
+        return False
+    try:
+        columns, rows = int(columns), int(rows)
+    except (TypeError, ValueError):
+        return False
+    if columns < 20 or rows < 5:
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    class COORD(ctypes.Structure):
+        _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
+
+    class SMALL_RECT(ctypes.Structure):
+        _fields_ = [
+            ("Left", ctypes.c_short), ("Top", ctypes.c_short),
+            ("Right", ctypes.c_short), ("Bottom", ctypes.c_short),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.SetConsoleScreenBufferSize.argtypes = [wintypes.HANDLE, COORD]
+    kernel32.SetConsoleScreenBufferSize.restype = wintypes.BOOL
+    kernel32.SetConsoleWindowInfo.argtypes = [
+        wintypes.HANDLE, wintypes.BOOL, ctypes.POINTER(SMALL_RECT),
+    ]
+    kernel32.SetConsoleWindowInfo.restype = wintypes.BOOL
+    kernel32.SetConsoleCursorPosition.argtypes = [wintypes.HANDLE, COORD]
+    kernel32.SetConsoleCursorPosition.restype = wintypes.BOOL
+
+    handle, close_handle = _console_output_handle(kernel32)
+    if not _valid_handle(handle):
+        return False
+    try:
+        info = _read_buffer(kernel32, handle)
+        if info is None:
+            return False
+        window = info.srWindow
+        win_w, win_h = window_cells(
+            window.Left, window.Top, window.Right, window.Bottom
+        )
+        cur_w, cur_h = int(info.dwSize.X), int(info.dwSize.Y)
+        if (cur_w == columns and cur_h == rows
+                and int(window.Left) == 0 and int(window.Top) == 0
+                and int(window.Right) == columns - 1
+                and int(window.Bottom) == rows - 1):
+            return False
+
+        # The buffer cannot be smaller than the window. Grow it first, then
+        # move the visible window, then shrink the buffer to the frame.
+        grow_w = max(cur_w, win_w, columns)
+        grow_h = max(cur_h, win_h, rows)
+        if grow_w != cur_w or grow_h != cur_h:
+            if not kernel32.SetConsoleScreenBufferSize(
+                handle, COORD(grow_w, grow_h)
+            ):
+                return False
+        rect = SMALL_RECT(0, 0, columns - 1, rows - 1)
+        if not kernel32.SetConsoleWindowInfo(handle, True, ctypes.byref(rect)):
+            return False
+        if cur_w != columns or cur_h != rows:
+            if not kernel32.SetConsoleScreenBufferSize(handle, COORD(columns, rows)):
+                return False
+        kernel32.SetConsoleCursorPosition(handle, COORD(0, 0))
+        return True
+    except Exception:
+        return False
+    finally:
+        if close_handle:
+            kernel32.CloseHandle(handle)
+
+
 def console_fit_due(previous, visible, now: float, not_before: float) -> bool:
     """True when the console buffer should be fitted again.
 
