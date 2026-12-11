@@ -836,7 +836,7 @@ apple_macos_x_classic|macos_x_classic|"apple macos x classic"|"apple macos x cla
 *) _menu_id=dynamic_rainbow_liquid_glass ;;
 esac
 case "$_menu_id" in
-stream_of_frequency) _mr=76; _mg=217; _mb=123 ;;
+stream_of_frequency) _mr=255; _mg=255; _mb=255 ;;
 dreamworlds_ultra) _mr=80; _mg=67; _mb=95 ;;
 dynamic_rainbow_liquid_glass) _mr=255; _mg=45; _mb=142 ;;
 cosmic_supernova) _mr=224; _mg=86; _mb=253 ;;
@@ -875,7 +875,9 @@ MENU_NUM_R="$_mr"; MENU_NUM_G="$_mg"; MENU_NUM_B="$_mb"
 # Dracula's rows stay the palette's soft lavender-gray, darkened onto the
 # shared field. The [numbers] keep their own MENU_NUM accent above.
 case "$_menu_id" in
-stream_of_frequency) _ir=76; _ig=217; _ib=123 ;;
+# Stream of Frequency is a native dark console. White option text is the
+# readable mapping; a green hue disappeared into the dark blue field.
+stream_of_frequency) _ir=255; _ig=255; _ib=255 ;;
 dreamworlds_ultra) _ir=80; _ig=67; _ib=95 ;;
 dynamic_rainbow_liquid_glass) _ir=216; _ig=180; _ib=254 ;;
 cosmic_supernova) _ir=224; _ig=86; _ib=253 ;;
@@ -3207,6 +3209,25 @@ set_theme_colors "$saved_theme"
 # quiet until the file actually changes.
 _LAST_THEME_APPLIED="$saved_theme"
 _LAST_THEME_STAMP="$(_theme_file_stamp)"
+# The Sensorium walk is a wall-clock cycle shared by this menu, MP Gui and the
+# Liquid Player. If the marker is missing, publish it once; if it exists, map
+# the elapsed wall time onto this shell's SECONDS clock so the CLI resumes the
+# same stop the glass windows are painting.
+if [ "${CURRENT_THEME:-}" = "sensorium_reimagined" ]; then
+    local _epoch_file="$HOME/.config/mix-manager/sensorium_epoch"
+    local _epoch_wall="" _now_wall=""
+    _now_wall="${EPOCHSECONDS:-$(date +%s)}"
+    _epoch_wall="$(tr -d ' \t\r\n' < "$_epoch_file" 2>/dev/null || true)"
+    _epoch_wall="${_epoch_wall%%.*}"
+    if [[ "$_epoch_wall" =~ ^[0-9]+$ ]]; then
+        _SENSORIUM_EPOCH=$(( ${SECONDS:-0} - (_now_wall - _epoch_wall) ))
+    else
+        mkdir -p "$HOME/.config/mix-manager" 2>/dev/null || true
+        printf '%s\n' "$_now_wall" > "$_epoch_file" 2>/dev/null || true
+        _SENSORIUM_EPOCH="${SECONDS:-0}"
+    fi
+    _SENSORIUM_SLOT=""
+fi
 # Konsole's scheme switch is what actually tints its pane, so the user's own
 # default scheme is put back first. Then, on a plain launch, the saved theme
 # pane is painted immediately.
@@ -3423,9 +3444,14 @@ _cli_theme_is_windows() {
 }
 _apply_windows_console_background() {
     _cli_theme_is_windows || return 0
-    # Windows Terminal already applied OSC 11. mintty does too.
-    [ -n "${WT_SESSION:-}" ] && return 0
-    [ "${TERM_PROGRAM:-}" = "mintty" ] && return 0
+    local _force="${5:-0}"
+    # Windows Terminal already applied OSC 11. mintty does too. The glass
+    # colour-key path passes force=1: it must write the palette slot even
+    # under Windows Terminal, because the host punches that exact RGB out.
+    if [ "$_force" != "1" ]; then
+        [ -n "${WT_SESSION:-}" ] && return 0
+        [ "${TERM_PROGRAM:-}" = "mintty" ] && return 0
+    fi
     # The console palette is recoloured by a short Python helper. On Windows
     # 10 a bare `python3` is the Microsoft Store alias in WindowsApps: it is
     # not an interpreter, exits non-zero and prints "Python was not found".
@@ -3753,9 +3779,25 @@ k.WriteFile(h, data, len(data), ctypes.byref(n), None)
 k.CloseHandle(h)
 ' 2>/dev/null || true
 }
+_apply_windows_glass_colorkey() {
+    _cli_theme_is_windows || return 0
+    local key="${MP_LIQUID_GLASS_COLORKEY:-}"
+    key="${key#\#}"
+    key="${key// /}"
+    [[ "$key" =~ ^[0-9A-Fa-f]{6}$ ]] || return 0
+    local r=$((16#${key:0:2})) g=$((16#${key:2:2})) b=$((16#${key:4:2}))
+    # The host applies this once when the child console is created, but the
+    # console can reset its palette to Windows Terminal's #0c0c0c while bash
+    # starts up. Re-assert the key at menu/theme time; it is the RGB the
+    # layered console window is currently punching out.
+    _apply_windows_console_background "$r" "$g" "$b" set 1
+}
 _apply_cli_theme_background() {
-    # The glass hosts draw their own pane. OSC 11 would paint over it.
+    # The glass hosts draw their own pane. OSC 11 would paint over it. The
+    # Windows console is a separate layered window, though, so its background
+    # slot still has to carry the colour key or the pane shows up black.
     if [ "${MP_LIQUID_GLASS:-0}" = "1" ] || [ "${MP_GUI_SESSION:-0}" = "1" ]; then
+        _apply_windows_glass_colorkey
         return 0
     fi
     local r="${THEME_BG_R:-}" g="${THEME_BG_G:-}" b="${THEME_BG_B:-}" hex=""

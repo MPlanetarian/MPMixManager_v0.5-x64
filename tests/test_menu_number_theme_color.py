@@ -21,7 +21,7 @@ MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
 # fields, so their hues are lightened instead. Solarized moved to a dark pane,
 # so its numbers use its own solar cream.
 EXPECTED = {
-    "stream_of_frequency": "76;217;123",
+    "stream_of_frequency": "255;255;255",
     "dreamworlds": "150;95;225",
     "dreamworlds_ultra": "80;67;95",
     "dynamic_rainbow_liquid_glass": "255;45;142",
@@ -92,7 +92,9 @@ class TestMenuNumberThemeColor(unittest.TestCase):
             printf '%s\\n' "$line"
         done
         """
-        res = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+        res = subprocess.run(
+            ["bash", "-c", script], capture_output=True, text=True, encoding="utf-8"
+        )
         self.assertEqual(res.returncode, 0, res.stderr)
         for expected in ("247;37;133", "0;229;255", "255;140;0", "88;98;118"):
             self.assertIn(f"48;2;{expected}", res.stdout, expected)

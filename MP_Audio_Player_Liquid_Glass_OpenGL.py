@@ -1790,6 +1790,12 @@ class GlassHost:
 
     def _run_windows(self):
         self.renderer.open()
+        if self.mode == "MANAGER":
+            # The embedded manager handles Escape while its console has focus.
+            # The glass frame can take focus back (a click on the bezel, a
+            # raised window), and then Escape used to do nothing. Arm the same
+            # GLFW close callback the GTK manager path uses.
+            self.renderer.arm_escape_close()
         m = self.renderer.bezel_px
         self.renderer.set_window_size(self._target_cols * 9 + 2 * m, self._target_rows * 18 + 2 * m + 44)
         self._sync_panels()

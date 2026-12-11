@@ -174,6 +174,7 @@ class TestCliThemeBackground(unittest.TestCase):
         set -e
         eval "$(awk '/^set_theme_colors\\(\\)/{{f=1}} f{{print}} f&&/^}}/{{exit}}' "{MGR_SH}")"
         eval "$(awk '/^_apply_cli_theme_background\\(\\)/{{f=1}} f{{print}} f&&/^}}/{{exit}}' "{MGR_SH}")"
+        _apply_windows_glass_colorkey() {{ return 0; }}
         export MP_CLI_THEME_BG_FORCE=1
         set_theme_colors phosphor
         MP_LIQUID_GLASS=1 _apply_cli_theme_background

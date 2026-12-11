@@ -42,7 +42,7 @@ MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
 # fields, so their hues are lightened instead. Dreamworlds and Solarized sit on
 # dark panes and use white ink.
 EXPECTED_INK = {
-    "stream_of_frequency": (76, 217, 123),
+    "stream_of_frequency": (255, 255, 255),
     "sensorium": (43, 10, 16),
     "dreamworlds": (255, 255, 255),
     "dynamic_rainbow_liquid_glass": (216, 180, 254),
@@ -71,6 +71,7 @@ LEGIT_WHITE = {
     "into_darkness_void_out",
     "dreamworlds",
     "solarized",
+    "stream_of_frequency",
 }
 
 # Any 256/truecolor background fill means the row is painted on a block again.

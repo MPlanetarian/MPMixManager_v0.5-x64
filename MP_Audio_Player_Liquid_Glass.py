@@ -1019,6 +1019,10 @@ class GlassHost:
     def _run_windows(self):
         r = self.renderer
         r.open()
+        if self.mode == "MANAGER":
+            # Escape must close MP Gui when the glass frame owns focus, not
+            # only when the embedded console does.
+            r.arm_escape_close()
         m = r.bezel_px
         r.set_window_size(self._target_cols * 9 + 2 * m, self._target_rows * 18 + 2 * m)
         self._sync_panels()

@@ -13,6 +13,7 @@ the clock, not the loudness of the music.
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sys
 import time
@@ -94,10 +95,40 @@ def _epoch_path() -> Path:
 
 
 def read_epoch(now: float | None = None) -> float:
+    """The moment this theme started walking its stops.
+
+    The clock has to survive the process that reads it. The Liquid Player,
+    MP Gui and the CLI manager are separate processes; if a missing file was
+    allowed to mean "now", every call reset the stop to Pearl Paper and the
+    colour never moved. Persist the first value once, atomically, and let
+    every window read the same clock.
+    """
+    path = _epoch_path()
     try:
-        return float(_epoch_path().read_text(encoding="utf-8").strip())
+        return float(path.read_text(encoding="utf-8").strip())
     except (OSError, ValueError):
-        return time.time() if now is None else now
+        pass
+    value = time.time() if now is None else float(now)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(f"{value:.6f}\n")
+        except Exception:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        return value
+    except FileExistsError:
+        # Another window won the race; use the clock it published.
+        try:
+            return float(path.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            return value
+    except OSError:
+        return value
 
 
 def apply_wallpaper(root: Path | None = None, dry_run: bool = False) -> str:

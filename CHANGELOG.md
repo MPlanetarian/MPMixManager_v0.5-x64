@@ -88,6 +88,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     hours. `--batch-resolve` resolves a folder in a single process.
 
 ### Fixed
+- **MP Gui keeps its themed glass instead of a black console, and Escape
+  closes it from the glass frame** (`Mix_Archive_Manager.sh`,
+  `MP_Audio_Player_Liquid_Glass_OpenGL.py`,
+  `MP_Audio_Player_Liquid_Glass.py`, `tests/test_mp_gui_theme_and_escape.py`):
+  - **Symptom.** With Dreamworlds Reimagined selected, MP Gui's manager pane
+    was solid black inside the pale glass rim, and Escape only closed the
+    window when the embedded console happened to own focus.
+  - **Why.** The host punches its magenta colour key out of the layered
+    console, but bash reset the console palette slot to Windows Terminal's
+    `#0c0c0c` during startup. The manager reasserted the theme pane but not the
+    colour key, so the opaque black console covered the glass. The Windows
+    host also armed the Escape callback only in GTK mode, not `_run_windows`.
+  - **The fix.** Glass-mode menu paint now reasserts the magenta colour key in
+    the console palette, and both Windows hosts arm the same Escape close
+    callback as the GTK path.
+
+- **The Sensorium colour walk now keeps moving across every window**
+  (`scripts/sensorium_reimagined.py`, `Mix_Archive_Manager.sh`,
+  `tests/test_sensorium_reimagined_theme.py`):
+  - **Symptom.** MP Gui and the Liquid Player stayed on Pearl Paper, and the
+    MP Mix Manager background did not change either.
+  - **Why.** `sensorium_epoch` was not persisted. Every read treated a missing
+    file as "start now", so the stop index reset to zero on every frame. The
+    CLI also did not reload the saved clock after a restart.
+  - **The fix.** The first reader publishes the epoch atomically, later
+    readers reuse it, and `load_theme` maps that wall-clock epoch onto the
+    shell's `SECONDS` clock. The CLI, MP Gui and the player now walk the same
+    48-second stops.
+
+- **Stream of Frequency playlist names are white on its dark pane**
+  (`MP_Audio_Player.py`, `Mix_Archive_Manager.sh`,
+  `scripts/mp_theme_palette.py`, `tests/test_stream_of_frequency_ink.py`):
+  - **Symptom.** The unselected track names in the Stream of Frequency
+    playlist were almost black on the dark blue field. The manager's Stream
+    menu text was green rather than white.
+  - **Why.** The console body-ink helper darkened a hue against every pane,
+    which ends at black on a native dark field. The row cache could also keep
+    pre-painted dark rows after a theme switch.
+  - **The fix.** Dark-field themes use white body ink, Stream of Frequency uses
+    white menu labels/numbers, the Special Edition label resolves to the same
+    theme, and the row cache is cleared and keyed by the resolved ink whenever
+    the theme changes.
+
 - **The first Play DJ Mixes in Windows no longer paints a narrow, scrolled
   player** (`Mix_Archive_Manager.sh`, `MP_Audio_Player.py`,
   `scripts/windows_console_scroll.py`,

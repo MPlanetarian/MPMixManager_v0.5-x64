@@ -5395,16 +5395,19 @@ def theme_body_ansi(theme_name: str) -> str:
 def theme_console_body_ansi(theme_name: str) -> str:
     """Body ink for the console pane.
 
-    The pane is the same still-water field the glass paints, which is pale
-    for every theme except Into Darkness. The theme hue is pulled toward
-    black until it stays readable on that field. Glass hosts keep
-    ``theme_body_ansi`` and do not use this.
+    Light still-water panes darken the theme hue until it reads. The native
+    dark fields (Stream of Frequency, Dynamic Liquid Glass, Cosmic Supernova,
+    Into Darkness, Solarized and Retro Linux Memories) are the opposite case:
+    darkening a hue there ends at black on black. Keep those panes' body text
+    white instead. Glass hosts keep ``theme_body_ansi`` and do not use this.
     """
     script_dir = str(Path(__file__).resolve().parent / "scripts")
     if script_dir not in sys.path:
         sys.path.insert(0, script_dir)
     from liquid_glass_opengl import theme_text_rgb
     from mp_theme_palette import readable_ink, theme_background
+    if not theme_has_light_console(theme_name):
+        return "\033[38;2;255;255;255m"
     red, green, blue = readable_ink(theme_text_rgb(theme_name), theme_background(theme_name))
     return f"\033[38;2;{red};{green};{blue}m"
 
@@ -6425,6 +6428,11 @@ _THEME_ALIASES = {
     "stream_of_frequency_theme": "stream_of_frequency",
     "stream of frequency": "stream_of_frequency",
     "stream-of-frequency": "stream_of_frequency",
+    "stream of frequency [special edition]": "stream_of_frequency",
+    "stream_of_frequency [special edition]": "stream_of_frequency",
+    "stream_of_frequency_[special_edition]": "stream_of_frequency",
+    "stream_of_frequency_special_edition": "stream_of_frequency",
+    "stream of frequency special edition": "stream_of_frequency",
     "stream": "stream_of_frequency",
     "frequency": "stream_of_frequency",
     "sof": "stream_of_frequency",
@@ -13191,6 +13199,10 @@ class TerminalPlayerUI:
         if self.visualizer.sync_theme_from_file():
             global _LIQUID_FRAME_CACHE
             _LIQUID_FRAME_CACHE = None
+            # Playlist rows are pre-painted strings. They are keyed by theme,
+            # but a theme can resolve after the first rows were cached; drop
+            # them so a white-on-dark theme cannot keep the old dark ink.
+            self._playlist_line_cache = {}
             self._notify_theme()
             apply_terminal_theme_background(self.visualizer.theme)
 
@@ -13607,6 +13619,7 @@ class TerminalPlayerUI:
                     # stays cached.
                     bar_tick = round(self.visualizer.frame_time(), 1)
                     cache_key = (i, path, rn, ext_s, f_str, act, sel, in_sel, in_q, pfx, iw, avail_name, theme_name, bold_s, self.mode, fav, _LIMITED_GLYPHS,
+                                 playlist_text_col, b_col, act_col,
                                  bar_tick if (in_sel or act) else None)
                     # Mouse hit-testing reads these every frame, including when
                     # the painted line itself is reused.
