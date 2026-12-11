@@ -200,6 +200,7 @@ class TestStartupAutoplayAlreadyPlaying(unittest.TestCase):
             PLAY_CALLED=0
             play_audio_file() {{ PLAY_CALLED=1; }}
             is_remote_or_cloud_path() {{ return 1; }}
+            mp_tty_audio_mode_active() {{ return 1; }}
             align_mix_windows_on_screen() {{ :; }}
             get_mp_audio_player_track_info() {{ return 1; }}
             get_audacious_track_info() {{ return 1; }}

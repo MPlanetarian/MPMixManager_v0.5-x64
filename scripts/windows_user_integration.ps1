@@ -517,14 +517,20 @@ function Add-MpCompanionFirewallRule {
 function Write-MpIntegrationMarker {
     param([string]$InstallRoot)
     # Written only after the shortcuts exist. manager.ps1 skips the repair on
-    # later launches when this file still names the same install path. Uninstall
-    # deletes it, and MP_FORCE_INTEGRATION=1 ignores it.
+    # later launches when this file still names the same install path and the
+    # same VERSION. A new build re-runs the repair. Uninstall deletes the
+    # stamp, and MP_FORCE_INTEGRATION=1 ignores it.
     try {
         $marker = Join-Path $env:USERPROFILE ".config\mix-manager\.windows_integration"
         $dir = Split-Path -Parent $marker
         New-Item -ItemType Directory -Force -Path $dir -ErrorAction SilentlyContinue | Out-Null
+        $version = ""
+        $versionFile = Join-Path $InstallRoot "VERSION"
+        if (Test-Path -LiteralPath $versionFile) {
+            try { $version = (Get-Content -LiteralPath $versionFile -Raw -ErrorAction Stop).Trim() } catch { }
+        }
         $utf8 = New-Object System.Text.UTF8Encoding $false
-        [System.IO.File]::WriteAllText($marker, $InstallRoot, $utf8)
+        [System.IO.File]::WriteAllText($marker, "$InstallRoot|$version", $utf8)
     } catch {
     }
 }

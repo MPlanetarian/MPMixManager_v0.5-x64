@@ -17,6 +17,39 @@ if (-not $Dir) { $Dir = (Get-Location).Path }
 Set-Location $Dir
 $UnixDir = $Dir.Replace('\', '/')
 
+function Find-MpBash {
+    $found = @(
+        "$env:ProgramFiles\Git\bin\bash.exe",
+        "${env:ProgramFiles(x86)}\Git\bin\bash.exe",
+        "$env:LOCALAPPDATA\Programs\Git\bin\bash.exe",
+        "C:\msys64\usr\bin\bash.exe"
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    if (-not $found) {
+        $found = (Get-Command bash.exe -All -ErrorAction SilentlyContinue |
+            Where-Object { $_.Source -notmatch 'WindowsApps' } |
+            Select-Object -First 1).Source
+    }
+    return $found
+}
+
+function Add-MpPythonToPath {
+    $pythonHomes = @(
+        "$env:LOCALAPPDATA\Programs\Python\Python312",
+        "$env:LOCALAPPDATA\Programs\Python\Python313",
+        "$env:ProgramFiles\Python312",
+        "$env:ProgramFiles\Python313",
+        "$env:USERPROFILE\miniconda3",
+        "$env:USERPROFILE\anaconda3",
+        "$env:LOCALAPPDATA\anaconda3",
+        "$env:ProgramData\anaconda3"
+    )
+    foreach ($pythonHome in $pythonHomes) {
+        if (Test-Path -LiteralPath (Join-Path $pythonHome "python.exe")) {
+            $env:PATH = "$pythonHome;$pythonHome\Scripts;" + $env:PATH
+        }
+    }
+}
+
 # Detect Bash: Git/MSYS2 paths first, then PATH (excluding WindowsApps)
 $Bash = Find-MpBash
 
@@ -129,39 +162,6 @@ function Install-MpMixManagerZoomProfile {
         }
         Start-Sleep -Milliseconds 2000
     } catch {
-    }
-}
-
-function Find-MpBash {
-    $found = @(
-        "$env:ProgramFiles\Git\bin\bash.exe",
-        "${env:ProgramFiles(x86)}\Git\bin\bash.exe",
-        "$env:LOCALAPPDATA\Programs\Git\bin\bash.exe",
-        "C:\msys64\usr\bin\bash.exe"
-    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
-    if (-not $found) {
-        $found = (Get-Command bash.exe -All -ErrorAction SilentlyContinue |
-            Where-Object { $_.Source -notmatch 'WindowsApps' } |
-            Select-Object -First 1).Source
-    }
-    return $found
-}
-
-function Add-MpPythonToPath {
-    $pythonHomes = @(
-        "$env:LOCALAPPDATA\Programs\Python\Python312",
-        "$env:LOCALAPPDATA\Programs\Python\Python313",
-        "$env:ProgramFiles\Python312",
-        "$env:ProgramFiles\Python313",
-        "$env:USERPROFILE\miniconda3",
-        "$env:USERPROFILE\anaconda3",
-        "$env:LOCALAPPDATA\anaconda3",
-        "$env:ProgramData\anaconda3"
-    )
-    foreach ($pythonHome in $pythonHomes) {
-        if (Test-Path -LiteralPath (Join-Path $pythonHome "python.exe")) {
-            $env:PATH = "$pythonHome;$pythonHome\Scripts;" + $env:PATH
-        }
     }
 }
 
