@@ -3,7 +3,7 @@
 
 The header banner, the performance strip and the stats block are cached as
 finished lines with their ANSI colours already expanded. Switching theme
-repainted the menu chrome but the cache kept serving Sensorium's dark
+repainted the menu chrome but the cache kept serving Sensorium Interface's dark
 tangerine ink on a Dreamworlds Ultra pane until a background worker happened
 to rewrite it, which could take a minute or more.
 
@@ -223,7 +223,7 @@ exit 0
         )
         self.assertEqual(res.returncode, 0, res.stderr)
         # Old painted line is gone; the strip is either gone or freshly empty,
-        # never the stale Sensorium text.
+        # never the stale Sensorium Interface text.
         self.assertNotIn("painted in sensorium", res.stdout)
 
     def test_shipped_writer_records_the_theme_on_the_second_line(self):

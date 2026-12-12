@@ -352,7 +352,7 @@ class TestRaspberryPiPackaging(unittest.TestCase):
         cls.src = cls.tmp / "src"
         (cls.src / "scripts").mkdir(parents=True)
         (cls.src / "assets").mkdir()
-        (cls.src / "VERSION").write_text("0.5.3 Stable (Sensorium)\n")
+        (cls.src / "VERSION").write_text("0.5.3 Stable (Sensorium Interface)\n")
         (cls.src / "Mix_Archive_Manager.sh").write_text("#!/usr/bin/env bash\necho manager\n")
         (cls.src / "manager.sh").write_text("#!/usr/bin/env bash\necho manager\n")
         (cls.src / "MP_Gui.sh").write_text("#!/usr/bin/env bash\necho gui\n")

@@ -41,11 +41,11 @@ THEME_COLORS: Dict[str, Tuple[RGB, RGB, RGB]] = {
     "retro_terminal": ((230, 230, 230), (180, 180, 180), (255, 255, 255)),
     "retro_linux_memories": ((45, 45, 45), (21, 83, 158), (26, 30, 33)),
     "into_darkness_void_out": ((0, 0, 0), (0, 0, 0), (0, 0, 0)),
-    # Sensorium: bright tangerine, acid chartreuse and electric azure. The warm
+    # Sensorium Interface: bright tangerine, acid chartreuse and electric azure. The warm
     # mix turns the still-water glass pane into champagne gold, which none of
     # the other themes produce.
     "sensorium": ((255, 122, 24), (200, 255, 61), (58, 134, 255)),
-    # Sensorium Reimagined: tangerine, chartreuse and cyan from the cover.
+    # Sensorium Interface Reimagined: tangerine, chartreuse and cyan from the cover.
     # The console pane is the cover's pearl paper, not this accent mix.
     "sensorium_reimagined": ((255, 122, 24), (200, 255, 61), (0, 210, 220)),
     "solarized": ((220, 50, 47), (38, 139, 210), (181, 137, 0)),
@@ -80,7 +80,7 @@ THEME_LABELS: Dict[str, str] = {
     "retro_terminal": "Retro Terminal",
     "retro_linux_memories": "Retro Linux Memories",
     "into_darkness_void_out": "Into Darkness (Void Out)",
-    "sensorium": "Sensorium",
+    "sensorium": "Sensorium Interface",
     "sensorium_reimagined": "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)",
     "solarized": "Solarized",
     "tokyo": "Tokyo Night",
@@ -135,7 +135,7 @@ THEME_ALIASES: Dict[str, str] = {
     "cosmic": "cosmic_supernova",
     "supernova": "cosmic_supernova",
     "cosmic_supernova": "cosmic_supernova",
-    # Sensorium
+    # Sensorium Interface
     "sensorium": "sensorium",
     "sensorium interface": "sensorium",
     "sensorium_interface": "sensorium",
@@ -375,7 +375,7 @@ _EXPLICIT_FIELDS: Dict[str, RGB] = {
     # Golden Gate / Classic Aqua window face: the lit pinstripe, not the
     # shared still-water mix the other pale themes use.
     "apple_macos_x_classic": (228, 238, 248),
-    # Pearl paper from the Sensorium cover. The slow walk starts here.
+    # Pearl paper from the Sensorium Interface cover. The slow walk starts here.
     "sensorium_reimagined": (244, 232, 220),
 }
 THEME_BACKGROUNDS: Dict[str, RGB] = {

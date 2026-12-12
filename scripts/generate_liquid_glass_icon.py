@@ -2,7 +2,7 @@
 """
 Generate the MP Liquid Transparent Glass icon, used as a *fallback* image.
 
-The shipped application, shortcut, tray, and installer icon is the Sensorium
+The shipped application, shortcut, tray, and installer icon is the Sensorium Interface
 artwork, ``assets/MP_Mix_Manager_Icon_Sensorium.PNG``. ``scripts/build_sensorium_icon.py``
 copies it into the historical name every installer already resolves:
 
@@ -12,7 +12,7 @@ copies it into the historical name every installer already resolves:
 
 Dreamworld Aurora remains in ``assets/dreamworld_aurora.*`` and is no longer
 the icon those names show. This script therefore writes the generated glass
-ring to a *separate* legacy name so running it cannot replace Sensorium.
+ring to a *separate* legacy name so running it cannot replace Sensorium Interface.
 Outputs:
 - assets/mp_liquid_glass_icon_generated.png (512x512 RGBA)
 - assets/mp_liquid_glass_icon_generated.svg (Scalable vector graphic)

@@ -24,10 +24,10 @@ class TestConsoleMixHeader(unittest.TestCase):
         self.assertEqual(sub, "Dreamworlds Productions  •  Hot Purple & Traffic Light Edition")
 
     def test_another_theme_replaces_the_ultra_label(self):
-        title, sub = player.console_mix_header("sensorium", "Sensorium")
+        title, sub = player.console_mix_header("sensorium", "Sensorium Interface")
         self.assertIn("SENSORIUM", title)
         self.assertNotIn("DREAMWORLDS ULTRA", title)
-        self.assertIn("Sensorium", sub)
+        self.assertIn("Sensorium Interface", sub)
         self.assertNotIn("Hot Purple", sub)
 
 
@@ -73,7 +73,7 @@ class TestDrawnBannerFollowsTheTheme(unittest.TestCase):
         nxt = self._draw(ui)
         self.assertNotIn("Hot Purple & Traffic Light Edition", nxt)
         self.assertNotIn("DREAMWORLDS ULTRA AUDIO MODE", nxt)
-        self.assertIn("Sensorium", nxt)
+        self.assertIn("Sensorium Interface", nxt)
 
     def test_the_c_key_in_play_dj_mixes_replaces_the_edition_line(self):
         """Option 1 handles C inside this player, then the next frame rebuilds the banner."""

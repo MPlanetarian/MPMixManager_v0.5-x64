@@ -1,12 +1,12 @@
-#Sensorium MP Mix Manager
-#MPlanetarian Sensorium Theme adapted for BTOP
+#Sensorium Interface MP Mix Manager
+#MPlanetarian Sensorium Interface Theme adapted for BTOP
 #Dreamworlds Productions
 #Bright tangerine, acid chartreuse and electric azure accents on a light coral pane.
 
 # Main background (Light Coral)
 theme[main_bg]="#f08080"
 
-# Main text color (Deep Sensorium Maroon)
+# Main text color (Deep Sensorium Interface Maroon)
 theme[main_fg]="#2b0a10"
 
 # Title color for boxes (Dark Tangerine ink)

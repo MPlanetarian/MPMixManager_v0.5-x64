@@ -1204,9 +1204,9 @@ def theme_console(name: str) -> Tuple[int, int, int]:
     """Theme-tinted deck pane, dark enough for the player's ANSI palette.
 
     The player's console colours assume a dark terminal. Using the pale glass
-    field directly (Sensorium, Dreamworlds) made the deck text almost
+    field directly (Sensorium Interface, Dreamworlds) made the deck text almost
     unreadable, so the pane is the theme's console colour mixed 55% with black:
-    Into Darkness stays black, Sensorium is a warm charcoal, Stream a deep navy.
+    Into Darkness stays black, Sensorium Interface is a warm charcoal, Stream a deep navy.
     """
     try:
         from mp_theme_palette import theme_background

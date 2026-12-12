@@ -269,7 +269,7 @@ class LiquidPlayerVisualizerModeTests(unittest.TestCase):
                 self.assertTrue(ui.mp_visualizer_on)
                 self.assertNotEqual(ui.mode, "FAVORITES")
                 drawn_on = self._draw(ui, kind)
-                self.assertIn("MP Liquid Player (Sensorium)", drawn_on)
+                self.assertIn("MP Liquid Player (Sensorium Interface)", drawn_on)
                 on_fill, _on_ink = player.theme_chip_style(ui.visualizer.theme, lift=0.9)
                 self.assertIn(f"48;2;{on_fill[0]};{on_fill[1]};{on_fill[2]}", drawn_on)
                 self.assertNotIn("48;2;0;48;72", drawn_on)

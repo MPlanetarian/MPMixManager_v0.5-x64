@@ -66,7 +66,7 @@ fi
 if [ -z "${VERSION:-}" ] && [ -f "$ROOT/VERSION" ]; then
     VERSION="$(head -n 1 "$ROOT/VERSION" | tr -d '\r\n')"
 fi
-[ -n "${VERSION:-}" ] || VERSION="0.5.5 Stable (Sensorium)"
+[ -n "${VERSION:-}" ] || VERSION="0.5.5 Stable (Sensorium Interface)"
 export VERSION
 
 if [ -z "${HOME:-}" ] && [ -n "${USERPROFILE:-}" ]; then

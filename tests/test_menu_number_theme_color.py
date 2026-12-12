@@ -16,7 +16,7 @@ MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
 
 # One truecolor hue per theme. These replace the shared light-blue menu-number cyan.
 # The same hues, pulled toward black so the numbers stay readable on the
-# pale still-water field. Sensorium was already dark enough. Stream of
+# pale still-water field. Sensorium Interface was already dark enough. Stream of
 # Frequency, Dynamic Liquid Glass and Cosmic Supernova sit on dark native
 # fields, so their hues are lightened instead. Solarized moved to a dark pane,
 # so its numbers use its own solar cream.

@@ -64,7 +64,7 @@ def _get_app_version() -> str:
                 return cand.read_text(encoding="utf-8").strip()
             except Exception:
                 pass
-    return "0.5.5 Stable (Sensorium)"
+    return "0.5.5 Stable (Sensorium Interface)"
 
 VERSION = _get_app_version()
 
@@ -339,7 +339,7 @@ THEMES: Dict[str, Dict[str, Any]] = {
     },
     "sensorium": {
         "id": "sensorium",
-        "name": "Sensorium",
+        "name": "Sensorium Interface",
         "bg": "#f08080",
         "card_bg": "rgba(255, 245, 240, 0.90)",
         "card_border": "rgba(43, 10, 16, 0.40)",
@@ -5725,7 +5725,7 @@ def render_html_page(theme: Dict[str, Any]) -> str:
             initial-value: #241210;
         }
         /* Eight minutes. The first stretch holds the readable pearl and
-           charcoal, then the page walks the Sensorium cover. */
+           charcoal, then the page walks the Sensorium Interface cover. */
         @keyframes sensoriumDrift {
             0%, 12.5% { --sensorium-bg: #f4e8dc; --sensorium-ink: #241210; }
             25% { --sensorium-bg: #ecb0c6; --sensorium-ink: #300c1c; }

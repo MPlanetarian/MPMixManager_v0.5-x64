@@ -89,9 +89,9 @@ class HeaderThemeLabelTest(unittest.TestCase):
     def test_pressing_c_changes_the_label(self):
         before = _title(_render("sensorium"))
         after = _title(_render("sensorium", cycle=True))
-        self.assertIn(") - Sensorium", before)
-        self.assertIn(") - Retro Linux Memories", after)
-        self.assertNotIn(") - Sensorium", after)
+        self.assertIn(") - Sensorium Interface", before)
+        self.assertIn("MPlanetarians Sensorium Interface", after)
+        self.assertNotIn(") - Sensorium Interface", after)
 
     def test_dreamworlds_is_not_labelled_ultra(self):
         dream = _title(_render("dreamworlds"))

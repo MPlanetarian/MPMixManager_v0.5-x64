@@ -122,7 +122,7 @@ set_theme_colors() {
             CYAN='\033[38;2;10;58;72m'
             WHITE='\033[1;38;2;43;10;16m'
             CURRENT_THEME="sensorium"
-            THEME_DISPLAY_NAME="Sensorium"
+            THEME_DISPLAY_NAME="Sensorium Interface"
             ;;
         dreamworlds_neon|"dreamworlds neon")
             RED='\033[38;2;247;37;133m'

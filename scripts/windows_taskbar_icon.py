@@ -3,7 +3,7 @@
 The shortcuts start through wscript.exe, and the windows themselves belong
 to pythonw.exe or Windows Terminal. Windows then draws those programs'
 icons on the taskbar. Each MP app has its own AppUserModelID, the same id
-is stored on its shortcut, and the window is given the Sensorium icon
+is stored on its shortcut, and the window is given the Sensorium Interface icon
 (assets\\MP_Mix_Manager_Icon_Sensorium.ico, or the historical
 assets\\mp_liquid_glass_icon.ico name when that copy is the one on disk).
 """

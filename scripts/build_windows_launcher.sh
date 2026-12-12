@@ -12,7 +12,7 @@
 #   ./scripts/build_windows_launcher.sh --image fedora:44
 #
 # Version info comes from scripts/windows_launcher.rc — bump that (and VERSION)
-# before a release. The window icon is the Sensorium artwork, written to
+# before a release. The window icon is the Sensorium Interface artwork, written to
 # assets/mp_liquid_glass_icon.ico for the shortcuts and tray that already
 # resolve that name.
 # ==============================================================================

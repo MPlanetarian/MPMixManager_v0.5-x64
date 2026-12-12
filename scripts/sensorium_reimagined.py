@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MPlanetarians Sensorium Interface [Dreamworlds Reimagined].
 
-The resting colours are the pearl paper and charcoal ink of the Sensorium
+The resting colours are the pearl paper and charcoal ink of the Sensorium Interface
 cover, so the theme is readable the moment it is selected. After that the
 pane and the ink walk the cover's own colours, one stop at a time, slowly
 enough to read. Every stop keeps the ink on the opposite side of the pane.
@@ -132,10 +132,10 @@ def read_epoch(now: float | None = None) -> float:
 
 
 def apply_wallpaper(root: Path | None = None, dry_run: bool = False) -> str:
-    """Put the Sensorium cover on the desktop, fitted, not stretched."""
+    """Put the Sensorium Interface cover on the desktop, fitted, not stretched."""
     source = art_path(root)
     if not source.is_file():
-        raise SystemExit(f"Sensorium artwork was not found: {source}")
+        raise SystemExit(f"Sensorium Interface artwork was not found: {source}")
     dest_dir = Path.home() / ".config" / "mix-manager"
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / "sensorium_wallpaper.png"
@@ -166,7 +166,7 @@ def _windows_wallpaper(path: Path) -> None:
     SPIF_SENDCHANGE = 0x02
     ok = ctypes.windll.user32.SystemParametersInfoW(20, 0, str(path), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE)
     if not ok:
-        raise SystemExit("Windows did not accept the Sensorium wallpaper")
+        raise SystemExit("Windows did not accept the Sensorium Interface wallpaper")
 
 
 def _mac_wallpaper(path: Path) -> None:

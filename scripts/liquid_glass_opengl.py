@@ -432,7 +432,7 @@ THEME_TEXT = {
     "phosphor": (67, 105, 6),
     "ice_cold": (20, 147, 255),
     "retro_terminal": (255, 255, 255),
-    # Deep maroon body ink for Sensorium's light coral console pane. The bright
+    # Deep maroon body ink for Sensorium Interface's light coral console pane. The bright
     # chartreuse stays in the glass palette and selection bar.
     "sensorium": (43, 10, 16),
     "sensorium_reimagined": (36, 18, 16),

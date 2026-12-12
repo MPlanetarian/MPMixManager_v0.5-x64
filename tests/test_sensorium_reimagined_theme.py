@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Sensorium Reimagined theme stays readable, then changes slowly."""
+"""The Sensorium Interface Reimagined theme stays readable, then changes slowly."""
 
 from __future__ import annotations
 
@@ -78,9 +78,9 @@ class TestSensoriumReimaginedTheme(unittest.TestCase):
             NAME,
         )
         self.assertIn("18|" + NAME, text)
-        self.assertIn("FREE Bonus Art Item — Sensorium Desktop Wallpaper", text)
+        self.assertIn("FREE Bonus Art Item — Sensorium Interface Desktop Wallpaper", text)
         self.assertIn("Designed by MPlanetarian (Dreamworlds Productions)", text)
-        self.assertIn("Hold the Sensorium colour", text)
+        self.assertIn("Hold the Sensorium Interface colour", text)
 
     def test_resting_pane_is_pearl_and_the_ink_is_charcoal(self):
         script = f"""

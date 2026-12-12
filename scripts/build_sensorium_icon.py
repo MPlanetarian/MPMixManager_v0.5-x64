@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the MP Mix Manager icon from the Sensorium artwork.
+"""Build the MP Mix Manager icon from the Sensorium Interface artwork.
 
 ``assets/MP_Mix_Manager_Icon_Sensorium.PNG`` is the drawing. Windows shortcuts,
 the tray, and the installer need a real .ico, and every desktop entry still
@@ -26,7 +26,7 @@ SHARED_ICO = ASSETS / "mp_liquid_glass_icon.ico"
 SENSORIUM_ICO = ASSETS / "MP_Mix_Manager_Icon_Sensorium.ico"
 WINDOWS_ICO = ASSETS / "MP_Mix_Manager_Windows_Icon.ico"
 # Historical name still present in older installs and the reward helper.
-# It must not keep the pre-Sensorium drawing just because the PNG/SVG beside
+# It must not keep the pre-Sensorium Interface drawing just because the PNG/SVG beside
 # it are the Aurora artwork.
 AURORA_ICO = ASSETS / "dreamworld_aurora.ico"
 
@@ -65,7 +65,7 @@ def write_svg(png: Image.Image, dest: Path) -> None:
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\" "
         "width=\"512\" height=\"512\">\n"
-        "  <title>MP Mix Manager Sensorium</title>\n"
+        "  <title>MP Mix Manager Sensorium Interface</title>\n"
         f"  <image width=\"512\" height=\"512\" href=\"data:image/png;base64,{encoded}\"/>\n"
         "</svg>\n",
         encoding="utf-8",

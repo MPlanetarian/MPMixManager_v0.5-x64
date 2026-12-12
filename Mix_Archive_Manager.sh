@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-if [[ "$OSTYPE" == "darwin"* && "${BASH_VERSINFO[0]:-0}" -lt 4 && "${BASH_SOURCE[0]}" == "$0" ]]; then for bash in /opt/homebrew/bin/bash /usr/local/bin/bash; do [[ -x "$bash" ]] && exec "$bash" "${BASH_SOURCE[0]}" "$@"; done; fi; _mp_self="${BASH_SOURCE[0]}"; while [ -h "$_mp_self" ]; do _mp_dir="$(cd -P "$(dirname "$_mp_self")" >/dev/null 2>&1 && pwd)"; _mp_self="$(readlink "$_mp_self")"; case "$_mp_self" in /*) ;; *) _mp_self="$_mp_dir/$_mp_self" ;; esac; done; SCRIPT_DIR="$(cd -P "$(dirname "$_mp_self")" >/dev/null 2>&1 && pwd)"; unset _mp_self _mp_dir; MANAGER_START_EPOCH="${MANAGER_START_EPOCH:-${EPOCHSECONDS:-$(date +%s 2>/dev/null || echo 0)}}"; export MANAGER_START_EPOCH; shopt -s checkwinsize 2>/dev/null || true; export PYTHONIOENCODING="utf-8" PYTHONUTF8=1; if [ -z "${UNAME_S:-}" ] || [ -z "${UNAME_M:-}" ]; then IFS=' ' read -r _us _um < <(uname -sm 2>/dev/null) || true; UNAME_S="${UNAME_S:-$_us}"; UNAME_M="${UNAME_M:-$_um}"; unset _us _um; fi; _TERM_LINES=""; _TERM_COLS=""; _TERM_RESIZED=1; _on_winch() { _TERM_RESIZED=1; }; trap '_on_winch' WINCH; S70="======================================================================"; D70="----------------------------------------------------------------------"; if [ -z "${VERSION:-}" ]; then if [ -f "$SCRIPT_DIR/VERSION" ]; then IFS= read -r VERSION < "$SCRIPT_DIR/VERSION" 2>/dev/null || true; VERSION="${VERSION//$'\r'/}"; VERSION="${VERSION//$'\n'/}"; fi; [ -z "${VERSION:-}" ] && VERSION="0.5.5 Stable (Sensorium)"; fi; export VERSION
+if [[ "$OSTYPE" == "darwin"* && "${BASH_VERSINFO[0]:-0}" -lt 4 && "${BASH_SOURCE[0]}" == "$0" ]]; then for bash in /opt/homebrew/bin/bash /usr/local/bin/bash; do [[ -x "$bash" ]] && exec "$bash" "${BASH_SOURCE[0]}" "$@"; done; fi; _mp_self="${BASH_SOURCE[0]}"; while [ -h "$_mp_self" ]; do _mp_dir="$(cd -P "$(dirname "$_mp_self")" >/dev/null 2>&1 && pwd)"; _mp_self="$(readlink "$_mp_self")"; case "$_mp_self" in /*) ;; *) _mp_self="$_mp_dir/$_mp_self" ;; esac; done; SCRIPT_DIR="$(cd -P "$(dirname "$_mp_self")" >/dev/null 2>&1 && pwd)"; unset _mp_self _mp_dir; MANAGER_START_EPOCH="${MANAGER_START_EPOCH:-${EPOCHSECONDS:-$(date +%s 2>/dev/null || echo 0)}}"; export MANAGER_START_EPOCH; shopt -s checkwinsize 2>/dev/null || true; export PYTHONIOENCODING="utf-8" PYTHONUTF8=1; if [ -z "${UNAME_S:-}" ] || [ -z "${UNAME_M:-}" ]; then IFS=' ' read -r _us _um < <(uname -sm 2>/dev/null) || true; UNAME_S="${UNAME_S:-$_us}"; UNAME_M="${UNAME_M:-$_um}"; unset _us _um; fi; _TERM_LINES=""; _TERM_COLS=""; _TERM_RESIZED=1; _on_winch() { _TERM_RESIZED=1; }; trap '_on_winch' WINCH; S70="======================================================================"; D70="----------------------------------------------------------------------"; if [ -z "${VERSION:-}" ]; then if [ -f "$SCRIPT_DIR/VERSION" ]; then IFS= read -r VERSION < "$SCRIPT_DIR/VERSION" 2>/dev/null || true; VERSION="${VERSION//$'\r'/}"; VERSION="${VERSION//$'\n'/}"; fi; [ -z "${VERSION:-}" ] && VERSION="0.5.5 Stable (Sensorium Interface)"; fi; export VERSION
 # One-shot calls (-v/--version, --update, --help, --beszel-status, ...) print a
 # few lines and exit. They must never repaint the console with the saved theme
 # pane, so remember whether this launch has any argument at all. Only a plain
@@ -730,7 +730,7 @@ _rainbow_tick_menu() {
     fi
     _sensorium_drift_tick
 }
-# Pearl paper first, then one stop of the Sensorium cover every 48 seconds.
+# Pearl paper first, then one stop of the Sensorium Interface cover every 48 seconds.
 # The ink is chosen with the pane, so the menu stays readable on every stop.
 _sensorium_apply_slot() {
     local slot="$1" br bg bb ir ig ib nr ng nb name=""
@@ -791,7 +791,7 @@ local theme_name="${1:-dynamic_rainbow_liquid_glass}"; NC='\033[0m' BOLD='\033[1
 RED='\033[38;2;240;32;24m'; GREEN='\033[38;2;76;217;123m'; YELLOW='\033[38;2;245;237;106m'; BLUE='\033[38;2;48;49;131m'; MAGENTA='\033[38;2;151;79;249m'; CYAN='\033[38;2;0;242;255m'; CURRENT_THEME="stream_of_frequency" ;;
 sensorium_reimagined|sensorium-reimagined|"mplanetarians sensorium interface [dreamworlds reimagined] (new theme)"|"MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)")
 RED='\033[38;2;140;24;88m'; GREEN='\033[38;2;28;92;16m'; YELLOW='\033[38;2;120;92;0m'; BLUE='\033[38;2;18;48;140m'; MAGENTA='\033[38;2;140;24;88m'; CYAN='\033[38;2;0;96;104m'; CURRENT_THEME="sensorium_reimagined" ;;
-sensorium|sensorium_interface|"Sensorium"|"Sensorium Interface")
+sensorium|sensorium_interface|"Sensorium Interface"|"Sensorium Interface")
 RED='\033[38;2;94;20;15m'; GREEN='\033[38;2;38;61;0m'; YELLOW='\033[38;2;74;52;0m'; BLUE='\033[38;2;11;47;107m'; MAGENTA='\033[38;2;92;36;0m'; CYAN='\033[38;2;10;58;72m'; CURRENT_THEME="sensorium" ;;
 dreamworlds|mplanetarian_dreamworlds|mplanetarian) RED='\033[38;2;237;37;78m' GREEN='\033[38;2;0;229;255m' YELLOW='\033[38;2;255;170;0m'; BLUE='\033[38;2;155;89;182m' MAGENTA='\033[38;2;150;95;225m' CYAN='\033[38;2;0;193;228m'; CURRENT_THEME="dreamworlds" ;;
 dynamic_rainbow_liquid_glass|dynamic_liquid_glass_rainbow|dynamic_rainbow|rainbow_liquid_glass|rainbow|default|"Dynamic Liquid Glass [Rainbow Colours] (New)"|"Dynamic Liquid Glass [Rainbow Colours]"|"Dynamic Liquid Glass")
@@ -812,7 +812,7 @@ _menu_id="${theme_name}"
 case "$_menu_id" in
 stream|frequency|sof|frequency_stream|stream_of_frequency|"Stream of Frequency"|"Stream of Frequency Theme"|"Stream of Frequency [Special Edition]"|"Stream of Frequency MP Mix Manager") _menu_id=stream_of_frequency ;;
 sensorium_reimagined|sensorium-reimagined|"mplanetarians sensorium interface [dreamworlds reimagined] (new theme)"|"MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)") _menu_id=sensorium_reimagined ;;
-sensorium|sensorium_interface|"Sensorium"|"Sensorium Interface") _menu_id=sensorium ;;
+sensorium|sensorium_interface|"Sensorium Interface"|"Sensorium Interface") _menu_id=sensorium ;;
 mplanetarian_dreamworlds|mplanetarian|dreamworlds) _menu_id=dreamworlds ;;
 dynamic_liquid_glass_rainbow|dynamic_rainbow|rainbow_liquid_glass|rainbow|dynamic_rainbow_liquid_glass|default|"Dynamic Liquid Glass"|"Dynamic Liquid Glass [Rainbow Colours]"|"Dynamic Liquid Glass [Rainbow Colours] (New)") _menu_id=dynamic_rainbow_liquid_glass ;;
 ultra|dreamworlds_ultra_mp_mix_manager|dreamworlds_ultra|"Dreamworlds Ultra MP Mix Manager") _menu_id=dreamworlds_ultra ;;
@@ -3209,7 +3209,7 @@ set_theme_colors "$saved_theme"
 # quiet until the file actually changes.
 _LAST_THEME_APPLIED="$saved_theme"
 _LAST_THEME_STAMP="$(_theme_file_stamp)"
-# The Sensorium walk is a wall-clock cycle shared by this menu, MP Gui and the
+# The Sensorium Interface walk is a wall-clock cycle shared by this menu, MP Gui and the
 # Liquid Player. If the marker is missing, publish it once; if it exists, map
 # the elapsed wall time onto this shell's SECONDS clock so the CLI resumes the
 # same stop the glass windows are painting.
@@ -9640,13 +9640,13 @@ set_sensorium_desktop_wallpaper() {
         echo -e "${RED}Python was not found, so the wallpaper was not changed.${NC}"
         return 1
     fi
-    echo -e "${BOLD}${CYAN}Setting the Sensorium cover as the desktop wallpaper...${NC}"
+    echo -e "${BOLD}${CYAN}Setting the Sensorium Interface cover as the desktop wallpaper...${NC}"
     echo -e "${DIM}FREE Bonus Art Item — Designed by MPlanetarian (Dreamworlds Productions)${NC}"
     if "$py" "$root/scripts/sensorium_reimagined.py" --wallpaper --root "$root"; then
-        echo -e "${GREEN}The Sensorium cover is now the desktop wallpaper. It is fitted, not stretched.${NC}"
+        echo -e "${GREEN}The Sensorium Interface cover is now the desktop wallpaper. It is fitted, not stretched.${NC}"
         return 0
     fi
-    echo -e "${RED}The desktop did not accept the Sensorium wallpaper.${NC}"
+    echo -e "${RED}The desktop did not accept the Sensorium Interface wallpaper.${NC}"
     return 1
 }
 toggle_sensorium_hold() {
@@ -9669,7 +9669,7 @@ manage_themes() {
 # dark chip keeps that white readable on the light tints and the dark panes.
 local _tw=$'\033[1;48;2;20;20;28;38;2;255;255;255m'
 while true; do
-    local m1="" m2="" m3="" m4="" m5="" m6="" m7="" m8="" m9="" m10="" m11="" m12="" m13="" m14="" m15="" m16="" m17="" m18="" hold_label="Hold the Sensorium colour"
+    local m1="" m2="" m3="" m4="" m5="" m6="" m7="" m8="" m9="" m10="" m11="" m12="" m13="" m14="" m15="" m16="" m17="" m18="" hold_label="Hold the Sensorium Interface colour"
     case "$CURRENT_THEME" in
         dreamworlds)                    m1=" ${_tw}★ ACTIVE${NC}" ;;
         dreamworlds_ultra)              m2=" ${_tw}★ ACTIVE (DEFAULT)${NC}" ;;
@@ -9682,16 +9682,16 @@ while true; do
         retro_terminal)                 m9=" ${_tw}★ ACTIVE (RETRO)${NC}" ;;
         dynamic_rainbow_liquid_glass)   m10=" ${_tw}★ ACTIVE (DYNAMIC RAINBOW)${NC}" ;;
         stream_of_frequency)            m11=" ${_tw}★ ACTIVE (STREAM OF FREQUENCY)${NC}" ;;
-        sensorium)                      m12=" ${_tw}★ ACTIVE (SENSORIUM)${NC}" ;;
+        sensorium)                      m12=" ${_tw}★ ACTIVE (SENSORIUM INTERFACE)${NC}" ;;
         retro_linux_memories)           m13=" ${_tw}★ ACTIVE (RETRO LINUX)${NC}" ;;
         the_whitest_white)              m14=" ${_tw}★ ACTIVE (WHITEST WHITE)${NC}" ;;
         into_darkness_void_out)         m15=" ${_tw}★ ACTIVE (INTO DARKNESS)${NC}" ;;
         ms_windows_95_gui)              m16=" ${_tw}★ ACTIVE (WINDOWS 95)${NC}" ;;
         apple_macos_x_classic)          m17=" ${_tw}★ ACTIVE (MAC OS X)${NC}" ;;
-        sensorium_reimagined)           m18=" ${_tw}★ ACTIVE (SENSORIUM REIMAGINED)${NC}" ;;
+        sensorium_reimagined)           m18=" ${_tw}★ ACTIVE (SENSORIUM INTERFACE REIMAGINED)${NC}" ;;
     esac
     if [ -f "${HOME}/.config/mix-manager/sensorium_hold" ]; then
-        hold_label="Release the Sensorium colour"
+        hold_label="Release the Sensorium Interface colour"
     fi
     local opts=(
         "1|MPlanetarian Dreamworlds|[Sweet Hot Pink, Electric Cyan, Lavender & Violet]${m1}"
@@ -9705,14 +9705,14 @@ while true; do
         "9|Old Style Unix Terminal Retro Mode (White on Black)|[Monochrome VT100: White Text Only on Black Background]${m9}"
         "10|Dynamic Liquid Glass [Rainbow Colours] [Default] (New)|[Dynamic Rainbow Liquid Glass • ±9% Breathing Transparency • 6-Second Cycle]${m10}"
         "11|Stream of Frequency [Special Edition]|[Electric Cyan, Frequency Mint, Solar Gold & Stream Indigo]${m11}"
-        "12|Sensorium|[Bright Tangerine, Acid Chartreuse & Electric Azure • Light Coral Pane]${m12}"
+        "12|Sensorium Interface|[Bright Tangerine, Acid Chartreuse & Electric Azure • Light Coral Pane]${m12}"
         "13|Retro Linux Memories [GTK / VeraCrypt Dark Slate]|[Classic Retro Linux GTK Dark Slate, VeraCrypt Blue Selection & Beveled Steel]${m13}"
         "14|The Whitest White|[Pure white pane, black ink, black menu numbers]${m14}"
         "15|Into Darkness (Void Out)|[Void-out black pane, white ink • MP Liquid Mixer default]${m15}"
         "16|MS Windows 95 GUI (Nostalgia Theme)|[Win95 Title-Bar Navy, Desktop Teal & Silver Window Face]${m16}"
         "17|Apple MacOS X Classic Liquid Glass (M)|[Golden Gate Window • Aqua Gel Selection • Traffic Lights • Liquid-Glass Pinstripe]${m17}"
         "18|MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)|[Pearl paper first, then a slow walk through the cover • Chartreuse selection]${m18}"
-        "19|FREE Bonus Art Item — Sensorium Desktop Wallpaper|[Designed by MPlanetarian (Dreamworlds Productions) • Fits the cover on the desktop]"
+        "19|FREE Bonus Art Item — Sensorium Interface Desktop Wallpaper|[Designed by MPlanetarian (Dreamworlds Productions) • Fits the cover on the desktop]"
         "20|${hold_label}|[Freeze or release the slow colour • stays on $(_sensorium_stop_name)]"
         "0|Return to Main Menu|(or Esc / q)"
     )
@@ -9741,8 +9741,8 @@ while true; do
             save_theme "dynamic_rainbow_liquid_glass"; echo -e "\n${_tw}✓ Theme switched to Dynamic Liquid Glass [Rainbow Colours] [Default] (New)!${NC}"; sleep 0.8 ;;
         11|stream_of_frequency|stream|frequency|sof|frequency_stream|"stream of frequency"|"Stream of Frequency"|"Stream of Frequency [Special Edition]"|"Stream of Frequency MP Mix Manager")
             save_theme "stream_of_frequency"; echo -e "\n${_tw}✓ Theme switched to Stream of Frequency [Special Edition]!${NC}"; sleep 0.8 ;;
-        12|sensorium|sensorium_interface|"Sensorium"|"Sensorium Interface")
-            save_theme "sensorium"; echo -e "\n${_tw}✓ Theme switched to Sensorium!${NC}"; sleep 0.8 ;;
+        12|sensorium|sensorium_interface|"Sensorium Interface"|"Sensorium Interface")
+            save_theme "sensorium"; echo -e "\n${_tw}✓ Theme switched to Sensorium Interface!${NC}"; sleep 0.8 ;;
         13|retro_linux_memories|retro_linux|linux_memories|retro-linux-memories|retro-linux|linux|veracrypt|retrolinux|charcoal_vault|charcoal|veracrypt_dark|vault|dark_vault|"Retro Linux Memories"|"Retro Linux Memories [GTK / VeraCrypt Dark Slate]"|"Charcoal Vault"|"Charcoal Vault (VeraCrypt Dark)")
             save_theme "retro_linux_memories"; echo -e "\n${_tw}✓ Theme switched to Retro Linux Memories [GTK / VeraCrypt Dark Slate]!${NC}"; sleep 0.8 ;;
         14|the_whitest_white|whitest_white|whitest|"The Whitest White"|"The Whitest White MP Mix Manager")
@@ -12094,7 +12094,7 @@ manage_motd_and_tools() {
 local -A _MENU_ACT=([1]="manage_system_motd_menu" [2]="burn_iso_to_usb"); _m_loop "MOTD BANNER MANAGER & SYSTEM UTILITIES" "" "1|Dynamic System MOTD Banner Manager|(Last 3 Mixes, Date/Time, Size, Format & Specs)" "2|Burn ISO Image to USB Drive|(dd / diskutil with safety checks)" "0|Return to Main Menu|(or Esc / q)"
 }
 manage_settings_and_system() {
-local rb="systemctl reboot with confirmation"; case "$OS_TYPE" in macos) rb="macOS restart with confirmation" ;; windows|wsl) rb="Windows restart with confirmation" ;; freebsd) rb="FreeBSD restart with confirmation" ;; esac; local -A _MENU_ACT=([1]="manage_themes" [2]="manage_installation_and_config" [3]="configure_daily_reports_settings" [4]="manage_mix_reports_menu" [5]="run_bash_cli" [6]="reboot_system" [7]="configure_liquid_glass_backend" [8]="configure_visualizer_fps_cap" [9]="configure_visualizer_companion" [10]="configure_traktor_history_source"); _m_loop "MANAGER SETTINGS, THEMES & SYSTEM SHELL" "" "1|Manager Themes & Color Palette Switcher|(Dreamworlds, Sensorium Reimagined, Into Darkness...)" "2|Manage Installation & Configuration|(Migrate Path, Backup, Export, Import & Reinstall)" "3|Automated Daily Reports & Continuous Telemetry Settings|(Schedule Time, On/Off, Catch-Up)" "4|Daily Mix Reports, Telemetry & Predictive Analytics Suite|(PDF Reports, Multi-Archive Stats, Math Models)" "5|Run Bash CLI Commands|(Interactive Shell & Direct Runner)" "6|Reboot System|(${rb})" "7|Configure Liquid Glass Player Backend|(OpenGL [Default • AMD Radeon/Intel/Older Cards] or Vulkan)" "8|MP Visualizer Frame-Rate Cap|(30 / 60 / 120 / 144 FPS, or follow the display)" "9|MP Visualizer Background Window|(On/Off for MP Gui & MP Liquid Player - disable for a Slow Graphics Card / System)" "10|Configure Traktor History Source|($(traktor_history_status_line))" "0|Return to Main Menu|(or Esc / q)"
+local rb="systemctl reboot with confirmation"; case "$OS_TYPE" in macos) rb="macOS restart with confirmation" ;; windows|wsl) rb="Windows restart with confirmation" ;; freebsd) rb="FreeBSD restart with confirmation" ;; esac; local -A _MENU_ACT=([1]="manage_themes" [2]="manage_installation_and_config" [3]="configure_daily_reports_settings" [4]="manage_mix_reports_menu" [5]="run_bash_cli" [6]="reboot_system" [7]="configure_liquid_glass_backend" [8]="configure_visualizer_fps_cap" [9]="configure_visualizer_companion" [10]="configure_traktor_history_source"); _m_loop "MANAGER SETTINGS, THEMES & SYSTEM SHELL" "" "1|Manager Themes & Color Palette Switcher|(Dreamworlds, Sensorium Interface Reimagined, Into Darkness...)" "2|Manage Installation & Configuration|(Migrate Path, Backup, Export, Import & Reinstall)" "3|Automated Daily Reports & Continuous Telemetry Settings|(Schedule Time, On/Off, Catch-Up)" "4|Daily Mix Reports, Telemetry & Predictive Analytics Suite|(PDF Reports, Multi-Archive Stats, Math Models)" "5|Run Bash CLI Commands|(Interactive Shell & Direct Runner)" "6|Reboot System|(${rb})" "7|Configure Liquid Glass Player Backend|(OpenGL [Default • AMD Radeon/Intel/Older Cards] or Vulkan)" "8|MP Visualizer Frame-Rate Cap|(30 / 60 / 120 / 144 FPS, or follow the display)" "9|MP Visualizer Background Window|(On/Off for MP Gui & MP Liquid Player - disable for a Slow Graphics Card / System)" "10|Configure Traktor History Source|($(traktor_history_status_line))" "0|Return to Main Menu|(or Esc / q)"
 }
 # MP Gui paints each header value after a label colon truecolor white.
 # The label, through the colon, keeps its own colour. A │ or | ends the
@@ -12288,7 +12288,7 @@ _menu_theme_label() {
         retro_terminal) printf '%s' "Retro Terminal" ;;
         retro_linux_memories) printf '%s' "Retro Linux Memories" ;;
         into_darkness_void_out) printf '%s' "Into Darkness (Void Out)" ;;
-        sensorium) printf '%s' "Sensorium" ;;
+        sensorium) printf '%s' "Sensorium Interface" ;;
         sensorium_reimagined) printf '%s' "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)" ;;
         solarized) printf '%s' "Solarized" ;;
         tokyo) printf '%s' "Tokyo Night" ;;

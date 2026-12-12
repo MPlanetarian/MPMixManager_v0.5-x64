@@ -284,9 +284,9 @@ vec3 sensoriumPalette(float t, vec2 uvHint) {
     vec3 colDeepSlate        = vec3(0.120, 0.140, 0.200); // Primordial Celestial Slate (#1f2433)
     vec3 colEarthFlipperJade = vec3(0.463, 0.576, 0.443); // Earth Flipper Moss/Jade Gold (#769371)
     vec3 colCyberCyan        = vec3(0.000, 0.961, 1.000); // Bioluminescent Cyber Cyan (#00f5ff)
-    vec3 colRoseQuartz       = vec3(0.941, 0.659, 0.847); // Sensorium Rose Quartz (#f0a8d8)
+    vec3 colRoseQuartz       = vec3(0.941, 0.659, 0.847); // Sensorium Interface Rose Quartz (#f0a8d8)
     vec3 colCelestialPearl   = vec3(0.957, 0.914, 0.965); // Iridescent Celestial Pearl White (#f4e9f6)
-    vec3 colRadiantOrchid    = vec3(0.722, 0.282, 0.769); // Radiant Sensorium Orchid Violet (#b848c4)
+    vec3 colRadiantOrchid    = vec3(0.722, 0.282, 0.769); // Radiant Sensorium Interface Orchid Violet (#b848c4)
     vec3 colSolarBronze      = vec3(0.831, 0.761, 0.471); // Resonant Celestial Bronze (#d4c278)
 
     float s = fract(t);
@@ -1102,7 +1102,7 @@ vec2 mapScene(vec3 p) {
         //    3 concentric, counter-precessing hydraulic liquid toroids undulating with standing waves.
         // 3. Braided Hex-Helical Primordial Liquidstreams (Material 3: Electric Mint & Neon Orchid)
         //    6 interwoven celestial fluid conduits winding along the spine, flexing with audio frequencies.
-        // 4. Articulating Biomech Flipper Wings & Origami Sensorium Shards (Material 4: Obsidian Tech)
+        // 4. Articulating Biomech Flipper Wings & Origami Sensorium Interface Shards (Material 4: Obsidian Tech)
         //    8 articulated hexagonal/trapezoidal armor plates flapping in rhythmic sync with music transients.
         // 5. Relativistic Accretion Resonance Rings & Standing Waves (Material 2: Luminous Halos)
         //    Fine radial ripples glowing in electric mint, neon orchid, and radiant starlight cream.
@@ -1239,7 +1239,7 @@ vec2 mapScene(vec3 p) {
         }
 
         // -------------------------------------------------------------------------
-        // 5. Articulating Biomech Flipper Wings & Origami Sensorium Shards (Material 4: Obsidian Tech)
+        // 5. Articulating Biomech Flipper Wings & Origami Sensorium Interface Shards (Material 4: Obsidian Tech)
         // 8 articulated hexagonal armor plates flapping in rhythmic sync with music
         // -------------------------------------------------------------------------
         float dFlippers = 1e5;
@@ -1570,7 +1570,7 @@ vec2 mapScene(vec3 p) {
         //    Pulsing with bioluminescent cyber cyan, solar bronze, and beat transients.
         // 3. Braided Quad-Helical Primordial Liquidstreams & Sinuous Filaments (Material 3)
         //    Winding endlessly around the central spine, flexing with low-mid audio frequencies.
-        // 4. Articulating Planetary Flipper Wings & Faceted Origami Sensorium Shards (Material 4)
+        // 4. Articulating Planetary Flipper Wings & Faceted Origami Sensorium Interface Shards (Material 4)
         //    Hexagonal cyber-armor plates slowly flapping and articulating to music frequencies.
 
         float dynTime = (u.preset.w > 0.001) ? u.preset.w : t;
@@ -3104,7 +3104,7 @@ void main() {
             } else if (u.preset.x > 3.5) {
                 ringBase = mix(
                     vec3(0.000, 0.961, 1.000), // Bioluminescent Cyber Cyan
-                    vec3(0.941, 0.659, 0.847), // Sensorium Rose Quartz
+                    vec3(0.941, 0.659, 0.847), // Sensorium Interface Rose Quartz
                     0.5 + 0.5 * ringWave
                 );
                 ringBase = mix(ringBase, vec3(0.722, 0.282, 0.769), smoothstep(0.35, 0.85, sin(p.x * 6.0 + t)));

@@ -133,7 +133,7 @@ class TestThemeOptions(unittest.TestCase):
         self.assertTrue(all(label for _tid, label in options))
 
     def test_a_known_theme_normalises_and_an_unknown_one_is_rejected(self):
-        self.assertEqual(mixer_settings.normalize_theme("Sensorium"), "sensorium")
+        self.assertEqual(mixer_settings.normalize_theme("Sensorium Interface"), "sensorium")
         self.assertEqual(mixer_settings.normalize_theme("stream-of-frequency"), "stream_of_frequency")
         self.assertEqual(mixer_settings.normalize_theme("nope"), "")
 

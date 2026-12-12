@@ -16,7 +16,7 @@ def _get_app_version() -> str:
         if c.is_file():
             try: return c.read_text(encoding="utf-8").strip()
             except Exception: pass
-    return "0.5.3 Stable (Sensorium)"
+    return "0.5.3 Stable (Sensorium Interface)"
 
 VERSION = _get_app_version()
 
@@ -6403,7 +6403,7 @@ _THEME_PALETTES = {
     # 24-bit colour, so the bar used the theme's white text as the fill and
     # then picked black letters. A charcoal fill keeps the playlist white.
     "into_darkness_void_out": {"highlight": "\033[38;2;48;48;54m", "active": "\033[38;2;200;200;200m", "border": "\033[38;2;72;72;72m", "accent": "\033[1;37m"},
-    # Sensorium: the bright chartreuse stays on the selection fill, but the ink
+    # Sensorium Interface: the bright chartreuse stays on the selection fill, but the ink
     # and borders are darkened so they read on the light coral console pane.
     # The champagne-gold gradient lives in _base_theme_rgb.
     "sensorium": {"highlight": "\033[38;2;200;255;61m", "active": "\033[38;2;92;36;0m", "border": "\033[38;2;11;47;107m", "accent": "\033[38;2;74;52;0m"},
@@ -6600,7 +6600,7 @@ class EqualizerVisualizer:
         "phosphor": "Phosphor",
         "ice_cold": "Ice Cold",
         "retro_terminal": "Retro Terminal",
-        "sensorium": "Sensorium",
+        "sensorium": "Sensorium Interface",
         "sensorium_reimagined": "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)",
         "sensorium_reimagined": "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)",
         "retro_linux_memories": "Retro Linux Memories",
@@ -7388,7 +7388,7 @@ class EqualizerVisualizer:
         inner_w = max(20, width - 6 if width >= 26 else width - 4)
         cw = max(16, inner_w - 2)
         if self.style == "sensorium_reimagined_eq":
-            hdr_text = "── ✦ MPLANETARIANS SENSORIUM INTERFACE [DREAMWORLDS REIMAGINED] " if inner_w >= 70 else ("── ✦ SENSORIUM INTERFACE " if inner_w >= 32 else "── ✦ SENSORIUM ")
+            hdr_text = "── ✦ MPLANETARIANS SENSORIUM INTERFACE [DREAMWORLDS REIMAGINED] " if inner_w >= 70 else "── ✦ SENSORIUM INTERFACE "
         else:
             hdr_text = "── 🌊 STREAM OF FREQUENCY (DYNAMIC SPECTROGRAM) " if inner_w >= 50 else ("── 🌊 STREAM OF FREQUENCY " if inner_w >= 32 else "── 🌊 STREAM ")
         if inner_w >= 70:
@@ -13281,7 +13281,7 @@ class TerminalPlayerUI:
                 )
         if is_lg and self.mp_visualizer_on:
             preset = self._mp_visualizer_preset()
-            btitle = f"✦ MP Liquid Player (Sensorium) — {preset.get('id', 0)} {preset.get('name', '')} ✦"
+            btitle = f"✦ MP Liquid Player (Sensorium Interface) — {preset.get('id', 0)} {preset.get('name', '')} ✦"
             bsub = "Press 0-9 to change the visualizer theme  •  Shift+V returns to liquid glass"
         # Inside a mixer deck the panel's second line is the loaded track. The
         # mixer used to draw the filename above the terminal; it now lives on
@@ -13782,7 +13782,7 @@ class TerminalPlayerUI:
         bold_s = "" if is_lg else BOLD
         text_col = theme_body_ansi(self.visualizer.theme) if is_lg else theme_console_body_ansi(self.visualizer.theme)
         if is_lg and self.mp_visualizer_on:
-            header_title = "✦ MP Liquid Player (Sensorium) ✦"
+            header_title = "✦ MP Liquid Player (Sensorium Interface) ✦"
         else:
             header_title = '✦ MP MINI AUDIO PLAYER (LIQUID GLASS) ✦' if is_lg else '✦ MP MINI AUDIO PLAYER ✦'
         lines = [f"  {c1}╭{'─'*iw}╮{NC}", f"  {c1}│{c2}{header_title.center(iw)}{c1}│{NC}", f"  {c1}╰{'─'*iw}╯{NC}"] if is_lg else [f"  {BOLD}{c1}╭{'─'*iw}╮{NC}", f"  {BOLD}{c1}│{BOLD}{c2}{header_title.center(iw)}{c1}│{NC}", f"  {BOLD}{c1}╰{'─'*iw}╯{NC}"]
@@ -13913,7 +13913,7 @@ class TerminalPlayerUI:
         next_mode_lbl = "Full" if is_lg else "Vertical"
         r2 = f" 🎛 [{m_str}] │ {bass_mode_badge(self._bass_mode(), bool(bold_s))} │ 🎨 {c1}{self.visualizer.get_theme_display_name()[:10]}{NC} │ \033[38;2;255;215;0m[M] {next_mode_lbl}{NC} "
         if is_lg and self.mp_visualizer_on:
-            micro_hdr = "✦ MP Liquid Player (Sensorium) ✦"
+            micro_hdr = "✦ MP Liquid Player (Sensorium Interface) ✦"
         else:
             micro_hdr = "✦ MP MICRO AUDIO PLAYER (LIQUID GLASS) ✦" if is_lg else "✦ MP MICRO AUDIO PLAYER ✦"
         if is_lg:

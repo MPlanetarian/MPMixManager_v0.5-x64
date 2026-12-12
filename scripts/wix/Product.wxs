@@ -73,7 +73,7 @@
 
     <MediaTemplate EmbedCab="yes" />
 
-    <!-- Add/Remove Programs and the Start Menu shortcut use the Sensorium icon. -->
+    <!-- Add/Remove Programs and the Start Menu shortcut use the Sensorium Interface icon. -->
     <Icon Id="SensoriumIcon" SourceFile="$(var.MpRoot)\assets\MP_Mix_Manager_Icon_Sensorium.ico" />
     <Property Id="ARPPRODUCTICON" Value="SensoriumIcon" />
 

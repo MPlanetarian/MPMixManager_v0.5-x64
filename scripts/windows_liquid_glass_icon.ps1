@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Build a Windows .ico from the MP Mix Manager Sensorium artwork.
+    Build a Windows .ico from the MP Mix Manager Sensorium Interface artwork.
 
 The tray, desktop shortcuts, and installer share one image. The drawing is
 assets\MP_Mix_Manager_Icon_Sensorium.png. Windows notification icons and

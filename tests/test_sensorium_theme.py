@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Sensorium theme: the three Liquid Glass skins are gone, Sensorium is in.
+"""Sensorium Interface theme: the three Liquid Glass skins are gone, Sensorium Interface is in.
 
 The cover-wrapped Liquid Glass Skin themes (Cosmic Dreamworlds Radioactive,
-Cosmic Dreamworlds and Orbital Void Reflux) were retired. Sensorium replaces
+Cosmic Dreamworlds and Orbital Void Reflux) were retired. Sensorium Interface replaces
 the old Sensorium Interface theme with a bright tangerine/chartreuse/azure
 palette on a light coral console pane.
 """
@@ -40,11 +40,11 @@ class TestSensoriumTheme(unittest.TestCase):
         for retired in RETIRED:
             self.assertNotIn(retired, eq.THEMES)
         self.assertIn("sensorium", eq.THEMES)
-        # Sensorium sits where the old Sensorium Interface theme was: directly
+        # Sensorium Interface sits where the old Sensorium Interface theme was: directly
         # after Retro Terminal, before Retro Linux Memories.
         self.assertEqual(eq.THEMES.index("sensorium"), eq.THEMES.index("retro_terminal") + 1)
         eq.set_theme("sensorium")
-        self.assertEqual(eq.get_theme_display_name(), "Sensorium")
+        self.assertEqual(eq.get_theme_display_name(), "Sensorium Interface")
 
     def test_shared_palette_is_bright_and_unique(self):
         from mp_theme_palette import (
@@ -56,7 +56,7 @@ class TestSensoriumTheme(unittest.TestCase):
 
         self.assertEqual(THEME_COLORS["sensorium"], ((255, 122, 24), (200, 255, 61), (58, 134, 255)))
         self.assertEqual(THEME_BACKGROUNDS["sensorium"], (195, 196, 191))
-        self.assertEqual(THEME_LABELS["sensorium"], "Sensorium")
+        self.assertEqual(THEME_LABELS["sensorium"], "Sensorium Interface")
         for retired in RETIRED:
             self.assertNotIn(retired, THEME_COLORS)
         # Old configs and CLI spellings migrate onto the new theme.
@@ -101,7 +101,7 @@ class TestSensoriumTheme(unittest.TestCase):
 
     def test_manager_picker_offers_sensorium_without_the_skins(self):
         text = MGR_SH.read_text(encoding="utf-8")
-        self.assertIn("12|Sensorium|", text)
+        self.assertIn("12|Sensorium Interface|", text)
         self.assertNotIn("Liquid Glass Skin", text)
         self.assertNotIn("Cosmic Dreamworlds Radioactive", text)
 

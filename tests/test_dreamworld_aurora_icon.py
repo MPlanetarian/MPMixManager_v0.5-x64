@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""The shipped MP icon is the Sensorium artwork.
+"""The shipped MP icon is the Sensorium Interface artwork.
 
 Dreamworld Aurora remains in assets as the previous drawing. Installers and
 desktop entries still resolve the historical name ``mp_liquid_glass_icon.*``,
 and that name now holds a square export of
 ``MP_Mix_Manager_Icon_Sensorium.PNG``. These tests lock the Aurora files, the
-Sensorium export, and the one icon shared by every shortcut.
+Sensorium Interface export, and the one icon shared by every shortcut.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ class TestAuroraIconAssets(unittest.TestCase):
         self.assertIn("data:image/png;base64,", text)
 
     def test_legacy_name_holds_the_new_artwork(self):
-        """Installers still resolve mp_liquid_glass_icon.*; it now holds Sensorium."""
+        """Installers still resolve mp_liquid_glass_icon.*; it now holds Sensorium Interface."""
         from PIL import Image
 
         source = None
@@ -79,7 +79,7 @@ class TestAuroraIconAssets(unittest.TestCase):
             if candidate.is_file():
                 source = candidate
                 break
-        self.assertIsNotNone(source, "the Sensorium drawing must ship")
+        self.assertIsNotNone(source, "the Sensorium Interface drawing must ship")
         copy = ASSETS / "mp_liquid_glass_icon.png"
         self.assertTrue(copy.is_file())
         shared = Image.open(copy)
@@ -98,7 +98,7 @@ class TestAuroraIconAssets(unittest.TestCase):
         sensorium_ico = (ASSETS / "MP_Mix_Manager_Icon_Sensorium.ico").read_bytes()
         self.assertEqual((ASSETS / "mp_liquid_glass_icon.ico").read_bytes(), sensorium_ico)
         svg = (ASSETS / "mp_liquid_glass_icon.svg").read_text(encoding="utf-8")
-        self.assertIn("MP Mix Manager Sensorium", svg)
+        self.assertIn("MP Mix Manager Sensorium Interface", svg)
 
     def test_every_ico_asset_is_the_sensorium_export(self):
         expected = (ASSETS / "MP_Mix_Manager_Icon_Sensorium.ico").read_bytes()

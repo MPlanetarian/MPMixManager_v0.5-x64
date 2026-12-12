@@ -2,18 +2,18 @@
 #MPlanetarian Sensorium Interface Theme adapted for BTOP
 #Dreamworlds Productions & Sensorium Interface
 #Official theme inspired by Sensorium_Interface
-#Iridescent Sensorium Pearl, Bioluminescent Cyber Cyan, Sensorium Rose Quartz, Earth Flipper Celestial Jade & Deep Obsidian Void.
+#Iridescent Sensorium Interface Pearl, Bioluminescent Cyber Cyan, Sensorium Interface Rose Quartz, Earth Flipper Celestial Jade & Deep Obsidian Void.
 
 # Main background, empty for terminal default, need to be empty if you want transparent background
 theme[main_bg]="#0a0b12"
 
-# Main text color (Iridescent Sensorium Pearl)
+# Main text color (Iridescent Sensorium Interface Pearl)
 theme[main_fg]="#f2e8f5"
 
 # Title color for boxes (Bioluminescent Cyber Cyan)
 theme[title]="#00f5ff"
 
-# Highlight color for keyboard shortcuts (Sensorium Rose Quartz)
+# Highlight color for keyboard shortcuts (Sensorium Interface Rose Quartz)
 theme[hi_fg]="#f0a8d8"
 
 # Background color of selected item in processes box (Deep Celestial Amethyst)
@@ -28,7 +28,7 @@ theme[inactive_fg]="#6b6882"
 # Color of text appearing on top of graphs (Bioluminescent Cyber Cyan)
 theme[graph_text]="#00f5ff"
 
-# Background color of the percentage meters (Deep Sensorium Trench)
+# Background color of the percentage meters (Deep Sensorium Interface Trench)
 theme[meter_bg]="#161726"
 
 # Misc colors for processes box (Earth Flipper Celestial Jade)
@@ -37,13 +37,13 @@ theme[proc_misc]="#769371"
 # Cpu box outline color (Bioluminescent Cyber Cyan)
 theme[cpu_box]="#00f5ff"
 
-# Memory/disks box outline color (Radiant Sensorium Orchid)
+# Memory/disks box outline color (Radiant Sensorium Interface Orchid)
 theme[mem_box]="#b848c4"
 
 # Net up/down box outline color (Earth Flipper Celestial Jade)
 theme[net_box]="#769371"
 
-# Processes box outline color (Sensorium Rose Quartz)
+# Processes box outline color (Sensorium Interface Rose Quartz)
 theme[proc_box]="#f0a8d8"
 
 # Box divider line and small boxes line color
@@ -54,7 +54,7 @@ theme[temp_start]="#769371"
 theme[temp_mid]="#d4c278"
 theme[temp_end]="#ff3366"
 
-# CPU graph colors (Bioluminescent Cyan -> Sensorium Rose Quartz -> Radiant Orchid)
+# CPU graph colors (Bioluminescent Cyan -> Sensorium Interface Rose Quartz -> Radiant Orchid)
 theme[cpu_start]="#00f5ff"
 theme[cpu_mid]="#f0a8d8"
 theme[cpu_end]="#b848c4"
