@@ -100,14 +100,20 @@ class TestAuroraIconAssets(unittest.TestCase):
         svg = (ASSETS / "mp_liquid_glass_icon.svg").read_text(encoding="utf-8")
         self.assertIn("MP Mix Manager Sensorium", svg)
 
-    def test_windows_tray_fallback_is_the_same_icon(self):
-        fallback = ASSETS / "MP_Mix_Manager_Windows_Icon.ico"
-        self.assertTrue(fallback.is_file())
-        self.assertEqual(
-            fallback.read_bytes(),
-            (ASSETS / "MP_Mix_Manager_Icon_Sensorium.ico").read_bytes(),
-            "the tray fallback must not show a stale icon",
-        )
+    def test_every_ico_asset_is_the_sensorium_export(self):
+        expected = (ASSETS / "MP_Mix_Manager_Icon_Sensorium.ico").read_bytes()
+        for name in (
+            "MP_Mix_Manager_Icon_Sensorium.ico",
+            "MP_Mix_Manager_Windows_Icon.ico",
+            "mp_liquid_glass_icon.ico",
+            "dreamworld_aurora.ico",
+        ):
+            path = ASSETS / name
+            self.assertTrue(path.is_file(), name)
+            self.assertEqual(
+                path.read_bytes(), expected,
+                f"{name} still carries the old artwork",
+            )
 
 
 class TestIconCannotBeRegeneratedAway(unittest.TestCase):

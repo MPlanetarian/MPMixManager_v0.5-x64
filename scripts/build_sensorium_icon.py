@@ -25,6 +25,10 @@ SHARED_SVG = ASSETS / "mp_liquid_glass_icon.svg"
 SHARED_ICO = ASSETS / "mp_liquid_glass_icon.ico"
 SENSORIUM_ICO = ASSETS / "MP_Mix_Manager_Icon_Sensorium.ico"
 WINDOWS_ICO = ASSETS / "MP_Mix_Manager_Windows_Icon.ico"
+# Historical name still present in older installs and the reward helper.
+# It must not keep the pre-Sensorium drawing just because the PNG/SVG beside
+# it are the Aurora artwork.
+AURORA_ICO = ASSETS / "dreamworld_aurora.ico"
 
 
 def source_path() -> Path:
@@ -80,10 +84,17 @@ def write_icons() -> None:
     data = SENSORIUM_ICO.read_bytes()
     SHARED_ICO.write_bytes(data)
     WINDOWS_ICO.write_bytes(data)
+    AURORA_ICO.write_bytes(data)
     write_svg(png, SHARED_SVG)
     print(f"source : {source_path().name} {source.size[0]}x{source.size[1]}")
     print(f"png    : {SHARED_PNG.name} 512x512")
-    print(f"ico    : {SENSORIUM_ICO.name}, {SHARED_ICO.name}, {WINDOWS_ICO.name}")
+    print(
+        "ico    : "
+        + ", ".join(
+            path.name
+            for path in (SENSORIUM_ICO, SHARED_ICO, WINDOWS_ICO, AURORA_ICO)
+        )
+    )
 
 
 if __name__ == "__main__":
