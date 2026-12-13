@@ -140,6 +140,64 @@ class TestArrowEchoGuard(unittest.TestCase):
         self.assertIn("KEY=TICK", res.stdout)
         self.assertNotIn("KEY=ENTER", res.stdout)
 
+    def test_newline_enter_opens_the_highlighted_row(self):
+        """Enter is a newline. It must select, not vanish as a poll tick."""
+        res = _bash(
+            r"""
+            exec 0< <(printf '\n')
+            key=""
+            read_nav_key key
+            printf 'LF=%s\n' "$key"
+            exec 0< <(printf '\r')
+            key=""
+            read_nav_key key
+            printf 'CR=%s\n' "$key"
+            """
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("LF=ENTER", res.stdout)
+        self.assertIn("CR=ENTER", res.stdout)
+
+    def test_arrow_bytes_are_up_and_down_not_escape(self):
+        """A whole arrow must stay one key. Splitting it closes the menu.
+
+        Up's trailing A is the Harmony hotkey and Down's trailing B opens
+        the Bash terminal. Either one leaves the screen, which is what
+        pressing Up or Down was doing.
+        """
+        res = _bash(
+            r"""
+            exec 0< <(printf '\033[A\033[B'; sleep 0.2)
+            key=""
+            read_nav_key key
+            printf 'UP=%s\n' "$key"
+            key=""
+            read_nav_key key
+            printf 'DOWN=%s\n' "$key"
+            """
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("UP=UP", res.stdout)
+        self.assertIn("DOWN=DOWN", res.stdout)
+        self.assertNotIn("UP=ESC", res.stdout)
+        self.assertNotIn("DOWN=ESC", res.stdout)
+        self.assertNotIn("CHAR:A", res.stdout)
+        self.assertNotIn("CHAR:B", res.stdout)
+
+    def test_idle_poll_is_a_tick_not_enter(self):
+        """A quiet console must not activate the highlighted row."""
+        res = _bash(
+            r"""
+            exec 0< <(sleep 0.4)
+            key=""
+            read_nav_key key
+            printf 'KEY=%s\n' "$key"
+            """
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("KEY=TICK", res.stdout)
+        self.assertNotIn("KEY=ENTER", res.stdout)
+
 
 class TestNoRegressionInSource(unittest.TestCase):
     def test_no_bare_variable_ten_hash_arithmetic(self):

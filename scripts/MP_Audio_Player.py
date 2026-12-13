@@ -1301,6 +1301,87 @@ def export_tracklist_file(target_tracklist: Union[str, Path, None], fmt: str = "
         return False, str(exc)
 
 
+def _git_bash_arg(path: str) -> str:
+    """A path Git Bash can open. Backslashes are not a Windows path there."""
+    return str(path).replace("\\", "/")
+
+
+def _windows_git_bash() -> str:
+    """Git Bash or MSYS2, never the WSL stub in System32 or the Store alias."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        from windows_bash import find_bash
+        found = find_bash() or ""
+    except Exception:
+        found = ""
+    low = found.replace("/", "\\").lower()
+    if not found or low in {"bash", "bash.exe"}:
+        return ""
+    if "windowsapps" in low or low.endswith("\\system32\\bash.exe"):
+        return ""
+    return found if Path(found).is_file() else ""
+
+
+def _windows_terminal_exe() -> str:
+    for name in ("wt.exe", "wt"):
+        found = shutil.which(name) or ""
+        if found:
+            return found
+    local = os.environ.get("LOCALAPPDATA", "")
+    alias = Path(local) / "Microsoft" / "WindowsApps" / "wt.exe"
+    return str(alias) if alias.is_file() else ""
+
+
+def _open_windows_console_tracklist(sh_args: List[str], title: str) -> bool:
+    """Open view_tracklist_console.sh in its own window, as macOS and Linux do."""
+    bash = _windows_git_bash()
+    if not bash:
+        return False
+    cmd = [bash]
+    for arg in sh_args:
+        text = str(arg)
+        if "\\" in text or (len(text) >= 2 and text[1] == ":"):
+            cmd.append(_git_bash_arg(text))
+        else:
+            cmd.append(text)
+    env = os.environ.copy()
+    env.pop("LINES", None)
+    env.pop("COLUMNS", None)
+    wt = _windows_terminal_exe()
+    if wt:
+        # -w -1 is a new window. A tab in the player's own terminal would
+        # close the tracklist when that window closes.
+        try:
+            subprocess.Popen(
+                [wt, "-w", "-1", "--title", title] + cmd,
+                cwd=str(get_base_dir()),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+                close_fds=True,
+                env=env,
+            )
+            return True
+        except Exception:
+            pass
+    try:
+        # CREATE_NEW_CONSOLE. Leave the new window's own stdin attached so
+        # the viewer can be edited; redirecting it would make the keys dead.
+        subprocess.Popen(
+            cmd,
+            cwd=str(get_base_dir()),
+            creationflags=0x00000010,
+            close_fds=False,
+            env=env,
+        )
+        return True
+    except Exception:
+        return False
+
+
 def open_tracklist_window(target_tracklist: Union[str, Path, None], audio_path: Optional[Union[str, Path]] = None, theme: Optional[str] = None) -> bool:
     if not target_tracklist or not (tl := Path(target_tracklist).expanduser().resolve()).is_file(): return False
     base = get_base_dir()
@@ -1339,6 +1420,8 @@ def open_tracklist_window(target_tracklist: Union[str, Path, None], audio_path: 
             if _run_bg(["osascript", "-e", f'tell application "Terminal" to do script "bash {mac_args}"']): return True
         return _run_bg(["open", t_str])
     elif sys.platform == "win32":
+        if v_sh.is_file() and _open_windows_console_tracklist(sh_args, title):
+            return True
         try: os.startfile(t_str); return True
         except Exception: pass
     return False

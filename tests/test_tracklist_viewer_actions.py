@@ -298,6 +298,76 @@ class TestTracklistViewerActions(unittest.TestCase):
         self.assertIn("Theme switched to: Dreamworlds Ultra (dreamworlds_ultra)", res.stdout)
         self.assertEqual(theme_file.read_text(encoding="utf-8").strip(), "dreamworlds_ultra")
 
+    def test_windows_t_opens_the_console_viewer_not_notepad(self):
+        """t on Windows must open the same console editor Mac and Linux use."""
+        tl = self.base / "Mix_Win.txt"
+        tl.write_text("01. Artist - Track\n", encoding="utf-8")
+        audio = self.base / "Mix_Win.flac"
+        audio.write_bytes(b"FLAC")
+        bash = r"C:\Program Files\Git\bin\bash.exe"
+        wt = r"C:\WindowsTerminal\wt.exe"
+
+        with patch.object(mp_player.sys, "platform", "win32"), \
+             patch.object(mp_player, "_windows_git_bash", return_value=bash), \
+             patch.object(mp_player, "_windows_terminal_exe", return_value=wt), \
+             patch.object(mp_player.os, "startfile", side_effect=AssertionError("notepad")), \
+             patch.object(mp_player.subprocess, "Popen") as popen, \
+             patch.dict(os.environ, {"TRACKLIST_VIEWER": "console", "MP_LIQUID_GLASS": "0"}):
+            popen.return_value.pid = 99
+            ok = mp_player.open_tracklist_window(tl, audio, theme="sensorium")
+
+        self.assertTrue(ok)
+        argv = popen.call_args.args[0]
+        self.assertEqual(argv[:5], [wt, "-w", "-1", "--title", "Mix Tracklist Viewer"])
+        self.assertEqual(argv[5], bash)
+        joined = " ".join(argv)
+        self.assertIn("view_tracklist_console.sh", joined.replace("\\", "/"))
+        self.assertIn("--theme", argv)
+        self.assertIn("sensorium", argv)
+        self.assertIn("Mix_Win.txt", joined.replace("\\", "/"))
+        self.assertIn("Mix_Win.flac", joined.replace("\\", "/"))
+        self.assertNotIn("\\", " ".join(argv[6:]))
+
+    def test_windows_tracklist_falls_back_to_a_new_console_without_terminal(self):
+        tl = self.base / "Mix_Con.txt"
+        tl.write_text("01. Artist - Track\n", encoding="utf-8")
+        bash = r"C:\Program Files\Git\bin\bash.exe"
+
+        with patch.object(mp_player.sys, "platform", "win32"), \
+             patch.object(mp_player, "_windows_git_bash", return_value=bash), \
+             patch.object(mp_player, "_windows_terminal_exe", return_value=""), \
+             patch.object(mp_player.os, "startfile", side_effect=AssertionError("notepad")), \
+             patch.object(mp_player.subprocess, "Popen") as popen, \
+             patch.dict(os.environ, {"TRACKLIST_VIEWER": "console", "MP_LIQUID_GLASS": "0"}):
+            popen.return_value.pid = 99
+            ok = mp_player.open_tracklist_window(tl, theme="sensorium")
+
+        self.assertTrue(ok)
+        argv = popen.call_args.args[0]
+        self.assertEqual(argv[0], bash)
+        self.assertEqual(popen.call_args.kwargs.get("creationflags"), 0x00000010)
+        self.assertNotIn("stdin", popen.call_args.kwargs)
+
+    def test_windows_tracklist_uses_notepad_only_without_git_bash(self):
+        tl = self.base / "Mix_Pad.txt"
+        tl.write_text("01. Artist - Track\n", encoding="utf-8")
+
+        with patch.object(mp_player.sys, "platform", "win32"), \
+             patch.object(mp_player, "_windows_git_bash", return_value=""), \
+             patch.object(mp_player.os, "startfile", return_value=None) as startfile, \
+             patch.dict(os.environ, {"TRACKLIST_VIEWER": "console", "MP_LIQUID_GLASS": "0"}):
+            ok = mp_player.open_tracklist_window(tl, theme="sensorium")
+
+        self.assertTrue(ok)
+        startfile.assert_called_once()
+
+    def test_manager_windows_tracklist_launches_git_bash(self):
+        text = (REPO_ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        fn = text.split("open_tracklist_window() {", 1)[1].split("\nfind_mix_tracklist()", 1)[0]
+        self.assertIn("_windows_git_bash", fn)
+        self.assertIn('wt.exe -w -1 --title "$tl_title" "$_tl_bash"', fn)
+        self.assertNotIn('wt.exe -w new --title "$tl_title" bash ', fn)
+
     def test_open_tracklist_window_renders_with_liquid_glass_when_in_liquid_player(self):
         tl = self.base / "Mix_Liquid.txt"
         tl.write_text("01. Carbon Based Lifeforms - MOS 6581\n", encoding="utf-8")

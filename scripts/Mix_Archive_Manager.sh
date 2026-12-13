@@ -1395,15 +1395,27 @@ read_nav_key() {
             # the Linux cadence so navigation is instant and resize is still
             # detected within 50 ms.
             local _win_to="0.05"
-            IFS= read -rsn1 -t "$_win_to" _k
-            read_rc=$?
+            # -n, not -N. On the Windows console `read -N` takes the ESC of an
+            # arrow on a different path than the `[A` / `[B` that follow. The
+            # menu then sees Esc, or the leftover A/B, and leaves the screen:
+            # Up opens Harmony and Down opens the Bash terminal. `read -n`
+            # returns that ESC so the sequence is parsed as Up or Down.
+            # Enter is the exception. Newline is the delimiter, so it is
+            # success with an empty byte (handled below). A timed-out poll is
+            # not success; its status is above 128. `||` keeps a timeout from
+            # ending the shell when errexit is on.
+            read_rc=0
+            IFS= read -rsn1 -t "$_win_to" _k || read_rc=$?
         else
             _nav_pull 0.05 _k
             read_rc=$?
         fi
     fi
 
-    if [[ "$read_rc" -ne 0 ]]; then
+    # A failure that captured nothing is a poll tick (status above 128) or
+    # a real end of input. A failure that still captured a byte has to be
+    # parsed: dropping it turns the rest of an arrow into a plain A or B.
+    if [[ "$read_rc" -ne 0 && -z "${_k:-}" ]]; then
         if _resize_pending; then
             [[ "${MP_MENU_TIMING:-0}" == "1" ]] && printf 'timeout-resize read_rc=%s\n' "$read_rc" >> "$HOME/.config/mix-manager/menu_timing.log"
             _emit_key "RESIZE"
@@ -1416,19 +1428,6 @@ read_nav_key() {
         fi
         [[ -n "$_out_var" ]] && printf -v "$_out_var" "%s" ""
         return 1
-    fi
-
-    # Git Bash on a Windows console reports a timed-out `read -t` as
-    # success with an empty byte. Enter is CR or LF, so the empty byte is
-    # a poll tick. Reading it as Enter opened the highlighted row on every
-    # idle poll and made Up/Down feel late.
-    if [[ "${_NAV_WIN_CON:-0}" -eq 1 && -z "${_k:-}" ]]; then
-        if _resize_pending; then
-            _emit_key "RESIZE"
-            return 0
-        fi
-        _emit_key "TICK"
-        return 0
     fi
 
     # Handle standard single-character keys or line feeds
@@ -4819,6 +4818,36 @@ align_mix_windows_on_screen --expect-cover; return 0; fi; if [ "$OS_TYPE" = "win
 return 0; elif [ "$OS_TYPE" = "wsl" ]; then for viewer in wslview explorer.exe; do if command -v "$viewer" &>/dev/null; then "$viewer" "$(wslpath -w "$target" 2>/dev/null || echo "$target")" &>/dev/null &
 return 0; fi; done; fi; open_path "$target"
 }
+# Git Bash as a Windows path. A bare `bash` inside Windows Terminal is
+# C:\Windows\System32\bash.exe, the WSL launcher, which does not run this viewer.
+_windows_git_bash() {
+    local cand win
+    for cand in \
+        "${PROGRAMFILES:-}/Git/bin/bash.exe" \
+        "${ProgramFiles:-}/Git/bin/bash.exe" \
+        "${PROGRAMFILES_X86:-}/Git/bin/bash.exe" \
+        "${LOCALAPPDATA:-}/Programs/Git/bin/bash.exe" \
+        "/c/Program Files/Git/bin/bash.exe" \
+        "/c/Program Files (x86)/Git/bin/bash.exe" \
+        "/c/msys64/usr/bin/bash.exe"
+    do
+        [ -n "$cand" ] && [ -f "$cand" ] || continue
+        if command -v cygpath >/dev/null 2>&1; then
+            win="$(cygpath -w "$cand" 2>/dev/null || true)"
+            [ -n "$win" ] && { printf '%s\n' "$win"; return 0; }
+        fi
+        printf '%s\n' "$cand"
+        return 0
+    done
+    if command -v cygpath >/dev/null 2>&1 && command -v bash >/dev/null 2>&1; then
+        win="$(cygpath -w "$(command -v bash)" 2>/dev/null || true)"
+        case "$win" in
+            *WindowsApps*|*\\System32\\*|*\\system32\\*) ;;
+            *.exe) [ -f "$win" ] && { printf '%s\n' "$win"; return 0; } ;;
+        esac
+    fi
+    return 1
+}
 open_tracklist_window() {
 local target="$1" audio_arg="${2:-}"; [ -z "$target" ] || [ ! -f "$target" ] && return 1; [ -n "$audio_arg" ] && export MP_TRACKLIST_AUDIO_FILE="$audio_arg"; [ -n "${CURRENT_THEME:-}" ] && export CURRENT_THEME MP_TRACKLIST_THEME="$CURRENT_THEME"; local viewer_sh="$SCRIPT_DIR/scripts/view_tracklist_console.sh"; [ ! -f "$viewer_sh" ] && viewer_sh="$PWD/scripts/view_tracklist_console.sh"; [ ! -f "$viewer_sh" ] && viewer_sh="$SCRIPT_DIR/scripts/view_tracklist_console.sh"; [ ! -f "$viewer_sh" ] && viewer_sh="$PWD/view_tracklist_console.sh"; local tl_title="Mix Tracklist Viewer"; local viewer="${TRACKLIST_VIEWER:-console}"; if [ "$viewer" != "console" ] && [ "$viewer" != "auto" ] && [ -n "$viewer" ] && [ "$viewer" != "liquid_glass" ] && [ "$viewer" != "glass" ]; then if command -v "$viewer" &>/dev/null; then "$viewer" "$target" &>/dev/null &
 return 0; fi; fi; if [ "${MP_LIQUID_GLASS:-0}" = "1" ] || [ "$viewer" = "liquid_glass" ] || [ "$viewer" = "glass" ]; then local lg_py=""; local lg_back="${MP_LIQUID_GLASS_BACKEND:-${LIQUID_GLASS_BACKEND:-opengl}}"; if [ "$OS_TYPE" = "macos" ] && [ -f "$SCRIPT_DIR/scripts/MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py" ]; then lg_py="$SCRIPT_DIR/scripts/MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py"; elif [ "$OS_TYPE" = "macos" ] && [ -f "$SCRIPT_DIR/scripts/MP_Audio_Player_Liquid_Glass_macOS.py" ]; then lg_py="$SCRIPT_DIR/scripts/MP_Audio_Player_Liquid_Glass_macOS.py"; elif [ "$lg_back" = "vulkan" ] && [ -f "$SCRIPT_DIR/scripts/MP_Audio_Player_Liquid_Glass.py" ]; then lg_py="$SCRIPT_DIR/scripts/MP_Audio_Player_Liquid_Glass.py"; elif [ -f "$SCRIPT_DIR/scripts/MP_Audio_Player_Liquid_Glass_OpenGL.py" ]; then lg_py="$SCRIPT_DIR/scripts/MP_Audio_Player_Liquid_Glass_OpenGL.py"; elif [ -f "$SCRIPT_DIR/scripts/MP_Audio_Player_Liquid_Glass.py" ]; then lg_py="$SCRIPT_DIR/scripts/MP_Audio_Player_Liquid_Glass.py"; fi; if [ -n "$lg_py" ]; then "${MP_PY_BIN:-python3}" "$lg_py" --tracklist "$target" ${audio_arg:+"--audio" "$audio_arg"} ${CURRENT_THEME:+"--theme" "$CURRENT_THEME"} &>/dev/null &
@@ -4830,8 +4859,8 @@ return 0; elif command -v alacritty &>/dev/null; then alacritty --title "$tl_tit
 return 0; elif command -v foot &>/dev/null; then foot -T "$tl_title" bash "$viewer_sh" "$target" ${audio_arg:+"$audio_arg"} &>/dev/null &
 return 0; elif command -v xterm &>/dev/null; then xterm -title "$tl_title" -bd 0 -geometry 95x35 -e bash "$viewer_sh" "$target" ${audio_arg:+"$audio_arg"} &>/dev/null &
 return 0; fi; fi; if [ "$OS_TYPE" = "macos" ]; then local escaped_viewer escaped_target; escaped_viewer=$(printf '%s' "$viewer_sh" | sed 's/"/\\"/g'); escaped_target=$(printf '%s' "$target" | sed 's/"/\\"/g'); osascript -e "tell application \"Terminal\" to do script \"bash \\\"$escaped_viewer\\\" \\\"$escaped_target\\\"\"" &>/dev/null &
-return 0; fi; if [ "$OS_TYPE" = "windows" ]; then if command -v wt.exe &>/dev/null; then wt.exe -w new --title "$tl_title" bash "$viewer_sh" "$target" ${audio_arg:+"$audio_arg"} &>/dev/null &
-return 0; elif command -v cmd.exe &>/dev/null; then cmd.exe /c start "$tl_title" bash "$viewer_sh" "$target" ${audio_arg:+"$audio_arg"} &>/dev/null &
+return 0; fi; if [ "$OS_TYPE" = "windows" ]; then local _tl_bash; _tl_bash="$(_windows_git_bash)"; if [ -n "$_tl_bash" ] && command -v wt.exe &>/dev/null; then wt.exe -w -1 --title "$tl_title" "$_tl_bash" "$viewer_sh" ${CURRENT_THEME:+--theme "$CURRENT_THEME"} "$target" ${audio_arg:+"$audio_arg"} &>/dev/null &
+return 0; elif [ -n "${_tl_bash:-}" ] && command -v cmd.exe &>/dev/null; then cmd.exe /c start "$tl_title" "$_tl_bash" "$viewer_sh" ${CURRENT_THEME:+--theme "$CURRENT_THEME"} "$target" ${audio_arg:+"$audio_arg"} &>/dev/null &
 return 0; fi; elif [ "$OS_TYPE" = "wsl" ]; then if command -v wt.exe &>/dev/null; then wt.exe -w 0 nt --title "$tl_title" wsl.exe -e bash "$viewer_sh" "$target" ${audio_arg:+"$audio_arg"} &>/dev/null &
 return 0; fi; fi; open_path "$target"
 }
