@@ -31,7 +31,9 @@ _STARTING_POINTS = (
 
 def _has_marker(directory: Path, marker: str) -> bool:
     try:
-        return directory.is_dir() and (directory / marker).is_file()
+        if not directory.is_dir() or directory.name == "scripts":
+            return False
+        return (directory / marker).is_file() or (directory / "scripts" / marker).is_file()
     except OSError:
         return False
 

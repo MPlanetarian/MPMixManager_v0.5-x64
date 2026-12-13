@@ -25,7 +25,7 @@ def _visible(text: str) -> str:
 
 def _render(env=None, stdin=None, stdout=None) -> str:
     script = r"""
-    source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+    source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
     set_theme_colors retro_linux_memories
     _TERM_COLS=120
     _TERM_LINES=40
@@ -97,7 +97,7 @@ class HeaderCliModeTest(unittest.TestCase):
         master, slave = pty.openpty()
         try:
             script = r"""
-            source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+            source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
             set_theme_colors retro_linux_memories
             _TERM_COLS=120
             _TERM_LINES=40
@@ -148,7 +148,7 @@ class HeaderCliModeTest(unittest.TestCase):
         master, slave = pty.openpty()
         try:
             script = r"""
-            source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+            source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
             set_theme_colors retro_linux_memories
             _TERM_COLS=120
             _TERM_LINES=40
@@ -190,7 +190,7 @@ class HeaderCliModeTest(unittest.TestCase):
         master, slave = pty.openpty()
         try:
             script = r"""
-            source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+            source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
             set_theme_colors retro_linux_memories
             _TERM_COLS=120
             _TERM_LINES=40
@@ -235,7 +235,7 @@ class HeaderCliModeTest(unittest.TestCase):
 
     def test_narrow_title_still_shows_tty_cli_mode(self):
         script = r"""
-        source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+        source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
         set_theme_colors retro_linux_memories
         _TERM_COLS=40
         _TERM_LINES=24

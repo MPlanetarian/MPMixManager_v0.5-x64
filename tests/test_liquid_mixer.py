@@ -22,6 +22,7 @@ from unittest.mock import MagicMock, patch
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MIXER_DIR = PROJECT_ROOT / "MP_Liquid_Mixer"
 sys.path.insert(0, str(MIXER_DIR))
+sys.path.insert(0, str(MIXER_DIR / "scripts"))
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
@@ -790,7 +791,7 @@ class TestPlayerNamespaceWiring(unittest.TestCase):
         ])
 
     def test_player_offers_no_autoplay(self):
-        out = subprocess.run([sys.executable, str(PROJECT_ROOT / "MP_Audio_Player.py"), "--help"],
+        out = subprocess.run([sys.executable, str(PROJECT_ROOT / "scripts" / "MP_Audio_Player.py"), "--help"],
                              capture_output=True, text=True, timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("--no-autoplay", out.stdout)

@@ -1,1 +1,0 @@
-scripts/update_system_motd.sh

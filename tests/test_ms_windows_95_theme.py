@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-MGR_SH = ROOT / "Mix_Archive_Manager.sh"
+MGR_SH = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 THEME_FILE = ROOT / "themes" / "MS_Windows_95_GUI_MP_Mix_Manager.theme"
 LABEL = "MS Windows 95 GUI (Nostalgia Theme)"
 

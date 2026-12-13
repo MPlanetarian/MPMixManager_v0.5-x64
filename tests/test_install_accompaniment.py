@@ -17,7 +17,7 @@ from tests.mp_test_path import system_path
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INSTALL = ROOT / "install.sh"
+INSTALL = ROOT / "scripts" / "install.sh"
 WATCH = ROOT / "scripts" / "install_accompaniment.sh"
 THEME = "MPlanetarian - The Orbits of Planets (Cosmic Dreamworlds Remake).flac"
 

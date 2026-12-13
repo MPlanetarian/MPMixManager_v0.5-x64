@@ -1,1 +1,0 @@
-scripts/generate_ppm_cover.sh

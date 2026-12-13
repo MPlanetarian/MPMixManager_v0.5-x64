@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 for _path in (ROOT, ROOT / "scripts"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
+        sys.path.insert(0, str(_path / "scripts"))
 
 import black_glass_window as bg  # noqa: E402
 
@@ -625,7 +626,7 @@ class KeyRoutingTests(_TempConfig):
             self.assertIn("MP_HOST_PID", source, name)
 
     def test_mp_gui_routes_w_through_the_helper(self):
-        source = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn("mp_black_glass_open()", source)
         self.assertIn("--spawn-host", source)
         # Only inside MP Gui: on a console W is still a search letter.

@@ -12,7 +12,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RESOLVER = BASE_DIR / "scripts" / "resolve_mp_python.sh"
-MANAGER = BASE_DIR / "Mix_Archive_Manager.sh"
+MANAGER = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 
 
 def find_bash():

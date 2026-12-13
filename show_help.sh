@@ -1,1 +1,0 @@
-scripts/show_help.sh

@@ -1,1 +1,0 @@
-scripts/switch-to-plasma-x11.sh

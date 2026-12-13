@@ -154,7 +154,7 @@ def setup_first_run_equalizer(force: bool = False) -> bool:
     if not force and flag.exists():
         return False
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    mp_py = ROOT / "MP_Audio_Player.py"
+    mp_py = ROOT / "scripts" / "MP_Audio_Player.py"
     if not mp_py.is_file():
         mp_py = ROOT / "scripts" / "MP_Audio_Player.py"
     if mp_py.is_file():

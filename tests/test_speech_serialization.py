@@ -27,6 +27,7 @@ SCRIPTS = ROOT / "scripts"
 LOCK_MODULE = SCRIPTS / "mp_speech_lock.py"
 
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS / "scripts"))
 
 
 class TestLockModule(unittest.TestCase):

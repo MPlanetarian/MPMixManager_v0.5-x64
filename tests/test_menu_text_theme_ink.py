@@ -33,7 +33,7 @@ import unittest
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
+MGR_SH = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 
 # theme -> (menu ink R, G, B). Every value is published by set_theme_colors.
 # Each hue is pulled toward black until it clears 4.5:1 on the still-water

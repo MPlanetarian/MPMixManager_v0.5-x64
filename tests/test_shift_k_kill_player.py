@@ -20,8 +20,8 @@ import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-PLAYER_PY = BASE_DIR / "MP_Audio_Player.py"
-MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
+PLAYER_PY = BASE_DIR / "scripts" / "MP_Audio_Player.py"
+MGR_SH = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 
 
 class TestShiftKKillPlayer(unittest.TestCase):

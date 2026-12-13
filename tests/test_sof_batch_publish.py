@@ -16,11 +16,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOF_COPIES = (
-    ROOT / "Make_SOF_FLAC_CONVERSION.sh",
+    ROOT / "scripts" / "Make_SOF_FLAC_CONVERSION.sh",
     ROOT / "scripts" / "Make_SOF_FLAC_CONVERSION.sh",
 )
 CONVERT_COPIES = (
-    ROOT / "convert_audio_format.sh",
+    ROOT / "scripts" / "convert_audio_format.sh",
     ROOT / "scripts" / "convert_audio_format.sh",
 )
 

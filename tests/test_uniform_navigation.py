@@ -30,7 +30,7 @@ import unittest
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
+MGR_SH = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 
 PAGES = [
     "manage_video_cut_and_split",

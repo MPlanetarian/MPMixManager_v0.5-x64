@@ -6,7 +6,7 @@
 
 ## Welcome to the Sensorium Interface (4.44444443555556e17) - MP Mix Manager (Sensorium Interface) - [Release Date: 11-12-2026]
 
-The Sensorium Interface is a Portal in to a New Dimension of Audio Workflow, Mix Management & Music Listening Experiences with Active 3D Music Visualisation & Advanced Intelligence Audio Software Sub Systems. Press 'C' to Change the Theme, Look for the Transparency bar at the bottom of the Liquid Windows, Enable Shuffle Mode by Pressing 'S', Setup Music Folders & Mix Archive Folders First, Update the Manager, read the README.MD, Ask your AI Asisstant how to use it if you get stuck. Press 'E' to change the equaliser, press 'W' to open a Pure Liquid Glass Window and then press 'R' to turn it in to a Dyanmic Rainbow, set your theme to Dyanmic Liquid Glass Raimbow, Open all MP Apps and watch them all Dance in Harmonic Colours, Finally set your Equaliser to the Stream of Frequency Visualizer Effect by pressing 'E'. Open Multiple MP Visualization windows by pressing Z, Turn on and off Visualization by pressing the Visualization button in MP Liquid Player, Open MP Gui press G, open MP Liquid Player press L, Change MP Audio Player Size Mode by pressing 'M', inspect the Audio Track by pressing I, Open the file location of track by pressing 'F', Update the MP Mix Manager (Old Command) - ./Mix_Archive_Manager.sh (Original).
+The Sensorium Interface is a Portal in to a New Dimension of Audio Workflow, Mix Management & Music Listening Experiences with Active 3D Music Visualisation & Advanced Intelligence Audio Software Sub Systems. Press 'C' to Change the Theme, Look for the Transparency bar at the bottom of the Liquid Windows, Enable Shuffle Mode by Pressing 'S', Setup Music Folders & Mix Archive Folders First, Update the Manager, read the README.MD, Ask your AI Asisstant how to use it if you get stuck. Press 'E' to change the equaliser, press 'W' to open a Pure Liquid Glass Window and then press 'R' to turn it in to a Dyanmic Rainbow, set your theme to Dyanmic Liquid Glass Raimbow, Open all MP Apps and watch them all Dance in Harmonic Colours, Finally set your Equaliser to the Stream of Frequency Visualizer Effect by pressing 'E'. Open Multiple MP Visualization windows by pressing Z, Turn on and off Visualization by pressing the Visualization button in MP Liquid Player, Open MP Gui press G, open MP Liquid Player press L, Change MP Audio Player Size Mode by pressing 'M', inspect the Audio Track by pressing I, Open the file location of track by pressing 'F', Update the MP Mix Manager (Old Command) - ./scripts/Mix_Archive_Manager.sh (Original).
 
 <p align="center">
   <img src="assets/MP_Mix_Manager_Icon_Sensorium.PNG" width="600" alt="Sensorium Interface artwork — MP Mix Manager (Sensorium Interface) — release date 11-12-2026">
@@ -360,7 +360,7 @@ The four decks, the channel strip, recording, MIDI profiles and the desktop shor
 | **A `reportlab`-less machine could not import the reporter** | The optional-dependency guard protected the `import` but not `class NumberedCanvas(canvas.Canvas)`, which is evaluated at module level and raised `AttributeError: 'NoneType' object has no attribute 'Canvas'`. The class is declared only when reportlab is available. |
 | **MP Reporter emailed empty briefings** | With no OpenCode session running the ten-minute timer still built a report, synthesised *"0 agent sessions running"* and mailed both, at 08:51, 09:01, 09:11, 09:21 and 09:31. A scheduled dispatch now probes first and returns before writing anything, and the same check is repeated after the build, so a forced dispatch cannot mail an empty report either. |
 | **MP Reporter missed resumed sessions** | `idle_outcome` is left in place when a session starts another turn, so a session given more work after finishing was filtered out — **4 of 6** running sessions were hidden. The query now uses the same rule as OpenCode's own `/api/session/active`, and the audio briefing names the same sessions as the email instead of stopping at six. |
-| **`./Mix_Archive_Manager.sh -v` repainted the whole console** | Every one-shot flag (`-v`, `-h`, `--track`, `--beszel-status`, `--ollama-status` …) committed the saved theme to the terminal before printing one line, and on Konsole it left the generated scheme on the tab afterwards. A launch now records whether it was given any argument, and `load_theme()` paints only when there is none. A flagged call that really opens a menu still gets its theme, from `_paint_theme_background_on_load()` after the argument has been consumed. |
+| **`./scripts/Mix_Archive_Manager.sh -v` repainted the whole console** | Every one-shot flag (`-v`, `-h`, `--track`, `--beszel-status`, `--ollama-status` …) committed the saved theme to the terminal before printing one line, and on Konsole it left the generated scheme on the tab afterwards. A launch now records whether it was given any argument, and `load_theme()` paints only when there is none. A flagged call that really opens a menu still gets its theme, from `_paint_theme_background_on_load()` after the argument has been consumed. |
 | **The `oops=panic` reboot loop** | On 13 Nov, starting a QEMU VM hit a recoverable page fault in `kvm_create_pit` — a legacy i8254 path that should have killed the VM and left the desktop running — and the machine panicked and rebooted after 23 h of uptime. `scripts/mp_fix_oops_panic.sh` removes **only** `oops=panic` from the boot entry and keeps `nmi_watchdog=panic`, `softlockup_panic=1`, `hung_task_panic=1` and `panic=30`, because those cases genuinely should restart. Dry-run is the default; `--apply` backs the entry up once and rewrites only the `options` line; `--revert` restores it verbatim. |
 | **A boot-death ledger that tells a power cut from a panic** | 51 of 123 boots since 31 Oct were unclean, with two unrelated causes hiding behind the same symptom. The kernel reserves 8 MB of DRAM for crash capture: DRAM survives a **warm** reboot, so a panic dump is still readable, while a **total power loss** destroys the ECC header. `scripts/mp_boot_death_ledger.sh` writes an append-only TSV keyed by boot id at `~/.local/state/mp-mix-manager/boot-deaths.tsv`, so the history outlives journald retention. Validated against the confirmed 13 Nov panic. |
 | **A Matrix voice could silently become the narrator** | Asking for Morpheus while the XTTS voice-cloning service was down fell through to a generic female Piper narrator while the rest of the system still spoke as Stephen Hawking. The fallback now stays inside the Matrix voice set and announces itself, and `--set-voice` warns immediately instead of letting you discover it by ear. |
@@ -486,13 +486,13 @@ The four decks, the channel strip, recording, MIDI profiles and the desktop shor
 | **Clickable timeline and DJ pitch** | MP Liquid Player | Click the progress track to play from that point. Click the `🎚 DJ PITCH` track to set the pitch, from **-20%** at the left through the **0%** detent to **+20%** at the right. Volume is changed with `v` / `[` / `]` and muted with `u`; the clickable `🔊 VOLUME` slider arrives in **0.5.4**. |
 | **Game controllers** | Studio Hardware → **4**; `scripts/gamepad_bridge.py` | Xbox, PlayStation (DualShock 4 and DualSense), Nintendo Switch Pro and Steam pads drive every manager menu on Linux. The D-pad or left stick moves, A / Cross selects, B / Circle goes back, X / Square plays or pauses, the shoulders page, and the triggers step to the previous and next track. A Steam Controller is woken out of lizard mode automatically. Pads can be connected or removed while the manager is open. The same page lists the pads, runs a live button test, and turns the feature off (`MP_MANAGER_GAMEPAD`). A lit pad with no kernel driver is named there, with the module it needs. |
 | **Multi-screen console** | Desktop Display Settings → **5**; `MP_SCREEN_LAYOUT` | The menu can span two or three matching displays. Triple puts Section 1, Section 2 and Section 3 on the left, middle and right. Dual keeps Section 1 on the left and the later sections on the right. One display stays the classic single column. The console stretches across those displays on launch, and the arrows, the mouse and the highlight follow the panels. Option 5 picks Automatic, Single, Dual or Triple. |
-| **Install only the apps you want** | `./install.sh` step 9; `--apps` | Choose all five, one of **MP Mix Manager**, **MP Gui**, **MP Liquid Player**, **MP Liquid Visualizer** or **MP Liquid Mixer**, or any combination (`./install.sh --apps gui,liquid`, `./install.sh --apps mixer`). The Desktop, the application menu, the tray and the phone launch pad list only those apps. The choice is kept in `~/.config/mix-manager/installed_apps` and a reinstall keeps it. The **MP Liquid Mixer** is a real fifth choice on Linux and on Windows 10/11 and can be the only app; it is still refused on macOS because it needs X11/XWayland, VTE and ALSA on that host. A selection written before the mixer became selectable keeps its mixer shortcut on Linux. |
-| **The installer starts the Web Companion** | `./install.sh` step 7; `launch_web_companion.bat` | A fresh install registers the phone dashboard and starts it: a systemd user service on Linux, a LaunchAgent on macOS, and a Startup shortcut plus a firewall rule for TCP 8888 on Windows. One companion listens. A later sign-in does not start a second one. Set `MP_INSTALL_COMPANION=never` to skip it. |
+| **Install only the apps you want** | `./scripts/install.sh` step 9; `--apps` | Choose all five, one of **MP Mix Manager**, **MP Gui**, **MP Liquid Player**, **MP Liquid Visualizer** or **MP Liquid Mixer**, or any combination (`./scripts/install.sh --apps gui,liquid`, `./scripts/install.sh --apps mixer`). The Desktop, the application menu, the tray and the phone launch pad list only those apps. The choice is kept in `~/.config/mix-manager/installed_apps` and a reinstall keeps it. The **MP Liquid Mixer** is a real fifth choice on Linux and on Windows 10/11 and can be the only app; it is still refused on macOS because it needs X11/XWayland, VTE and ALSA on that host. A selection written before the mixer became selectable keeps its mixer shortcut on Linux. |
+| **The installer starts the Web Companion** | `./scripts/install.sh` step 7; `launch_web_companion.bat` | A fresh install registers the phone dashboard and starts it: a systemd user service on Linux, a LaunchAgent on macOS, and a Startup shortcut plus a firewall rule for TCP 8888 on Windows. One companion listens. A later sign-in does not start a second one. Set `MP_INSTALL_COMPANION=never` to skip it. |
 | **A Mac mounts the Linux archives** | `scripts/mount_mix_archives.sh` | `bash scripts/mount_mix_archives.sh --install` mounts each configured share under `~/MIX_ARCHIVE_MOUNTS` and remounts a dropped share every five minutes. The password comes from `MIX_ARCHIVE_SMB_PASSWORD` or the login keychain. |
 | **Sensorium Interface** | `C` cycle; `themes/Sensorium_MP_Mix_Manager.theme` | The Sensorium Interface theme: tangerine, chartreuse and azure on a light coral pane (`#f08080`), with deep maroon text. It replaces Sensorium Interface, and a saved `sensorium_interface` choice still opens it. Cosmic Dreamworlds, Cosmic Dreamworlds Radioactive and Orbital Void Reflux leave the picker. |
 | **Dreamworlds Ultra is the fresh-install theme** | `~/.config/mix-manager/theme` | A new install opens on **Dreamworlds Ultra**: light purple text (`#d8b4fe`) on a lighter royal-purple pane (`#554a6b`). A theme you already picked is never overwritten. Konsole ignores the usual background-colour sequence, so the manager writes a matching colour scheme and the pane follows. The picker marks Ultra as **[Default]**. |
 | **Jenny speaks by default** | `~/.config/mix-manager/harmony_voice` | MP Reporter and Harmony speech default to **Jenny**, a local British Piper voice, so they stay offline and in one voice. Amy, Cori, Alan and Stephen Hawking remain available. The Matrix clones stay, and they are labelled as needing XTTS. The phone's MP Assistant tab still speaks Stephen Hawking until you change it there. A cloned voice that cannot run falls back to Hawking, and says so, instead of switching to a different person. |
-| **MP Harmony is optional, with its own shortcuts** | `./install.sh` step 8; `scripts/install_harmony_agent.sh` | The agent is no longer copied into the manager tree. Install asks whether to clone `github.com/MPlanetarian/MP-Harmony-Agent` into `~/OpenAI/MP_Harmony_Agent` (Yes by default; `--no-harmony` skips it). Nine Desktop and application-menu entries cover Harmony (chat, start, stop, status, Web HUD) and MP Reporter (suite, run daily, status, latest). |
+| **MP Harmony is optional, with its own shortcuts** | `./scripts/install.sh` step 8; `scripts/install_harmony_agent.sh` | The agent is no longer copied into the manager tree. Install asks whether to clone `github.com/MPlanetarian/MP-Harmony-Agent` into `~/OpenAI/MP_Harmony_Agent` (Yes by default; `--no-harmony` skips it). Nine Desktop and application-menu entries cover Harmony (chat, start, stop, status, Web HUD) and MP Reporter (suite, run daily, status, latest). |
 | **The visualizer rests when nothing is watching** | Vulkan, OpenGL and Metal | A paused or stopped player is drawn at **20 fps** instead of the display rate. A minimized or hidden window draws nothing until it is shown again. A 4K fullscreen surface is raymarched at 1080p and scaled up. `MP_VISUALIZER_IDLE_FPS=0` keeps the full rate. |
 | **`Z` restores the window you had** | MP Visualizer, all three backends | `Z` cycles fullscreen, then a window half the size of the **MP Liquid Player** (or half the visualizer itself when no player is open), then back to the size and position that window actually had. The companion sitting behind the player does not join the cycle. |
 | **The Visualization button hides and shows the companion it owns** | MP Liquid Player; `V` / `Shift+V` and the **VISUALIZATION** chip; all three backends | Pressing the button hides the MP Visualizer window behind the player, and pressing it again brings that **same** window back — same size, same position, same preset, still bonded behind the player. Hiding maps the window out; it does not close it, unbond it or spawn a second process. The owned companion follows the flag on Vulkan, OpenGL and Metal; a window you opened with **`Z`**, from the desktop shortcut, a spawned F10/F11 window, and the other host's companion are never touched, so other visualizers you have open keep running. On macOS and Windows the scene is drawn inside the player, and it steps aside for the glass the same way. |
@@ -634,7 +634,7 @@ The four decks, the channel strip, recording, MIDI profiles and the desktop shor
 0.4.3 was the final 0.4 release, so `update` performs a hand-off instead of a plain 0.4 pull:
 
 ```bash
-./Mix_Archive_Manager.sh update      # or: mix-archive-manager update
+./scripts/Mix_Archive_Manager.sh update      # or: mix-archive-manager update
 mix-archive-manager update --check   # preview, change nothing
 mix-archive-manager update --force   # refresh an existing 0.5 install
 ```
@@ -683,7 +683,7 @@ Your 0.4 folder is **never modified or deleted**. Converted audio is not moved. 
 | :--- | :--- |
 | **The Liquid Player runs on Windows** | OpenGL is the default. `launch_liquid_glass.bat` starts it. The glass theme shows through the console. The shortcut uses the project Python. |
 | **You can move the window after it loads** | The player console sits over the borderless glass. The top strip, the outer bezel, and Alt or the Windows key move the glass, and the console follows. A second click on that strip still maximizes. The close button and the opacity slider still take their clicks. |
-| **Tray icon and shortcuts** | `./install.sh` writes **MP Liquid Player**, **MP Mix Manager**, **MP Gui**, and **MP Liquid Visualizer** onto the signed-in user's Desktop and Start Menu. They use the Liquid Glass icon. The tray icon is placed on the taskbar. **Close MP Mix Manager (Closes everything)** still stops the manager, both windows, playback, and the visualizer. |
+| **Tray icon and shortcuts** | `./scripts/install.sh` writes **MP Liquid Player**, **MP Mix Manager**, **MP Gui**, and **MP Liquid Visualizer** onto the signed-in user's Desktop and Start Menu. They use the Liquid Glass icon. The tray icon is placed on the taskbar. **Close MP Mix Manager (Closes everything)** still stops the manager, both windows, playback, and the visualizer. |
 | **Console** | The player console scrollbar stays hidden. The MP Gui shortcut opens MP Gui. |
 
 ### macOS
@@ -706,7 +706,7 @@ Your 0.4 folder is **never modified or deleted**. Converted audio is not moved. 
 
 | Feature | Where | What you can do |
 | :--- | :--- | :--- |
-| **MP Mix Manager GUI** | **[MP_Gui.sh](MP_Gui.sh)**, main menu **36**, menu row **MP** | Opens Mix Archive Manager inside the same Liquid Glass window as the player. On macOS the host is `MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py`. On Linux the host is OpenGL, or Vulkan when `LIQUID_GLASS_BACKEND=vulkan`. **Whichever backend that is, the MP Visualizer is drawn behind the terminal text in that window**, and the visualizer window behind it is started on the same backend. The Metal macOS file is the fallback when the OpenGL macOS host is absent, and that fallback is Apple Silicon only. The window title is `MP Mix Manager (Liquid Glass)`. Up to **four** MP Gui windows may be open; a fifth launch focuses a mapped window instead (`scripts/mp_instance_limit.py`). Closing it stops playback and closes the MP Liquid Visualizer. `./MP_Gui.sh --keep-theme` leaves the current theme alone. `./MP_Gui.sh --theme NAME` writes another theme. |
+| **MP Mix Manager GUI** | **[MP_Gui.sh](MP_Gui.sh)**, main menu **36**, menu row **MP** | Opens Mix Archive Manager inside the same Liquid Glass window as the player. On macOS the host is `MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py`. On Linux the host is OpenGL, or Vulkan when `LIQUID_GLASS_BACKEND=vulkan`. **Whichever backend that is, the MP Visualizer is drawn behind the terminal text in that window**, and the visualizer window behind it is started on the same backend. The Metal macOS file is the fallback when the OpenGL macOS host is absent, and that fallback is Apple Silicon only. The window title is `MP Mix Manager (Liquid Glass)`. Up to **four** MP Gui windows may be open; a fifth launch focuses a mapped window instead (`scripts/mp_instance_limit.py`). Closing it stops playback and closes the MP Liquid Visualizer. `./scripts/MP_Gui.sh --keep-theme` leaves the current theme alone. `./scripts/MP_Gui.sh --theme NAME` writes another theme. |
 | **The Whitest White** | Theme option **23**, `themes/The_Whitest_White_MP_Mix_Manager.theme` | The manager-only all-white theme: the console pane is pure white (`#ffffff`), every menu hue, menu number, heading, description and status line is pure black (`#000000`), and the selected row stays a white fill marked with a black pointer and bold black text. It also pins the console foreground to black (OSC 10), ships the matching btop palette, and is available to the tracklist viewer. `whitest_white`, `whitest` and `white` are aliases. It does not change the MP Liquid Visualizer. |
 | **Retro Linux Memories** | Theme option **22**, `themes/Retro_Linux_Memories_MP_Mix_Manager.theme` | VeraCrypt-style dark slate glass (`#2d2d2d` field, `#15539e` selection, `#1a1e21` chrome) on the manager, MP Audio Player, OpenGL, Vulkan, and Metal Liquid Glass, the tracklist viewer, DJ Monitor, the web companion, and btop. `veracrypt` and `charcoal_vault` are names for this same theme. Press **`C`** on the main menu to cycle the same theme list the Liquid Player uses. The choice is saved to `~/.config/mix-manager/theme`. |
 | **Favorites** | MP Audio Player, **`H`**, **`Shift+F`**, **`3`**, the Favorites button | Marks the selected mix or music track. Press **`H`** again to remove it. Click the star on a row, or the Favorites button, or press **`3`**, to open the Favorites playlist. `Shift+F` is an alias, and lowercase **`f`** still reveals the selected file in the file manager. The list is stored in `~/.config/mix-manager/favorites.json` and `favorites.m3u8`. Audio-file tags are not rewritten. SMB paths are kept. |
@@ -757,7 +757,7 @@ Welcome to the macOS side of **0.4.2 Stable (Liquid)**. These are the Mac fixes 
 | **Menu status line** | Uptime comes from `sysctl -n kern.boottime`. Output volume comes from `osascript`. The Kontrol S4 probe is cached so the menu does not wait on it. The music-folder count is read in the shell from `~/.config/mix-manager/music_folders.json`. |
 | **Console theme background** | Each theme paints its own dark console pane. iTerm and other terminals that honour OSC 11 take that colour. Terminal.app takes the same colour through AppleScript, and the manager restores the previous Terminal profile colour when it exits. MP Gui and the Liquid Player keep their own glass pane. |
 
-| Launch on a Mac with `manager_macos.command`, or double-click the **MP Mix Manager** and **MP Gui** shortcuts after `./install.sh`.
+| Launch on a Mac with `manager_macos.command`, or double-click the **MP Mix Manager** and **MP Gui** shortcuts after `./scripts/install.sh`.
 
 The [v0.4.0 Stable notes](#-whats-new-in-v040-stable) below still describe the Liquid Glass player, the visualizer presets, the 10-band equalizer, Kontrol S4 MIDI, live WAV recording, and the rest of that release.
 
@@ -807,17 +807,17 @@ The [v0.4.0 Stable notes](#-whats-new-in-v040-stable) below still describe the L
 > cd MPMixManager_v0.5-x64
 >
 > # 2. Run the automated installer (Linux / macOS / FreeBSD)
-> chmod +x install.sh && ./install.sh
+> chmod +x install.sh && ./scripts/install.sh
 >
 > # 3. Launch the Master Console (or double-click the desktop shortcut!)
-> ./manager.sh
+> ./scripts/manager.sh
 > # On Windows: double-click MP_Mix_Manager.exe or manager.bat
 > # On macOS: double-click manager_macos.command
 > ```
 >
 > **🎧 Test Drive v0.5.5 Immediately:**
 > - Launch **MP Liquid Mixer**: press **`X`** in any MP window, double-click the **MP Liquid Mixer** shortcut, or run `./MP_Liquid_Mixer/run.sh`. Load a track on each of the four decks, **Sync** them, and press **`R`** to record — **EXPORT MIXES** then files the take into your archive.
-> - Launch **MP Mix Manager GUI**: Press **`MP`** or option **`36`**, or run `./MP_Gui.sh` or `mix-archive-manager gui`.
+> - Launch **MP Mix Manager GUI**: Press **`MP`** or option **`36`**, or run `./scripts/MP_Gui.sh` or `mix-archive-manager gui`.
 > - Launch **MP Liquid Glass Player**: Press option **`3`**, press **`L`**, or run `mix-archive-manager --liquid`. From the GUI, **`L`** opens the player beside it.
 > - In the player: **`1`** Mix Archive, **`2`** Music, **`3`** Favorites, **`H`** mark or unmark, **`D`** then **`D`** to clear the playlist, and **Delete** to remove the selected row(s). Hold **Shift** with **↑/↓** or a click to select several rows first. In Favorites, **`Shift+J`** exports the list for a DJ set, and **`D`** opens the clear confirmation window.
 > - Launch **MP Liquid Visualizer**: Press option **`23`**, press **`Z`**, or run `mix-archive-manager visualizer`. Keys **`1`** through **`9`** select the first nine presets; **`+` / `-`** or **`Left` / `Right`** step through all **13**, wrapping at both ends. Presets 12 and 13 are the **Dynamic Waves** rivers, and they are what the screen saver tours.
@@ -1134,7 +1134,7 @@ Two releases back, October 24, 2026. The current 0.5.5 notes were updated on the
 ## 📱 Spotlight: DJ Booth & Studio Mobile Web Companion
 
 > [!IMPORTANT]
-> **Control your workstation from your phone or tablet in the DJ booth!** MP Mix Archive Manager includes **mix_web_companion.py** (menu **30 → 5** or `./mix_web_companion.sh`), a zero-dependency local HTTP server running on port **`8888`** designed specifically for smartphones, tablets, and touchscreens.
+> **Control your workstation from your phone or tablet in the DJ booth!** MP Mix Archive Manager includes **mix_web_companion.py** (menu **30 → 5** or `./scripts/mix_web_companion.sh`), a zero-dependency local HTTP server running on port **`8888`** designed specifically for smartphones, tablets, and touchscreens.
 
 ### 📱 Mobile Web Companion Highlights:
 - 🌐 **Zero Dependencies**: Powered by Python's built-in standard library HTTP server (`mix_web_companion.py`) — requires no external Node.js, Flask, or heavy web frameworks.
@@ -1225,10 +1225,10 @@ Configuration (`config.env`):
 Diagnostics:
 
 ```bash
-./mix_web_companion.sh status
+./scripts/mix_web_companion.sh status
 python3 scripts/mix_web_companion.py --autoplay-status   # decision, no playback
 python3 scripts/mix_web_companion.py --autoplay          # play/resume once, then exit
-./mix_web_companion.sh start --no-autoplay               # serve the UI only
+./scripts/mix_web_companion.sh start --no-autoplay               # serve the UI only
 curl -s http://localhost:8888/api/autoplay | python3 -m json.tool
 ```
 
@@ -1464,7 +1464,7 @@ python3 -m pip install sounddevice PyOpenGL numpy
 
 # 2. Install MP Mix Archive Manager
 chmod +x install.sh
-./install.sh
+./scripts/install.sh
 ```
 
 > [!TIP]
@@ -1474,7 +1474,7 @@ chmod +x install.sh
 ```bash
 manager
 # or:
-./manager.sh
+./scripts/manager.sh
 # or launch the 0.5 features directly:
 python3 MP_Audio_Player_Liquid_Glass_OpenGL.py       # Liquid Glass Player (OpenGL Core 3.3+ default)
 python3 MP_Audio_Player_Liquid_Glass.py              # Liquid Glass Player (Vulkan mode)
@@ -1510,9 +1510,9 @@ archive folder config, then rebuilds `config.env` and every shortcut from
 scratch. Converted audio is never deleted, so you remove those files yourself.
 
 ```bash
-./install.sh --reinstall           # ask what to keep
-./install.sh --reinstall --yes     # keep all three, no questions
-./install.sh --reinstall --fresh   # keep nothing
+./scripts/install.sh --reinstall           # ask what to keep
+./scripts/install.sh --reinstall --yes     # keep all three, no questions
+./scripts/install.sh --reinstall --fresh   # keep nothing
 ```
 ---
 
@@ -1548,7 +1548,7 @@ brew install --cask vlc audacity strawberry musicbrainz-picard gimp reaper fooba
    ```bash
    cd ~/MPMixManager_v0.5-x64
    chmod +x install.sh
-   ./install.sh
+   ./scripts/install.sh
    ```
 2. **Double-click** `manager_macos.command` in Finder, or run:
    ```bash
@@ -1556,10 +1556,10 @@ brew install --cask vlc audacity strawberry musicbrainz-picard gimp reaper fooba
    ```
 3. **Launch MP Gui or MP Liquid Player.** On macOS both open the OpenGL host. MP Liquid Player sends audio to the selected CoreAudio output; pair and select Bluetooth headphones in macOS Sound settings, or press **`A`** in the player to switch its stream to an available Bluetooth output:
    ```bash
-   ./MP_Gui.sh
+   ./scripts/MP_Gui.sh
    python3 MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py
    ```
-   `./install.sh` and the first launch also put **MP Liquid Player**, **MP Mix Manager**, **MP Gui**, and **MP Liquid Visualizer** on the Desktop. MP Liquid Visualizer uses Homebrew MoltenVK (`molten-vk` and `vulkan-loader` in the brew line above).
+   `./scripts/install.sh` and the first launch also put **MP Liquid Player**, **MP Mix Manager**, **MP Gui**, and **MP Liquid Visualizer** on the Desktop. MP Liquid Visualizer uses Homebrew MoltenVK (`molten-vk` and `vulkan-loader` in the brew line above).
 4. **One-Click DJ Prep:** Press **`15`** ➔ **`3`** to convert any past session into an ascending musical key playlist, inject it into DJ, and auto-load all 4 decks ready to mix!
 
 ---
@@ -1620,7 +1620,7 @@ Note: If you plan to clone it into `C:\Program Files`, run it as Administrator (
 - **Git for Windows** is the supported Windows shell. It is not experimental: the MSI's shortcut and `manager.exe` both use it. Download from [https://git-scm.com/download/win](https://git-scm.com/download/win), or install with `winget install --id Git.Git -e --source winget`.
 - **WSL2** is the alternative if you prefer a Linux environment; set it up with `wsl --install` and install a distribution.
 
-MP Liquid Glass Player runs on Windows 10 and 11. `launch_liquid_glass.bat` starts the OpenGL host. After the window loads, drag the top strip or the outer bezel, or hold Alt or the Windows key. The console follows. The glass theme shows through that console, and the scrollbar stays hidden. `./install.sh` puts **MP Liquid Player**, **MP Mix Manager**, **MP Gui**, **MP Liquid Visualizer** and now **MP Liquid Mixer** on the signed-in user's Desktop and Start Menu, and keeps the tray icon on the taskbar.
+MP Liquid Glass Player runs on Windows 10 and 11. `launch_liquid_glass.bat` starts the OpenGL host. After the window loads, drag the top strip or the outer bezel, or hold Alt or the Windows key. The console follows. The glass theme shows through that console, and the scrollbar stays hidden. `./scripts/install.sh` puts **MP Liquid Player**, **MP Mix Manager**, **MP Gui**, **MP Liquid Visualizer** and now **MP Liquid Mixer** on the signed-in user's Desktop and Start Menu, and keeps the tray icon on the taskbar.
 
 Repairing the Windows shortcuts, tray and Startup entries is now deliberate rather than a side effect of every launch: the launcher records the install path and version after the first integration pass. To recreate them on demand, set `MP_FORCE_INTEGRATION=1` before launching, or delete `%USERPROFILE%\.config\mix-manager\.windows_integration` and start the manager again.
 
@@ -1667,7 +1667,7 @@ pkg install -y py312-gobject3 py312-numpy vte3 py312-PyOpenGL py312-glfw py312-s
 ```bash
 cd ~/MPMixManager_v0.5-x64
 chmod +x manager_freebsd.sh install.sh
-./manager_freebsd.sh
+./scripts/manager_freebsd.sh
 ```
 
 ---
@@ -1745,8 +1745,8 @@ mix-archive-manager --version         # Print version and build number
 mix-archive-manager update            # Check for updates and pull latest git revisions
 
 # MP Mix Manager GUI and MP Liquid Glass Player (v0.5.5)
-./MP_Gui.sh                                          # Manager inside Liquid Glass (Retro Linux Memories)
-./MP_Gui.sh --keep-theme                             # GUI without changing the saved theme
+./scripts/MP_Gui.sh                                          # Manager inside Liquid Glass (Retro Linux Memories)
+./scripts/MP_Gui.sh --keep-theme                             # GUI without changing the saved theme
 mix-archive-manager gui                              # Same GUI from the command line (also: 36, mp-gui, MP)
 ./MP_Liquid_Mixer/run.sh                             # MP Liquid Mixer: four live decks, four channels, DJ and 4 GiB recording
 ./MP_Liquid_Mixer/run.sh --windowed                  # Same mixer in a 1600x900 window
@@ -1775,7 +1775,7 @@ python3 MP_Audio_Player.py -q 3       # Enqueue track #3 to play next
 python3 MP_Audio_Player.py -r         # Toggle live lossless 16-bit PCM WAV recording
 mix-archive-manager specs             # Inspect technical audio specifications of playing mix
 mix-archive-manager top5              # Listen to Top 5 Pre-Selected Tracks
-./mix_web_companion.sh                # Launch DJ Booth Mobile Web Companion on port 8888
+./scripts/mix_web_companion.sh                # Launch DJ Booth Mobile Web Companion on port 8888
 
 # Audio & Video Splitting & Output Monitors
 mix-archive-manager --split-flac      # Launch interactive lossless FLAC audio splitter
@@ -1813,22 +1813,22 @@ mix-archive-manager --cmd mute        # Toggle the running player's mute over it
 
 ```
 MPMixManager_v0.5-x64/
-├── Mix_Archive_Manager.sh       # Master interactive console (options 0–38, plus the MP, X and VR rows)
-├── MP_Gui.sh                    # MP Mix Manager GUI — Liquid Glass host with --manager
+├── scripts/Mix_Archive_Manager.sh       # Master interactive console (options 0–38, plus the MP, X and VR rows)
+├── scripts/MP_Gui.sh                    # MP Mix Manager GUI — Liquid Glass host with --manager
 ├── .probe_mgr.sh                # Ultra-compact zero-fork telemetry & probe engine (264 lines)
 ├── MP_Mix_Manager.exe           # Native 64-bit Windows PE32+ console executable launcher
 ├── manager.exe                  # Windows PE32+ console launcher alias
-├── manager.sh                   # Linux Bash execution wrapper
+├── scripts/manager.sh                   # Linux Bash execution wrapper
 ├── manager_macos.command        # macOS double-clickable Finder launcher
-├── manager_freebsd.sh           # FreeBSD Bourne shell launcher
+├── scripts/manager_freebsd.sh           # FreeBSD Bourne shell launcher
 ├── manager.bat                  # Windows native Command Prompt / Batch launcher
 ├── manager.ps1                  # Windows native PowerShell launcher
 │
-├── MP_Audio_Player_Liquid_Glass_OpenGL.py # Liquid Glass Player (OpenGL Core 3.3+ default, AMD/Intel/NVIDIA)
-├── MP_Audio_Player_Liquid_Glass.py        # Liquid Glass Player (Vulkan 1.x hardware-accelerated pipeline)
-├── MP_Audio_Player_Liquid_Glass_macOS.py  # Liquid Glass Player (Apple Silicon Metal MSL pipeline for M1–M4)
+├── scripts/MP_Audio_Player_Liquid_Glass_OpenGL.py # Liquid Glass Player (OpenGL Core 3.3+ default, AMD/Intel/NVIDIA)
+├── scripts/MP_Audio_Player_Liquid_Glass.py        # Liquid Glass Player (Vulkan 1.x hardware-accelerated pipeline)
+├── scripts/MP_Audio_Player_Liquid_Glass_macOS.py  # Liquid Glass Player (Apple Silicon Metal MSL pipeline for M1–M4)
 ├── launch_liquid_glass.bat                # Windows one-click Liquid Glass player launcher
-├── MP_Liquid_Visualizer.py                # MP Liquid Visualizer (borderless Vulkan/OpenGL 3D engine; Linux matches the player, macOS 1094×734, Windows 700×700)
+├── scripts/MP_Liquid_Visualizer.py                # MP Liquid Visualizer (borderless Vulkan/OpenGL 3D engine; Linux matches the player, macOS 1094×734, Windows 700×700)
 ├── MP_Liquid_Mixer.desktop                # Linux desktop/application-menu entry for MP Liquid Mixer
 ├── MP_Liquid_Mixer/                       # MP Liquid Mixer — four live decks, four channels, DJ, 4 GiB recording
 │   ├── MP_Liquid_Mixer.py                 # Window, drawing, input, deck spawning, visualizer
@@ -1837,13 +1837,13 @@ MPMixManager_v0.5-x64/
 │   ├── mixer_export.py                    # EXPORT MIXES into the primary MIX_ARCHIVE
 │   ├── mixer_midi.py                      # DJ-in-MIDI-mode auto-map (never a generic controller)
 │   └── mixer_evdev.py                     # Native DJ Kontrol evdev axes and buttons
-├── MP_Audio_Player.py           # Terminal audio player (10-Band EQ, Queue Q, Rec R, File Reveal F, Spek G)
-├── MP_Audio_Player.sh           # Shell launcher for MP Audio Player
-├── dj_s4_midi.py           # Kontrol S4 MIDI daemon (auto-detected card, pitch/fader/loop/hotcue engine)
-├── dj_s4_midi.sh           # Shell launcher for Kontrol S4 MIDI service
+├── scripts/MP_Audio_Player.py           # Terminal audio player (10-Band EQ, Queue Q, Rec R, File Reveal F, Spek G)
+├── scripts/MP_Audio_Player.sh           # Shell launcher for MP Audio Player
+├── scripts/dj_s4_midi.py           # Kontrol S4 MIDI daemon (auto-detected card, pitch/fader/loop/hotcue engine)
+├── scripts/dj_s4_midi.sh           # Shell launcher for Kontrol S4 MIDI service
 ├── monitor_bluetooth_audio.py   # Real-time PipeWire/PulseAudio Bluetooth headphone auto-router
 ├── mix_web_companion.py         # Zero-dependency DJ Booth Mobile Web Companion server (port 8888)
-├── mix_web_companion.sh         # Shell launcher for Mobile Web Companion
+├── scripts/mix_web_companion.sh         # Shell launcher for Mobile Web Companion
 │
 ├── scripts/mp_report_generator.py # Daily/Weekly/Monthly/Yearly intelligence & AI Brain Logs report engine
 ├── mp_scheduled_reporter.sh     # Automated multi-period report scheduler & Hawking TTS/Video dispatcher
@@ -1852,107 +1852,107 @@ MPMixManager_v0.5-x64/
 ├── manage_mp_reporter.sh        # Interactive MP Reporter management console
 ├── mp_email_manager.sh          # Automated SMTP intelligence report email delivery engine
 │
-├── Make_SOF_FLAC_CONVERSION.sh  # Master 32-bit FLAC conversion, multi-archive routing & split prompt
-├── convert_audio_format.sh      # Universal format converter (FLAC, MP3, OGG, WAV bit depths)
-├── MP_Mix_Manager_Audio_File_Output_Monitor.py # Real-time audio/video conversion output monitor
-├── MOVE_NOT_CONVERTED_WAVS.sh   # Unconverted WAV retrieval and quarantine engine
-├── search_and_import_mixes.py   # Universal mix search & importer across local disks and SMB shares
-├── search_and_import_mixes.sh   # Shell launcher for mix search & import
-├── find_duplicate_mixes.py      # Deterministic O(1) partial-hash + SHA-256 audio deduplicator
-├── remove_duplicate_images.py   # Byte-for-byte duplicate image cleaner
+├── scripts/Make_SOF_FLAC_CONVERSION.sh  # Master 32-bit FLAC conversion, multi-archive routing & split prompt
+├── scripts/convert_audio_format.sh      # Universal format converter (FLAC, MP3, OGG, WAV bit depths)
+├── scripts/MP_Mix_Manager_Audio_File_Output_Monitor.py # Real-time audio/video conversion output monitor
+├── scripts/MOVE_NOT_CONVERTED_WAVS.sh   # Unconverted WAV retrieval and quarantine engine
+├── scripts/search_and_import_mixes.py   # Universal mix search & importer across local disks and SMB shares
+├── scripts/search_and_import_mixes.sh   # Shell launcher for mix search & import
+├── scripts/find_duplicate_mixes.py      # Deterministic O(1) partial-hash + SHA-256 audio deduplicator
+├── scripts/remove_duplicate_images.py   # Byte-for-byte duplicate image cleaner
 │
 ├── master_audio_loudness.py     # EBU R128 loudness analyzer & 2-pass transparent normalizer
-├── master_audio_loudness.sh     # Shell launcher for loudness mastering
-├── verify_audio_mastering.py    # Mastering quality audit: True Peak ISP, mono phase, silence
-├── verify_audio_mastering.sh    # Shell launcher for mastering audit
+├── scripts/master_audio_loudness.sh     # Shell launcher for loudness mastering
+├── scripts/verify_audio_mastering.py    # Mastering quality audit: True Peak ISP, mono phase, silence
+├── scripts/verify_audio_mastering.sh    # Shell launcher for mastering audit
 ├── verify_lossless_spectral.py  # Multi-segment FFT spectral cutoff inspector (detects fake FLACs)
-├── verify_lossless_spectral.sh  # Shell launcher for spectral analysis
-├── scrub_mix_archive.sh         # Automated background bit-rot scrubber with systemd timer
-├── manage_checksums.sh          # SHA-256 audio integrity manifest generator & validator
-├── Verify_FLAC_Files.sh         # Multi-threaded FLAC bitstream corruption scanner
-├── tag_audio_metadata.py        # Lossless ReplayGain (EBU R128) & front cover art tagger
-├── tag_audio_metadata.sh        # Shell launcher for metadata tagging
+├── scripts/verify_lossless_spectral.sh  # Shell launcher for spectral analysis
+├── scripts/scrub_mix_archive.sh         # Automated background bit-rot scrubber with systemd timer
+├── scripts/manage_checksums.sh          # SHA-256 audio integrity manifest generator & validator
+├── scripts/Verify_FLAC_Files.sh         # Multi-threaded FLAC bitstream corruption scanner
+├── scripts/tag_audio_metadata.py        # Lossless ReplayGain (EBU R128) & front cover art tagger
+├── scripts/tag_audio_metadata.sh        # Shell launcher for metadata tagging
 │
 ├── generate_cue_sheet.py        # Red Book standard CUE sheet generator & track splitter
-├── Check_Find_Tracklists.sh     # DJ Pro history XML parser & tracklist generator
-├── generate_master_tracklist.py # Searchable Master Tracklist HTML index generator
-├── Generate_Master_Tracklist.sh # Shell launcher for master tracklist index
-├── generate_tracklist_docs.py   # Styled HTML & printable vector PDF tracklist exporter
-├── export_chapters.py           # YouTube & SoundCloud chapter / timestamp exporter
-├── export_chapters.sh           # Shell launcher for chapter exporter
-├── identify_mix_tracks.py       # AcoustID / Chromaprint audio fingerprint track recognizer
-├── identify_mix_tracks.sh       # Shell launcher for audio fingerprinting
-├── export_rekordbox_playlist.py # DJ/CUE/M3U to Pioneer Rekordbox XML playlist exporter
-├── export_rekordbox_playlist.sh # Shell launcher for Rekordbox exporter
+├── scripts/Check_Find_Tracklists.sh     # DJ Pro history XML parser & tracklist generator
+├── scripts/generate_master_tracklist.py # Searchable Master Tracklist HTML index generator
+├── scripts/Generate_Master_Tracklist.sh # Shell launcher for master tracklist index
+├── scripts/generate_tracklist_docs.py   # Styled HTML & printable vector PDF tracklist exporter
+├── scripts/export_chapters.py           # YouTube & SoundCloud chapter / timestamp exporter
+├── scripts/export_chapters.sh           # Shell launcher for chapter exporter
+├── scripts/identify_mix_tracks.py       # AcoustID / Chromaprint audio fingerprint track recognizer
+├── scripts/identify_mix_tracks.sh       # Shell launcher for audio fingerprinting
+├── scripts/export_rekordbox_playlist.py # DJ/CUE/M3U to Pioneer Rekordbox XML playlist exporter
+├── scripts/export_rekordbox_playlist.sh # Shell launcher for Rekordbox exporter
 ├── generate_dj_playlist_from_history.py # DJ history harmonic key sorter (1A-12B macOS)
 ├── generate_dj_playlist_from_history.sh # Shell launcher for DJ harmonic playlist generator
 │
-├── manage_playlists.py          # Custom playlist suite (.m3u8 / .xspf creator & dispatcher)
-├── manage_playlists.sh          # Shell launcher for custom playlists
-├── generate_archive_folder_playlists.py # Folder playlist generator (PLAYLISTS_GENERATED)
-├── generate_archive_folder_playlists.sh # Shell launcher for folder playlist generator
-├── merge_playlist_flac.sh       # Concat M3U playlist tracks to single FLAC master
+├── scripts/manage_playlists.py          # Custom playlist suite (.m3u8 / .xspf creator & dispatcher)
+├── scripts/manage_playlists.sh          # Shell launcher for custom playlists
+├── scripts/generate_archive_folder_playlists.py # Folder playlist generator (PLAYLISTS_GENERATED)
+├── scripts/generate_archive_folder_playlists.sh # Shell launcher for folder playlist generator
+├── scripts/merge_playlist_flac.sh       # Concat M3U playlist tracks to single FLAC master
 ├── top_5_tracks_manager.py      # Top 5 Pre-Selected Tracks listening manager
-├── manage_top_5_tracks.sh       # Shell launcher for Top 5 tracks manager
+├── scripts/manage_top_5_tracks.sh       # Shell launcher for Top 5 tracks manager
 │
-├── generate_spek.sh             # Acoustic spectrogram suite (Spek, SoX, Praat, Sonic Visualiser)
-├── generate_youtube_video.sh    # Hardware-accelerated 4K/1080p/720p YouTube video creator
+├── scripts/generate_spek.sh             # Acoustic spectrogram suite (Spek, SoX, Praat, Sonic Visualiser)
+├── scripts/generate_youtube_video.sh    # Hardware-accelerated 4K/1080p/720p YouTube video creator
 ├── generate_screencast_youtube_video.py # Screencast 1080p NVENC YouTube video & transition generator
-├── generate_youtube_short_promo.py # Vertical 1080x1920 YouTube Shorts promo synthesizer
-├── generate_youtube_short_promo.sh # Shell launcher for YouTube Shorts promo generator
-├── Make_SOF_Episode_From_PNG_FLAC_Output_MP4_4K_Video.sh # 4K NVENC YouTube video creator
-├── Make_SOF_Episode_From_PNG_FLAC_Output_MP4_1080p_Video.sh # 1080p Full HD video creator
-├── Make_SOF_Episode_From_PNG_FLAC_Output_MP4_720p_Video.sh # 720p HD video creator
-├── Make_SOF_Episode_From_MP4_Audio_Output_MP4_1080p_Video.sh # Looping MP4 video creator
-├── Cut_Video.sh                 # Precision start/end timestamp video cutter
-├── Split_Video_File.sh          # Precision YouTube MP4 video splitter
-├── Split_FLAC_File.sh           # Sample-accurate lossless FLAC audio splitter
-├── split_audio_file.sh          # Symlink to Split_FLAC_File.sh
+├── scripts/generate_youtube_short_promo.py # Vertical 1080x1920 YouTube Shorts promo synthesizer
+├── scripts/generate_youtube_short_promo.sh # Shell launcher for YouTube Shorts promo generator
+├── scripts/Make_SOF_Episode_From_PNG_FLAC_Output_MP4_4K_Video.sh # 4K NVENC YouTube video creator
+├── scripts/Make_SOF_Episode_From_PNG_FLAC_Output_MP4_1080p_Video.sh # 1080p Full HD video creator
+├── scripts/Make_SOF_Episode_From_PNG_FLAC_Output_MP4_720p_Video.sh # 720p HD video creator
+├── scripts/Make_SOF_Episode_From_MP4_Audio_Output_MP4_1080p_Video.sh # Looping MP4 video creator
+├── scripts/Cut_Video.sh                 # Precision start/end timestamp video cutter
+├── scripts/Split_Video_File.sh          # Precision YouTube MP4 video splitter
+├── scripts/Split_FLAC_File.sh           # Sample-accurate lossless FLAC audio splitter
+├── scripts/Split_FLAC_File.sh          # Symlink to Split_FLAC_File.sh
 │
-├── convert_cover_art.py         # Artwork format converter & <=1MB podcast byte targeter
-├── generate_ppm_cover.py        # Procedural Netpbm P6 binary PPM gradient cover art generator
-├── generate_ppm_cover.sh        # Shell launcher for PPM cover art generator
-├── sync_video_companion.py      # Synchronized mix-video companion playback daemon
-├── sync_video_companion.sh      # Shell launcher for video companion daemon
+├── scripts/convert_cover_art.py         # Artwork format converter & <=1MB podcast byte targeter
+├── scripts/generate_ppm_cover.py        # Procedural Netpbm P6 binary PPM gradient cover art generator
+├── scripts/generate_ppm_cover.sh        # Shell launcher for PPM cover art generator
+├── scripts/sync_video_companion.py      # Synchronized mix-video companion playback daemon
+├── scripts/sync_video_companion.sh      # Shell launcher for video companion daemon
 ├── align_mix_windows.py         # KDE KWin DBus & X11 desktop window geometry aligner
 │
-├── inspect_audio_studio.py      # Studio hardware (PipeWire/ALSA/MIDI) & DAW diagnostic inspector
-├── inspect_audio_studio.sh      # Shell launcher for studio inspector
+├── scripts/inspect_audio_studio.py      # Studio hardware (PipeWire/ALSA/MIDI) & DAW diagnostic inspector
+├── scripts/inspect_audio_studio.sh      # Shell launcher for studio inspector
 ├── inspect_playing_audio.py     # Technical audio stream specifications & codec inspector
 ├── inspect_playing_audio.sh     # Shell launcher for audio specification inspector
 ├── get_audio_interface.py       # Active default audio output device & buffer latency calculator
-├── view_tracklist_console.sh    # Borderless console tracklist viewer
+├── scripts/view_tracklist_console.sh    # Borderless console tracklist viewer
 ├── dj_monitor.py           # Cross-platform DJ live monitor & audio recording controller
-├── dj_monitor.sh           # Shell launcher for DJ monitor
-├── SOF_Live_Tracker.sh          # Live tracklist monitor (connecting to Strawberry & cliamp)
-├── SOF_Archive_Stats.sh         # Archive duration accumulator & statistics scanner
-├── MP_Monitor_Bash.sh           # Real-time system vitals & Bash command monitor
+├── scripts/dj_monitor.sh           # Shell launcher for DJ monitor
+├── scripts/SOF_Live_Tracker.sh          # Live tracklist monitor (connecting to Strawberry & cliamp)
+├── scripts/SOF_Archive_Stats.sh         # Archive duration accumulator & statistics scanner
+├── scripts/MP_Monitor_Bash.sh           # Real-time system vitals & Bash command monitor
 │
-├── publish_calendar_scheduler.py# Mix publishing calendar & syndication schedule engine
-├── publish_calendar_scheduler.sh# Shell launcher for publishing calendar
-├── send_promo_email.py          # Promotional & publisher outreach email system
-├── send_notification.sh         # Unified notification dispatcher (Desktop, Discord, Telegram, Pushover)
+├── scripts/publish_calendar_scheduler.py# Mix publishing calendar & syndication schedule engine
+├── scripts/publish_calendar_scheduler.sh# Shell launcher for publishing calendar
+├── scripts/send_promo_email.py          # Promotional & publisher outreach email system
+├── scripts/send_notification.sh         # Unified notification dispatcher (Desktop, Discord, Telegram, Pushover)
 ├── shop_music.sh                # Parallel music store quick-launcher (Beatport, Apple, Bandcamp)
 │
-├── manage_ollama.sh             # Ollama 32K CUDA server, models manager & Matrix voice chat (:11434)
-├── manage_harmony_agent.sh      # MP Harmony AI agent manager & voice bridge (:11435)
+├── scripts/manage_ollama.sh             # Ollama 32K CUDA server, models manager & Matrix voice chat (:11434)
+├── scripts/manage_harmony_agent.sh      # MP Harmony AI agent manager & voice bridge (:11435)
 ├── wan2gp.sh                    # WAN2GP AI Video & Infinite Talker server runner (Profiles 2 & 4.5)
 ├── wan2gp_tts_batch.py          # XTTS-v2 & Edge-TTS batch voice cloner & player (.txt -> .wav)
 ├── wan2gp_flux_batch.py         # Flux Klein 9B AI video batch generator
 ├── wan2gp_ltx_batch.py          # LTX Video 2B/13B AI video batch generator
 ├── clear-wan2gp-logs.sh         # WAN2GP AI generation log cleaner
-├── beszel.sh                    # Beszel server monitoring hub & hardware agent runner (:8090)
+├── scripts/beszel.sh                    # Beszel server monitoring hub & hardware agent runner (:8090)
 │
-├── Get_All_Drive_Space.sh       # Comprehensive drive space analyzer (mounted & unmounted)
-├── switch-to-plasma-wayland.sh  # Desktop session switcher to Plasma Wayland
-├── switch-to-plasma-x11.sh      # Desktop session switcher to Plasma X11
-├── close_allapps.sh             # Graceful desktop application closer (protects manager)
-├── manage_motd.py               # Dynamic System MOTD generator (live kernel, mixes & technical specs)
-├── update_system_motd.sh        # Shell launcher for dynamic system MOTD
-├── manage_installation_config.sh# Migration wizard, config backup/export/import & reinstall suite
+├── scripts/Get_All_Drive_Space.sh       # Comprehensive drive space analyzer (mounted & unmounted)
+├── scripts/switch-to-plasma-wayland.sh  # Desktop session switcher to Plasma Wayland
+├── scripts/switch-to-plasma-x11.sh      # Desktop session switcher to Plasma X11
+├── scripts/close_allapps.sh             # Graceful desktop application closer (protects manager)
+├── scripts/manage_motd.py               # Dynamic System MOTD generator (live kernel, mixes & technical specs)
+├── scripts/update_system_motd.sh        # Shell launcher for dynamic system MOTD
+├── scripts/manage_installation_config.sh# Migration wizard, config backup/export/import & reinstall suite
 ├── scripts/reinstall_mp_manager.sh  # Reinstall / factory reset helper (ask what to keep)
-├── update_manager.sh            # System updater & version checker (`mix-archive-manager update`)
-├── install.sh                   # Cross-platform automated environment installer (`--reinstall` resets config)
+├── scripts/update_manager.sh            # System updater & version checker (`mix-archive-manager update`)
+├── scripts/install.sh                   # Cross-platform automated environment installer (`--reinstall` resets config)
 │
 ├── bin/                         # Compiled binaries & CLI helpers (symlinked to ~/.local/bin)
 │   ├── cliamp                   # Custom retro terminal music player (v2.0.1)

@@ -109,9 +109,9 @@ class DropCollectionTests(unittest.TestCase):
                 self.assertIn(f"*{ext}", text)
 
     def test_only_the_audio_player_window_accepts_drops(self):
-        self.assertTrue(drop.host_accepts_audio_drops(["python3", str(ROOT / "MP_Audio_Player.py"), "--interactive"]))
+        self.assertTrue(drop.host_accepts_audio_drops(["python3", str(ROOT / "scripts" / "MP_Audio_Player.py"), "--interactive"]))
         self.assertTrue(drop.host_accepts_audio_drops([r"C:\MP\MP_Audio_Player.py"]))
-        self.assertFalse(drop.host_accepts_audio_drops(["bash", str(ROOT / "Mix_Archive_Manager.sh")]))
+        self.assertFalse(drop.host_accepts_audio_drops(["bash", str(ROOT / "scripts" / "Mix_Archive_Manager.sh")]))
         self.assertFalse(drop.host_accepts_audio_drops(["bash", str(ROOT / "scripts" / "view_tracklist_console.sh")]))
 
     def test_uncommon_audio_types_prefer_ffmpeg(self):

@@ -348,7 +348,7 @@ class TestSpanBackends(SpanSessionDirMixin):
         renderer.handle_span_key.assert_called_once_with(vulkan_vis.GLFW_KEY_F11)
 
     def test_cli_hides_the_internal_span_flags(self) -> None:
-        res = subprocess.run([sys.executable, str(ROOT_DIR / "MP_Liquid_Visualizer.py"), "--help"],
+        res = subprocess.run([sys.executable, str(ROOT_DIR / "scripts" / "MP_Liquid_Visualizer.py"), "--help"],
                              capture_output=True, text=True, timeout=60)
         self.assertEqual(res.returncode, 0)
         # Internal flags work but stay out of the public help output.

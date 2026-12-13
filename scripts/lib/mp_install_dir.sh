@@ -37,7 +37,10 @@ mp_resolve_dir() {
 # 0 when this directory holds the marker file.
 mp_install_dir_has() {
     local dir="$1" marker="${2:-Mix_Archive_Manager.sh}"
-    [ -n "$dir" ] && [ -d "$dir" ] && [ -f "$dir/$marker" ]
+    [ -n "$dir" ] && [ -d "$dir" ] || return 1
+    # scripts/ holds the programs. The install tree is the directory above it.
+    [ "$(basename "$dir")" = "scripts" ] && return 1
+    [ -f "$dir/$marker" ] || [ -f "$dir/scripts/$marker" ]
 }
 
 # Print the tree that holds the marker, walking up from a starting directory.

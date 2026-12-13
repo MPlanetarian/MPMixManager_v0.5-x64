@@ -593,7 +593,7 @@ def _visualizer_env(pid: int) -> dict:
 
 
 def _visualizer_entry() -> Optional[Path]:
-    for candidate in (ROOT / "MP_Liquid_Visualizer.py", SCRIPTS / "mp_liquid_visualizer_vulkan.py"):
+    for candidate in (ROOT / "scripts" / "MP_Liquid_Visualizer.py", SCRIPTS / "mp_liquid_visualizer_vulkan.py"):
         if candidate.is_file():
             return candidate
     return None
@@ -668,7 +668,7 @@ def _spawn(argv, env: Optional[dict] = None) -> bool:
 
 def launch_mp_gui() -> bool:
     """**G**: MP Gui, through the same launcher the desktop shortcut uses."""
-    launcher = ROOT / "MP_Gui.sh"
+    launcher = ROOT / "scripts" / "MP_Gui.sh"
     if not launcher.is_file():
         return False
     return _spawn(["bash", str(launcher)])
@@ -676,7 +676,7 @@ def launch_mp_gui() -> bool:
 
 def launch_mp_player() -> bool:
     """**L**: MP Liquid Player, in its own process."""
-    for candidate in (SCRIPTS / "launch_liquid_glass.sh", ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py"):
+    for candidate in (SCRIPTS / "launch_liquid_glass.sh", ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py"):
         if not candidate.is_file():
             continue
         if candidate.suffix == ".sh":
@@ -692,7 +692,7 @@ def launch_manager_konsole() -> bool:
     list is the same order the rest of the project uses, so M still does
     something on a desktop without Konsole.
     """
-    script = ROOT / "Mix_Archive_Manager.sh"
+    script = ROOT / "scripts" / "Mix_Archive_Manager.sh"
     if not script.is_file():
         return False
     terminals = (

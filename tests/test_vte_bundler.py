@@ -26,7 +26,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SCRIPT = BASE_DIR / "scripts" / "mp_vte_local.sh"
-INSTALL = BASE_DIR / "install.sh"
+INSTALL = BASE_DIR / "scripts" / "install.sh"
 LAUNCH = BASE_DIR / "scripts" / "launch_liquid_glass.sh"
 LOCAL_VTE = BASE_DIR / "scripts" / "local_vte.py"
 
@@ -133,7 +133,7 @@ class TestVteWiring(unittest.TestCase):
                       "a failed download should warn, not abort")
 
     def test_launchers_use_the_same_directory(self):
-        for path in (LAUNCH, BASE_DIR / "MP_Gui.sh"):
+        for path in (LAUNCH, BASE_DIR / "scripts" / "MP_Gui.sh"):
             self.assertTrue(path.is_file(), f"missing {path}")
             text = path.read_text(encoding="utf-8")
             self.assertIn("mp-liquid-glass", text,

@@ -115,12 +115,12 @@ class TestNoShippedSourceIsCorrupt(unittest.TestCase):
         ``MP_Liquid_Visualizer.py`` means a tray click that silently does
         nothing, which is exactly what the Windows 10 run reported.
         """
-        missing = [name for name in LAUNCH_TARGETS if not (ROOT / name).is_file()]
+        missing = [name for name in LAUNCH_TARGETS if not (ROOT / "scripts" / name).is_file()]
         self.assertEqual(missing, [], f"tray launch targets are missing: {missing}")
 
         python_targets = [n for n in LAUNCH_TARGETS if n.endswith(".py")]
         result = subprocess.run(
-            [sys.executable, "-m", "py_compile", *[str(ROOT / n) for n in python_targets]],
+            [sys.executable, "-m", "py_compile", *[str(ROOT / "scripts" / n) for n in python_targets]],
             capture_output=True,
             text=True,
             env=_compile_env(),
@@ -155,7 +155,7 @@ class TestNoShippedSourceIsCorrupt(unittest.TestCase):
                 break
         bash = bash or "bash"
         result = subprocess.run(
-            [bash, "-n", str(ROOT / "Mix_Archive_Manager.sh")],
+            [bash, "-n", str(ROOT / "scripts" / "Mix_Archive_Manager.sh")],
             capture_output=True,
             text=True,
         )

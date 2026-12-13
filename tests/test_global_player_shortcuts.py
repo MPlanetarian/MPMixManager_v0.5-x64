@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-PLAYER_PY = BASE_DIR / "MP_Audio_Player.py"
+PLAYER_PY = BASE_DIR / "scripts" / "MP_Audio_Player.py"
 
 class TestGlobalPlayerShortcuts(unittest.TestCase):
     def test_toggle_only_if_running_flag_logic(self):

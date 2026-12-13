@@ -1,1 +1,0 @@
-scripts/sync_video_companion.sh

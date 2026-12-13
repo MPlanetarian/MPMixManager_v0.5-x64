@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-MGR_SH = ROOT / "Mix_Archive_Manager.sh"
+MGR_SH = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 THEME_FILE = ROOT / "themes" / "Sensorium_MP_Mix_Manager.theme"
 
 RETIRED = (

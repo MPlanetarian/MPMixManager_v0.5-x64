@@ -279,7 +279,7 @@ class InkSurvivesThePostProcessorsTests(unittest.TestCase):
 
     def test_the_title_reaches_the_screen_after_both_passes(self):
         """End to end: the strings the renderer builds survive presentation."""
-        source = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertIn("now_playing_ink(self.visualizer.theme, is_lg)", source)
         # The full frame stores it in a local before the f-string. Liquid Glass
         # now forces that line white on every theme.
@@ -294,7 +294,7 @@ class EveryRenderSiteUsesTheHelperTests(unittest.TestCase):
         full-frame path with a narrow grid, so there are three call sites for
         four sizes (Full/Vertical share one, then Mini, then Micro).
         """
-        source = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertEqual(
             source.count("now_playing_ink(self.visualizer.theme, is_lg)"), 3,
             "Full's else-branch, Mini and Micro must all use the shared helper",
@@ -308,7 +308,7 @@ class EveryRenderSiteUsesTheHelperTests(unittest.TestCase):
                 )
 
     def test_no_frame_hard_codes_a_theme_ink_for_the_title(self):
-        source = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertNotIn(
             '{bold_s}{COLOR_NEON_PINK}♫  {tname}', source,
             "the full frame's title returned to the neon pink",

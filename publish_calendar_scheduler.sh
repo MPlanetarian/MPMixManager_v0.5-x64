@@ -1,1 +1,0 @@
-scripts/publish_calendar_scheduler.sh

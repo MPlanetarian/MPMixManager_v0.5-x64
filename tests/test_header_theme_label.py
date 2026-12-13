@@ -37,7 +37,7 @@ def _env() -> dict:
 def _render(theme: str, width: int = 116, cycle: bool = False, env: dict | None = None) -> str:
     step = "cycle_menu_theme" if cycle else ":"
     script = f"""
-    source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+    source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
     set_theme_colors {theme}
     {step}
     _TERM_COLS=160

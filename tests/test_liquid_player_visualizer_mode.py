@@ -15,6 +15,7 @@ BASE = Path(__file__).resolve().parent.parent
 SCRIPTS = BASE / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
+    sys.path.insert(0, str(SCRIPTS / "scripts"))
 
 import MP_Audio_Player as player
 import liquid_player_visualizer as vis
@@ -487,7 +488,7 @@ class LiquidPlayerVisualizerModeTests(unittest.TestCase):
             else:
                 os.environ["MP_VISUALIZER_MATCH_GUI"] = previous
         self.assertEqual(vis.linux_visualizer_match_window_size(tree), (680, 266))
-        gui = (BASE / "MP_Gui.sh").read_text(encoding="utf-8")
+        gui = (BASE / "scripts" / "MP_Gui.sh").read_text(encoding="utf-8")
         self.assertIn("MP_VISUALIZER_MATCH_GUI=1", gui)
         for name in ("MP_Audio_Player_Liquid_Glass_OpenGL.py", "MP_Audio_Player_Liquid_Glass.py"):
             host = (BASE / name).read_text(encoding="utf-8")
@@ -674,6 +675,7 @@ class LiquidPlayerVisualizerModeTests(unittest.TestCase):
         """
         if str(BASE) not in sys.path:
             sys.path.insert(0, str(BASE))
+            sys.path.insert(0, str(BASE / "scripts"))
         import MP_Audio_Player_Liquid_Glass_OpenGL as host_mod
         for mode in ("NORMAL", "MINI", "MICRO"):
             host = object.__new__(host_mod.GlassHost)
@@ -766,7 +768,7 @@ class LiquidPlayerVisualizerModeTests(unittest.TestCase):
             windowed = folder / "pythonw.exe"
             exe.write_bytes(b"")
             windowed.write_bytes(b"")
-            (folder / "MP_Liquid_Visualizer.py").write_text("", encoding="utf-8")
+            (folder / "scripts" / "MP_Liquid_Visualizer.py").write_text("", encoding="utf-8")
             with patch.object(player.sys, "executable", str(exe)), \
                  patch.object(player.sys, "platform", "win32"), \
                  patch.object(session.sys, "platform", "win32"), \

@@ -339,6 +339,7 @@ class TestMixerMountWiring(unittest.TestCase):
 
     def setUp(self):
         sys.path.insert(0, str(MIXER_DIR))
+        sys.path.insert(0, str(MIXER_DIR / "scripts"))
         import MP_Liquid_Mixer as app
         self.app = app
 

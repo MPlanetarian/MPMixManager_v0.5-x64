@@ -24,7 +24,7 @@ def _make_tree(root: Path, archive_dir: Optional[str]) -> Path:
     dest = tree / "bin" / "mix-archive-manager"
     dest.write_text(LAUNCHER.read_text(encoding="utf-8"), encoding="utf-8")
     dest.chmod(0o755)
-    (tree / "Mix_Archive_Manager.sh").write_text(
+    (tree / "scripts" / "Mix_Archive_Manager.sh").write_text(
         "#!/usr/bin/env bash\n"
         'echo "MANAGER STARTED pwd=$(pwd) args=$*"\n',
         encoding="utf-8",

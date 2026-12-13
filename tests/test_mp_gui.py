@@ -74,7 +74,7 @@ class TestMpGuiHelp(unittest.TestCase):
             env["HOME"] = tmp
             env["USERPROFILE"] = tmp
             res = subprocess.run(
-                [bash, str(ROOT / "MP_Gui.sh"), "--help"],
+                [bash, str(ROOT / "scripts" / "MP_Gui.sh"), "--help"],
                 cwd=str(ROOT),
                 capture_output=True,
                 text=True,
@@ -93,7 +93,7 @@ class TestMpGuiHelp(unittest.TestCase):
 
 class TestManagerMenu(unittest.TestCase):
     def test_option_36_launches_the_gui_without_moving_exit(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn(
             "36|MP Mix Manager GUI|(Liquid Glass window • MP Liquid Player interface • Retro Linux Memories and built-in themes)",
             text,
@@ -120,7 +120,7 @@ class TestManagerMenu(unittest.TestCase):
 
     def test_shell_parses(self):
         result = subprocess.run(
-            ["bash", "-n", str(ROOT / "Mix_Archive_Manager.sh")],
+            ["bash", "-n", str(ROOT / "scripts" / "Mix_Archive_Manager.sh")],
             capture_output=True,
             text=True,
         )
@@ -129,7 +129,7 @@ class TestManagerMenu(unittest.TestCase):
 
 class TestGuiThemeKey(unittest.TestCase):
     def test_c_cycles_the_same_theme_list_as_the_player(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = text.index("cycle_menu_theme() {")
         end = text.index("_sync_btop_theme()", start)
         fn = text[start:end]
@@ -167,7 +167,7 @@ cycle_menu_theme
         """Both C keys must walk one list, or the two windows drift apart."""
         import MP_Audio_Player as player
 
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = text.index("cycle_menu_theme() {")
         fn = text[start:text.index("_sync_btop_theme()", start)]
         listed = fn[fn.index("local -a _cycle=(") + len("local -a _cycle=("):]
@@ -184,10 +184,10 @@ cycle_menu_theme
 
 class TestGuiLauncher(unittest.TestCase):
     def test_manager_sh_opens_the_cli(self):
-        text = (ROOT / "manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "manager.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "Mix_Archive_Manager.sh" "$@"', text)
         result = subprocess.run(
-            ["bash", "-n", str(ROOT / "manager.sh")],
+            ["bash", "-n", str(ROOT / "scripts" / "manager.sh")],
             capture_output=True,
             text=True,
         )
@@ -203,7 +203,7 @@ class TestGuiLauncher(unittest.TestCase):
                                     f"{host} does not maximise MP Gui at both startup paths")
 
     def test_mp_gui_starts_the_manager_host(self):
-        path = ROOT / "MP_Gui.sh"
+        path = ROOT / "scripts" / "MP_Gui.sh"
         self.assertTrue(path.is_file())
         # Windows stat does not carry the Unix executable bit. bash still
         # runs the script; bash -n below is the check that matters here.
@@ -224,14 +224,14 @@ class TestGuiLauncher(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_darwin_gui_prefers_the_opengl_window_host(self):
-        text = (ROOT / "MP_Gui.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Gui.sh").read_text(encoding="utf-8")
         darwin = text.index('uname -s)" = "Darwin"')
         opengl = text.index("MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py", darwin)
         metal = text.index("MP_Audio_Player_Liquid_Glass_macOS.py", opengl)
         self.assertLess(opengl, metal)
         self.assertIn("Intel Macs are not supported", text[darwin:metal + 200])
         self.assertNotIn("! command -v wmctrl", text)
-        manager = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        manager = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = manager.index("launch_mp_gui_from_menu() {")
         fn = manager[start:manager.index("\nlaunch_mp_liquid_visualizer()", start)]
         self.assertIn("mp_gui_focus_if_open", fn)
@@ -243,7 +243,7 @@ class TestGuiLauncher(unittest.TestCase):
         self.assertIn("raise_macos_process()", opened)
         self.assertIn("raise_macos_process_detached()", opened)
         self.assertIn("mp_gui_raise_host", fn)
-        host = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(encoding="utf-8")
+        host = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(encoding="utf-8")
         self.assertIn("raise_macos_process_detached()", host)
 
     def test_detached_raise_uses_a_fresh_interpreter(self):
@@ -488,7 +488,7 @@ class TestGuiDoesNotBlockLiquidPlayer(unittest.TestCase):
             self.assertLess(opengl, metal)
 
     def test_g_on_the_menu_launches_mp_gui(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = text.index("CHAR:g|CHAR:G)")
         arm = text[start:text.index(";;", start)]
         self.assertIn("launch_mp_gui_from_menu", arm)
@@ -536,7 +536,7 @@ class TestGuiDoesNotBlockLiquidPlayer(unittest.TestCase):
         self.assertEqual(result.stdout.count("LAUNCH"), 1)
 
     def test_l_from_the_gui_opens_a_separate_player(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn('CHAR:l|CHAR:L)', text)
         self.assertIn("[lL]) launch_mp_audio_player_liquid_glass", text)
         self.assertIn('"${MP_GUI_SESSION:-0}" = "1"', text)
@@ -545,7 +545,7 @@ class TestGuiDoesNotBlockLiquidPlayer(unittest.TestCase):
 
 class TestGuiEscapeAndPlayerFocus(unittest.TestCase):
     def test_escape_on_the_main_menu_closes_only_the_gui(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn(
             'ESC) [ "${MP_GUI_SESSION:-0}" = "1" ] && exit_mix_manager ;;',
             text,
@@ -571,7 +571,7 @@ class TestGuiEscapeAndPlayerFocus(unittest.TestCase):
         self.assertEqual(result.stdout.splitlines(), ["EXIT", "DONE", "STAY"])
 
     def test_gui_launch_gives_the_player_mouse_focus(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn("MP_TAKE_MOUSE_FOCUS=1", text)
         self.assertIn("scripts/window_mouse_focus.py", text)
         start = text.index("# Inside MP Gui the manager is the VTE child.")

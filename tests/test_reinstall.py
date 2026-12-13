@@ -20,8 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HELPER = ROOT / "scripts" / "reinstall_mp_manager.sh"
-INSTALL = ROOT / "install.sh"
-MANAGER = ROOT / "Mix_Archive_Manager.sh"
+INSTALL = ROOT / "scripts" / "install.sh"
+MANAGER = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 MANAGE_CONFIG = ROOT / "scripts" / "manage_installation_config.sh"
 CLI = ROOT / "bin" / "mix-archive-manager"
 HELP = ROOT / "scripts" / "show_help.sh"
@@ -41,7 +41,7 @@ class ReinstallHarness(unittest.TestCase):
         self.data = self.tmp / "data"
         self.archive = self.tmp / "ARCHIVE"
         self.root.mkdir()
-        (self.root / "Mix_Archive_Manager.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+        (self.root / "scripts" / "Mix_Archive_Manager.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
         shutil.copy2(ROOT / "config.env.example", self.root / "config.env.example")
         (self.root / "config.env").write_text(
             'MIX_ARCHIVE_CONFIGURED="true"\n'

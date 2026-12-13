@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HELPER = ROOT / "scripts" / "mp_cli_font.sh"
-MANAGER = ROOT / "Mix_Archive_Manager.sh"
+MANAGER = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 
 class TestCliMonospaceFont(unittest.TestCase):

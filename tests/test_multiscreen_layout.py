@@ -27,7 +27,7 @@ from pathlib import Path
 from tests.mp_test_bash import BASH
 
 ROOT = Path(__file__).resolve().parent.parent
-MGR = ROOT / "Mix_Archive_Manager.sh"
+MGR = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
@@ -35,7 +35,7 @@ HARNESS = r"""
 
 cd "$ROOT"
 export OS_TYPE=linux UNAME_S=Linux TERM=xterm-256color
-source ./Mix_Archive_Manager.sh >/dev/null 2>&1
+source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1
 set_theme_colors dreamworlds
 
 # ---- synthetic display + window geometry ------------------------------------
@@ -369,7 +369,7 @@ class MultiScreenDetectionTest(unittest.TestCase):
 
     SCRIPT = r"""
 cd "$ROOT"
-source ./Mix_Archive_Manager.sh >/dev/null 2>&1
+source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1
 export OS_TYPE=linux UNAME_S=Linux
 cmd="$1"; shift
 case "$cmd" in
@@ -490,7 +490,7 @@ class MultiScreenFrameHeightTest(unittest.TestCase):
 
     SCRIPT = r"""
 cd "$ROOT"
-source ./Mix_Archive_Manager.sh >/dev/null 2>&1
+source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1
 export OS_TYPE=linux UNAME_S=Linux
 set_theme_colors dreamworlds
 # Lift the nested column helpers out of run_interactive_submenu. Only the
@@ -590,7 +590,7 @@ class MultiScreenWindowGeometryTest(unittest.TestCase):
     """
 
     def test_windowed_escape_skips_a_spanning_layout(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = text.index("ensure_manager_windowed() {")
         end = text.index("\n}", start)
         body = text[start:end]

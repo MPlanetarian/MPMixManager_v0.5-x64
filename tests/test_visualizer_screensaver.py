@@ -132,7 +132,7 @@ class TestScreensaverMode(unittest.TestCase):
 
     def test_cli_exposes_screensaver_flags(self):
         res = subprocess.run(
-            [sys.executable, str(ROOT_DIR / "MP_Liquid_Visualizer.py"), "--help"],
+            [sys.executable, str(ROOT_DIR / "scripts" / "MP_Liquid_Visualizer.py"), "--help"],
             capture_output=True, text=True, timeout=60,
         )
         self.assertEqual(res.returncode, 0)
@@ -241,7 +241,7 @@ class TestIdleSaverScript(unittest.TestCase):
         self.assertEqual(saver.saver_pool("dynamic_waves"), saver.DEFAULT_SAVER_PRESETS)
 
     def test_manager_uses_a_windows_autostart_helper(self):
-        text = (ROOT_DIR / "Mix_Archive_Manager.sh").read_text(
+        text = (ROOT_DIR / "scripts" / "Mix_Archive_Manager.sh").read_text(
             encoding="utf-8", errors="replace"
         )
         self.assertIn("windows_screensaver_autostart.ps1", text)

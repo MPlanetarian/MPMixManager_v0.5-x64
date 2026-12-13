@@ -360,7 +360,9 @@ while [ -h "$SCRIPT_SOURCE" ]; do
 done
 SCRIPT_DIR="$(cd -P "$(dirname "$SCRIPT_SOURCE")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-[ -f "$SCRIPT_DIR/MP_Audio_Player.py" ] && REPO_DIR="$SCRIPT_DIR"
+if [ -f "$SCRIPT_DIR/MP_Audio_Player.py" ] && [ "$(basename "$SCRIPT_DIR")" != "scripts" ]; then
+    REPO_DIR="$SCRIPT_DIR"
+fi
 
 # Exports always land in the MP Mix Manager folder the user is running from.
 if [ "$(basename "$SCRIPT_DIR")" = "scripts" ]; then
@@ -864,8 +866,11 @@ generate_or_open_spek() {
     echo -e "\n  ${BOLD}${YELLOW}⚡ Generating Spek spectrogram for $(basename "$audio_target")...${NC}"
 
     local generated_spek=""
-    if [ -f "$REPO_DIR/MP_Audio_Player.py" ] && command -v python3 >/dev/null 2>&1; then
-        generated_spek=$(python3 - "$REPO_DIR/MP_Audio_Player.py" "$audio_target" << 'PY' 2>/dev/null || true
+    local player_py="$REPO_DIR/MP_Audio_Player.py"
+    [ ! -f "$player_py" ] && player_py="$REPO_DIR/scripts/MP_Audio_Player.py"
+    [ ! -f "$player_py" ] && player_py="$SCRIPT_DIR/MP_Audio_Player.py"
+    if [ -f "$player_py" ] && command -v python3 >/dev/null 2>&1; then
+        generated_spek=$(python3 - "$player_py" "$audio_target" << 'PY' 2>/dev/null || true
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("mp_player", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)

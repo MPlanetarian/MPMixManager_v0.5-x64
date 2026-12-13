@@ -19,8 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HELPER = ROOT / "scripts" / "configure_traktor_tracklist.sh"
-INSTALLER = ROOT / "install.sh"
-INSTALLER_LINK = ROOT / "installer.sh"
+INSTALLER = ROOT / "scripts" / "install.sh"
+INSTALLER_LINK = ROOT / "scripts" / "install.sh"
 PROMPT = "Enable Traktor Tracklist Search and Create Features? [Y/n]"
 
 
@@ -122,7 +122,7 @@ class TestInstallerContract(unittest.TestCase):
         for path in (
             INSTALLER,
             HELPER,
-            ROOT / "Make_SOF_FLAC_CONVERSION.sh",
+            ROOT / "scripts" / "Make_SOF_FLAC_CONVERSION.sh",
             ROOT / "scripts" / "Make_SOF_FLAC_CONVERSION.sh",
             ROOT / "scripts" / "Check_Find_Tracklists.sh",
         ):
@@ -153,7 +153,7 @@ class TestInstallerContract(unittest.TestCase):
 
     def test_conversion_honours_the_switch_and_can_discover_a_folder(self):
         for path in (
-            ROOT / "Make_SOF_FLAC_CONVERSION.sh",
+            ROOT / "scripts" / "Make_SOF_FLAC_CONVERSION.sh",
             ROOT / "scripts" / "Make_SOF_FLAC_CONVERSION.sh",
         ):
             text = path.read_text(encoding="utf-8")

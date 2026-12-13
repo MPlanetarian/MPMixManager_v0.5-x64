@@ -302,7 +302,7 @@ class TestCrossPlatformKeyHandlingAndLaunchers(unittest.TestCase):
         self.assertNotIn("MP_VISUALIZER_COMPANION=1", sh)
 
     def test_mix_archive_manager_visualizer_cli_command(self):
-        mam_sh = ROOT / "Mix_Archive_Manager.sh"
+        mam_sh = ROOT / "scripts" / "Mix_Archive_Manager.sh"
         content = mam_sh.read_text(encoding="utf-8")
         self.assertIn("visualizer|--visualizer|vis|--vis", content)
         self.assertIn("launch_mp_liquid_visualizer", content)

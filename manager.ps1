@@ -267,7 +267,7 @@ try {
             # -p selects the 15pt profile (125% of the 12pt default).
             Install-MpMixManagerZoomProfile -AppDir $Dir
             if ($quiet) {
-                $wtArgs = "--title `"MP Mix Archive Manager`" -p `"MP Mix Archive Manager`" `"$Bash`" -c `"cd '$UnixDir' && ./Mix_Archive_Manager.sh`""
+                $wtArgs = "--title `"MP Mix Archive Manager`" -p `"MP Mix Archive Manager`" `"$Bash`" -c `"cd '$UnixDir' && ./scripts/Mix_Archive_Manager.sh`""
                 if ($fullscreen) { $wtArgs = "-F " + $wtArgs }
                 # -w -1 always opens a new Terminal *window*. Without it the
                 # windowing behaviour comes from settings.json, so on a machine
@@ -283,26 +283,26 @@ try {
                 # inheriting the windowingBehaviour setting, so the manager
                 # never shares its lifetime with an unrelated Terminal session.
                 if ($fullscreen) {
-                    & $Wt -w -1 -F --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+                    & $Wt -w -1 -F --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./scripts/Mix_Archive_Manager.sh"
                 } else {
-                    & $Wt -w -1 --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./Mix_Archive_Manager.sh"
+                    & $Wt -w -1 --title "MP Mix Archive Manager" -p "MP Mix Archive Manager" "$Bash" -c "cd '$UnixDir' && ./scripts/Mix_Archive_Manager.sh"
                 }
             }
         } elseif ($quiet) {
             if ($fullscreen) {
-                Start-Process -FilePath $Bash -WorkingDirectory $Dir -ArgumentList "`"$UnixDir/Mix_Archive_Manager.sh`"" -WindowStyle Maximized | Out-Null
+                Start-Process -FilePath $Bash -WorkingDirectory $Dir -ArgumentList "`"$UnixDir/scripts/Mix_Archive_Manager.sh`"" -WindowStyle Maximized | Out-Null
             } else {
-                Start-Process -FilePath $Bash -WorkingDirectory $Dir -ArgumentList "`"$UnixDir/Mix_Archive_Manager.sh`"" | Out-Null
+                Start-Process -FilePath $Bash -WorkingDirectory $Dir -ArgumentList "`"$UnixDir/scripts/Mix_Archive_Manager.sh`"" | Out-Null
             }
         } else {
-            & $Bash "$UnixDir/Mix_Archive_Manager.sh" @args
+            & $Bash "$UnixDir/scripts/Mix_Archive_Manager.sh" @args
         }
     } elseif (Get-Command wsl.exe -ErrorAction SilentlyContinue) {
         $WslDir = (wsl.exe wslpath -a $UnixDir).Trim()
         if ($quiet) {
-            Start-Process -FilePath "wsl.exe" -WorkingDirectory $Dir -ArgumentList "bash -c `"cd '$WslDir' && ./Mix_Archive_Manager.sh`"" | Out-Null
+            Start-Process -FilePath "wsl.exe" -WorkingDirectory $Dir -ArgumentList "bash -c `"cd '$WslDir' && ./scripts/Mix_Archive_Manager.sh`"" | Out-Null
         } else {
-            & wsl.exe bash -c "cd '$WslDir' && ./Mix_Archive_Manager.sh"
+            & wsl.exe bash -c "cd '$WslDir' && ./scripts/Mix_Archive_Manager.sh"
         }
     } else {
         $message = @"

@@ -13,7 +13,7 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "Mix_Archive_Manager.sh"
+SCRIPT = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 
 def _width(text: str) -> int:
@@ -131,7 +131,7 @@ PY
         self.assertEqual(_width(rows["EQ"]), 8)
 
     def test_player_writes_real_utf8_state(self):
-        text = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertIn("ensure_ascii=False", text)
 
 

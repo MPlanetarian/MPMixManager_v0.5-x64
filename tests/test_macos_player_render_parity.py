@@ -48,6 +48,7 @@ for _name in ("pty", "termios", "fcntl"):
 
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
+    sys.path.insert(0, str(BASE_DIR / "scripts"))
 
 
 def _load_host():
@@ -98,7 +99,7 @@ class TestMacosOverlayTextWeight(unittest.TestCase):
         self.assertGreater(_ink_pixels(twice), _ink_pixels(once) * 1.3)
 
         # The host must use the single-pass path.
-        source = (BASE_DIR / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(
+        source = (BASE_DIR / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(
             encoding="utf-8")
         block = source.split("def _draw_glyph", 1)[1].split("\n    def ", 1)[0]
         self.assertEqual(block.count("text("), 1,

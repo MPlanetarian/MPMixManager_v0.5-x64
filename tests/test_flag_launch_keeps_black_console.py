@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A flagged launch must not repaint the console with the saved theme.
 
-`./Mix_Archive_Manager.sh -v` prints one line and exits. It used to run
+`./scripts/Mix_Archive_Manager.sh -v` prints one line and exits. It used to run
 load_theme() first, so the window was tinted with the saved theme background
 (and, on Konsole, switched to the generated MP_Theme_* colour scheme) before
 the version line appeared. Only a plain launch — no arguments at all — owns the
@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
+MGR_SH = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 
 
 def _extract(function: str) -> str:

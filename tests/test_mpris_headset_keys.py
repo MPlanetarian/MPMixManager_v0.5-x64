@@ -225,7 +225,7 @@ class HeadsetKeyTests(unittest.TestCase):
 
 class WiringTests(unittest.TestCase):
     def test_the_daemon_publishes_headset_controls_after_the_track_loads(self):
-        text = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         start = text.index("PlayerIPCServer(engine).start()")
         window = text[start:start + 400]
         self.assertIn("engine.load_track", window)

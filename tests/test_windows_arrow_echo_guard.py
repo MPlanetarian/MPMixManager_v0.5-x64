@@ -27,10 +27,10 @@ from pathlib import Path
 from tests.mp_test_bash import BASH
 
 ROOT = Path(__file__).resolve().parent.parent
-MGR = ROOT / "Mix_Archive_Manager.sh"
+MGR = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 PREAMBLE = r"""
-source ./Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
+source ./scripts/Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
 _resize_pending() { return 1; }
 _gamepad_take() { return 1; }
 _NAV_WIN_CON=1

@@ -131,7 +131,7 @@ class TestClassify(unittest.TestCase):
         ignored = [
             proc(1, 0, "python3 /opt/scripts/mp_system_tray.py"),
             proc(2, 0, "nvim /opt/Mix_Archive_Manager.sh"),
-            proc(3, 0, "bash -c source ./Mix_Archive_Manager.sh"),
+            proc(3, 0, "bash -c source ./scripts/Mix_Archive_Manager.sh"),
             proc(4, 0, "grep Mix_Archive_Manager.sh"),
         ]
         for item in ignored:
@@ -439,7 +439,7 @@ class TestSingleton(unittest.TestCase):
 
 class TestHooks(unittest.TestCase):
     def test_each_app_starts_the_same_tray(self):
-        manager = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        manager = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         guard = manager.index('if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then')
         self.assertLess(manager.index("_ensure_mp_system_tray() {"), guard)
         self.assertIn("_ensure_mp_system_tray", manager[guard:])
@@ -474,7 +474,7 @@ class TestHooks(unittest.TestCase):
         self.assertIn("Start / Stop MP Audio Player (Web)", text)
 
     def test_the_installer_installs_and_starts_the_tray(self):
-        install = (ROOT / "install.sh").read_text(encoding="utf-8")
+        install = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
         self.assertIn("mp_system_tray.py", install)
         self.assertIn("--install", install)
         ensure = (ROOT / "scripts" / "mp_system_tray.sh").read_text(encoding="utf-8")
@@ -889,7 +889,7 @@ class TestTrayRescans(unittest.TestCase):
         self.assertIn('"--action-label", "mute-audio"', text)
 
     def test_the_manager_owns_the_archive_rescan(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn("_mp_rescan_archive_run() {", text)
         self.assertIn("--rescan-archive", text)
         # It must reuse the same cache invalidation and statistics as the menu.
@@ -1099,7 +1099,7 @@ class TestTrayMute(unittest.TestCase):
         """
         import subprocess
 
-        player = ROOT / "MP_Audio_Player.py"
+        player = ROOT / "scripts" / "MP_Audio_Player.py"
         source = player.read_text(encoding="utf-8")
         self.assertIn('(("--cmd",), dict(type=str))', source)
         self.assertIn('if res := send_ipc_command(args.cmd)', source)

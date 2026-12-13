@@ -21,6 +21,7 @@ from unittest.mock import patch
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(BASE_DIR / "scripts"))
 
 import MP_Audio_Player as player
 
@@ -60,7 +61,7 @@ class TestWindowsMouseToSgr(unittest.TestCase):
         self.assertIsNone(player.windows_mouse_to_sgr(3, 3, 2, 0))
 
     def test_input_loop_drains_mouse_records_before_getch(self):
-        text = (BASE_DIR / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        text = (BASE_DIR / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         start = text.index("def _input_loop(self):")
         body = text[start:text.index("\n    def _process_key(self, data: bytes):", start)]
         win = body[body.index('if sys.platform == "win32":'):]
@@ -70,7 +71,7 @@ class TestWindowsMouseToSgr(unittest.TestCase):
         self.assertLess(win.find("_win_restore_mouse_input(mouse)"), win.rfind("return"))
 
     def test_input_loop_prefers_the_glass_pointer_over_drained_records(self):
-        text = (BASE_DIR / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        text = (BASE_DIR / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         start = text.index("def _input_loop(self):")
         body = text[start:text.index("\n    def _process_key(self, data: bytes):", start)]
         win = body[body.index('if sys.platform == "win32":'):]

@@ -138,7 +138,7 @@ To verify that your physical buttons, encoders, and pitch sliders are sending si
 
 You can also run the monitor directly from the command line:
 ```bash
-./dj_s4_midi.sh --monitor
+./scripts/dj_s4_midi.sh --monitor
 ```
 
 ---

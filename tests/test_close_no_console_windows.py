@@ -64,7 +64,7 @@ class CloseNoConsoleWindowsTest(unittest.TestCase):
         )[0]
         self.assertIn("stdin=subprocess.DEVNULL", block)
 
-        host = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
+        host = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
             encoding="utf-8", errors="replace"
         )
         scan = host.split("def ensure_random_visualizer_started", 1)[1].split(

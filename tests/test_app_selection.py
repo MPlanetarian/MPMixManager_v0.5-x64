@@ -53,7 +53,7 @@ from install_desktop_shortcuts import (  # noqa: E402
     selected_names,
 )
 
-INSTALL = ROOT / "install.sh"
+INSTALL = ROOT / "scripts" / "install.sh"
 POWERSHELL = ROOT / "scripts" / "windows_user_integration.ps1"
 WINDOWS_TRAY = ROOT / "scripts" / "windows_tray.ps1"
 

@@ -79,7 +79,7 @@ class TestMacOSPlayerHostConfiguration(unittest.TestCase):
 
     def test_player_argv_modes(self):
         full_argv = player_argv(mode="full")
-        self.assertEqual(full_argv[-2:], [str(ROOT / "MP_Audio_Player.py"), "--interactive"])
+        self.assertEqual(full_argv[-2:], [str(ROOT / "scripts" / "MP_Audio_Player.py"), "--interactive"])
 
         mini_argv = player_argv(mode="mini")
         self.assertIn("--mini", mini_argv)
@@ -149,7 +149,7 @@ class TestLauncherIntegrations(unittest.TestCase):
         self.assertIn("Intel Macs are not supported", content)
 
     def test_mix_archive_manager_script(self):
-        content = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        content = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn('os_type" = "Darwin"', content)
         self.assertIn('arch_type" != "arm64"', content)
         self.assertIn("MP_Audio_Player_Liquid_Glass_macOS.py", content)
@@ -158,7 +158,7 @@ class TestLauncherIntegrations(unittest.TestCase):
 
     def test_cli_startup_does_not_open_the_liquid_player(self):
         """Loading the CLI must not open the MP Liquid player on macOS, Linux, or Windows."""
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = text.index("_open_startup_audio_windows() {")
         body = text[start:text.index("\n}\n", start)]
         self.assertNotIn("launch_mp_audio_player_liquid_glass", body)
@@ -236,7 +236,7 @@ class TestLauncherIntegrations(unittest.TestCase):
     def test_execution_on_linux_reports_apple_silicon_requirement(self):
         # When running the macOS player on Linux, it must gracefully exit 1 with an informative message
         result = subprocess.run(
-            [sys.executable, str(ROOT / "MP_Audio_Player_Liquid_Glass_macOS.py")],
+            [sys.executable, str(ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_macOS.py")],
             cwd=str(ROOT),
             capture_output=True,
             text=True,

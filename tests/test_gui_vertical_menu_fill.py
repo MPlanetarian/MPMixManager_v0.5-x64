@@ -34,7 +34,7 @@ from pathlib import Path
 from tests.mp_test_bash import BASH
 
 ROOT = Path(__file__).resolve().parent.parent
-MANAGER = ROOT / "Mix_Archive_Manager.sh"
+MANAGER = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b.")
 
@@ -151,7 +151,7 @@ def _run_menu(rows, cols, shape, menu=lambda: OPTIONS, timeout=90):
         )
 
     script = f'''
-source ./Mix_Archive_Manager.sh >/dev/null 2>&1
+source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1
 set_theme_colors dreamworlds
 MP_GUI_SESSION=1
 _TERM_COLS={cols}
@@ -320,7 +320,7 @@ class VerticalMenuHelperTest(unittest.TestCase):
         script = r"""
         export HOME="$TMPH"
         mkdir -p "$HOME/.config/mix-manager"
-        source ./Mix_Archive_Manager.sh >/dev/null 2>&1
+        source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1
         MP_GUI_SESSION=1
         printf 'VERTICAL\n' > "$HOME/.config/mix-manager/gui_window_shape.$$"
         if _mp_gui_vertical_menu; then printf 'vertical\n'; else printf 'other\n'; fi

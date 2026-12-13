@@ -19,6 +19,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS = BASE_DIR / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS / "scripts"))
 
 import mp_raspberry_pi as pi  # noqa: E402
 
@@ -353,9 +354,9 @@ class TestRaspberryPiPackaging(unittest.TestCase):
         (cls.src / "scripts").mkdir(parents=True)
         (cls.src / "assets").mkdir()
         (cls.src / "VERSION").write_text("0.5.3 Stable (Sensorium Interface)\n")
-        (cls.src / "Mix_Archive_Manager.sh").write_text("#!/usr/bin/env bash\necho manager\n")
-        (cls.src / "manager.sh").write_text("#!/usr/bin/env bash\necho manager\n")
-        (cls.src / "MP_Gui.sh").write_text("#!/usr/bin/env bash\necho gui\n")
+        (cls.src / "scripts" / "Mix_Archive_Manager.sh").write_text("#!/usr/bin/env bash\necho manager\n")
+        (cls.src / "scripts" / "manager.sh").write_text("#!/usr/bin/env bash\necho manager\n")
+        (cls.src / "scripts" / "MP_Gui.sh").write_text("#!/usr/bin/env bash\necho gui\n")
         (cls.src / "LICENSE").write_text("MIT\n")
         (cls.src / "config.env").write_text("SECRET_TOKEN=do-not-ship\n")
         (cls.src / "assets" / "mp_liquid_glass_icon.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 32)

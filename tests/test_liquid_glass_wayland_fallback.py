@@ -10,6 +10,7 @@ from unittest.mock import patch
 BASE = Path(__file__).resolve().parent.parent
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
+    sys.path.insert(0, str(BASE / "scripts"))
 
 import MP_Audio_Player_Liquid_Glass as glass  # noqa: E402
 

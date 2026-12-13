@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 for _p in (ROOT, ROOT / "scripts"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
+        sys.path.insert(0, str(_p / "scripts"))
 
 import mp_liquid_visualizer_vulkan as vis
 import pid_stream
@@ -79,7 +80,7 @@ class TestPresetRegistration(unittest.TestCase):
 
     def test_both_appear_in_list_presets(self):
         res = subprocess.run(
-            [sys.executable, str(ROOT / "MP_Liquid_Visualizer.py"), "--list-presets"],
+            [sys.executable, str(ROOT / "scripts" / "MP_Liquid_Visualizer.py"), "--list-presets"],
             capture_output=True, text=True, timeout=60,
         )
         self.assertEqual(res.returncode, 0, res.stderr)
@@ -442,7 +443,7 @@ class TestSaverDefaults(unittest.TestCase):
 
     def test_visualizer_cli_accepts_saver_presets(self):
         res = subprocess.run(
-            [sys.executable, str(ROOT / "MP_Liquid_Visualizer.py"), "--help"],
+            [sys.executable, str(ROOT / "scripts" / "MP_Liquid_Visualizer.py"), "--help"],
             capture_output=True, text=True, timeout=60,
         )
         self.assertEqual(res.returncode, 0)
@@ -745,7 +746,7 @@ class TestPixelReduction(unittest.TestCase):
         self.assertAlmostEqual(vis.SAVER_PIXEL_SCALE, 0.80)
 
     def test_console_river_skips_one_column_in_five(self):
-        src = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        src = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertIn("SOF_CELL_BUDGET = 0.80", src)
         self.assertIn("skip_mod = 5", src)
 

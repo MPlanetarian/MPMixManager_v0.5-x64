@@ -14,6 +14,7 @@ BASE = Path(__file__).resolve().parent.parent
 for path in (BASE, BASE / "scripts"):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
+        sys.path.insert(0, str(path / "scripts"))
 
 import liquid_visualizer_session as session  # noqa: E402
 from scripts import mp_liquid_visualizer_vulkan as vis  # noqa: E402
@@ -133,7 +134,7 @@ class LauncherCapTests(unittest.TestCase):
                     popen.call_args[1]["env"]["MP_VISUALIZER_CASCADE_INDEX"], "3")
 
     def test_every_launcher_names_the_cap(self):
-        mgr = (BASE / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        mgr = (BASE / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = mgr.index("launch_mp_liquid_visualizer() {")
         fn = mgr[start:mgr.index("\n}\n", start)]
         self.assertIn("-ge 16", fn)

@@ -1,1 +1,0 @@
-scripts/get_planets.py

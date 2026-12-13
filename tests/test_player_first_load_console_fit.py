@@ -83,7 +83,7 @@ class FrameClearTests(unittest.TestCase):
         self.assertIn("\033[2J", changed.getvalue())
 
     def test_the_live_loop_owns_console_fitting(self):
-        source = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertIn("self._fit_console = True", source)
         self.assertIn("getattr(self, \"_fit_console\", False)", source)
         self.assertIn("and _win_fit_frame_console(w, h)", source)
@@ -92,7 +92,7 @@ class FrameClearTests(unittest.TestCase):
 
 class ManagerLaunchTests(unittest.TestCase):
     def test_the_manager_passes_its_painted_grid(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = text.index("_run_mp_audio_player() {")
         body = text[start:text.index("\n}", start) + 2]
         self.assertIn("update_terminal_geometry 1", body)
@@ -101,7 +101,7 @@ class ManagerLaunchTests(unittest.TestCase):
         self.assertIn('"${grid_env[@]}"', body)
 
     def test_the_manager_prewarms_the_archive_before_option_1(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = text.index("_prewarm_mix_archive_cache() {")
         body = text[start:text.index("\n}", start) + 2]
         self.assertIn("--list-mixes", body)

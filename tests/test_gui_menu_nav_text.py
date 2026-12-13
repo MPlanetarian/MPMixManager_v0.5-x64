@@ -14,8 +14,9 @@ import unittest
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
+MGR_SH = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(BASE_DIR / "scripts"))
 
 import MP_Audio_Player as player  # noqa: E402
 

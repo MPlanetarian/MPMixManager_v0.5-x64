@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 for _path in (ROOT, ROOT / "scripts"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
+        sys.path.insert(0, str(_path / "scripts"))
 
 import mp_metal_shader
 import mp_liquid_visualizer_metal

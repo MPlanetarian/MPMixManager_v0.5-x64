@@ -52,6 +52,7 @@ HAVE_FFPROBE = shutil.which("ffprobe") is not None
 
 # The module under test, for the server-side cases below.
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS / "scripts"))
 try:
     import mix_web_companion as mwc  # noqa: E402
 except Exception:  # pragma: no cover - only if a dependency is missing
@@ -92,6 +93,7 @@ except Exception:  # pragma: no cover - optional dependency
 
 
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS / "scripts"))
 
 
 def free_port() -> int:

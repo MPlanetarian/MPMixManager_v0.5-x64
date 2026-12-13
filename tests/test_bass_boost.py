@@ -31,10 +31,11 @@ import numpy as np
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(BASE_DIR / "scripts"))
 
 import MP_Audio_Player as player
 
-PLAYER_PY = BASE_DIR / "MP_Audio_Player.py"
+PLAYER_PY = BASE_DIR / "scripts" / "MP_Audio_Player.py"
 ANSI = re.compile(r"\x1b\[[0-9;?<>=]*[A-Za-z~]")
 
 

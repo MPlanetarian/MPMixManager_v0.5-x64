@@ -19,7 +19,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MGR_SH = ROOT / "Mix_Archive_Manager.sh"
+MGR_SH = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 # Enough of the manager to exercise the invalidation path on its own.
 THEME_FUNCS = r"""

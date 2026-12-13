@@ -20,6 +20,7 @@ from unittest.mock import patch
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MIXER_DIR = PROJECT_ROOT / "MP_Liquid_Mixer"
 sys.path.insert(0, str(MIXER_DIR))
+sys.path.insert(0, str(MIXER_DIR / "scripts"))
 
 import mixer_recording  # noqa: E402
 import mixer_settings  # noqa: E402

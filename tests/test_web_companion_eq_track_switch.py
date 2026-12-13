@@ -22,6 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS))
+sys.path.insert(0, str(TESTS / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import test_web_companion_engage_audio as harness  # noqa: E402

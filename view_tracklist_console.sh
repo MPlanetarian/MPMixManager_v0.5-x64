@@ -1,1 +1,0 @@
-scripts/view_tracklist_console.sh

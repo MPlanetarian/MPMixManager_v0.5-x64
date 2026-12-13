@@ -103,7 +103,11 @@ class PlayAnythingTests(unittest.TestCase):
     def test_manager_root_is_resolved_from_the_real_install(self):
         root = self.agent.get_mp_manager_root()
         self.assertTrue(root, "the manager root must be discoverable")
-        self.assertTrue((Path(root) / "MP_Audio_Player.py").is_file())
+        found = Path(root)
+        self.assertTrue(
+            (found / "scripts" / "MP_Audio_Player.py").is_file()
+            or (found / "MP_Audio_Player.py").is_file()
+        )
 
     def test_env_override_wins(self):
         with patch.dict("os.environ", {"MP_MIX_MANAGER_DIR": str(ROOT)}):

@@ -124,7 +124,7 @@ class TestLiquidVisualizerAndFontCustomization(unittest.TestCase):
         """Verify MP Audio Player user-facing strings refer to MP Liquid Visualizer."""
         # Check CLI help output
         import subprocess
-        res = subprocess.run([sys.executable, str(ROOT / "MP_Audio_Player.py"), "--help"], capture_output=True, text=True)
+        res = subprocess.run([sys.executable, str(ROOT / "scripts" / "MP_Audio_Player.py"), "--help"], capture_output=True, text=True)
         help_text = res.stdout
         self.assertIn("MP Liquid Visualizer", help_text)
         self.assertNotIn("MP_Liquid_Visualizer 3D Vulkan Visualizer", help_text)

@@ -566,7 +566,7 @@ harmony_launch_agent() {
         harmony_say "  It is a separate project, expected at ${HARMONY_DIR}."
         harmony_say "  Install it from the manager tree:"
         harmony_say "    ${BOLD}scripts/install_harmony_agent.sh install${NC}"
-        harmony_say "  Or re-run ${BOLD}./install.sh${NC} and accept the optional agent."
+        harmony_say "  Or re-run ${BOLD}./scripts/install.sh${NC} and accept the optional agent."
         return 1
     fi
     harmony_say ""
@@ -646,7 +646,7 @@ harmony_main() {
         # Windows path such as X:\... would turn "\n" into a newline.
         printf '  It is an optional, separate project expected at %s.\n' "$HARMONY_DIR"
         harmony_say "  Install it with: ${BOLD}scripts/install_harmony_agent.sh install${NC}"
-        harmony_say "  Or re-run ${BOLD}./install.sh${NC} and accept the optional agent."
+        harmony_say "  Or re-run ${BOLD}./scripts/install.sh${NC} and accept the optional agent."
         harmony_say "  The rest of MP Mix Manager is unaffected."
         harmony_wait_enter
         return 6

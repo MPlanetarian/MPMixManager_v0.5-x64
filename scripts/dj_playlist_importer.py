@@ -895,7 +895,7 @@ def launch_generated_playlist(row: Dict[str, Any]) -> bool:
         if not tracks:
             print(f"{RED}✖ No playable files remain.{NC}")
             return False
-    player = APP_DIR / "MP_Audio_Player.py"
+    player = APP_DIR / "scripts" / "MP_Audio_Player.py"
     if not player.is_file():
         player = APP_DIR / "scripts" / "MP_Audio_Player.py"
     if not player.is_file():

@@ -226,13 +226,13 @@ class TestHostsCloseFirstThenPlayIt(unittest.TestCase):
 
     def test_the_macos_glass_host_tears_down_before_the_movie(self):
         """The macOS host tears down inline, so the order is in its finally."""
-        text = (ROOT / "MP_Audio_Player_Liquid_Glass_macOS.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_macOS.py").read_text(encoding="utf-8")
         fn = text.split("def _close_then_exit_video", 1)[1].split("\n    def ", 1)[0]
         self.assertIn("video.start()", fn)
         self.assertLess(fn.index("self.close("), fn.index("video.start()"))
 
     def test_the_macos_opengl_host_tears_down_before_the_movie(self):
-        text = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(encoding="utf-8")
         body = text.split("finally:", 1)[1].split("_play_exit_video_after_close()", 1)[0]
         # Teardown is complete, including the renderer, before the movie runs.
         self.assertIn("self.renderer.close()", body)
@@ -499,7 +499,7 @@ class TestClosingLiquidPlayerLeavesTheManagersMix(unittest.TestCase):
             70, 4,
             'WindowsTerminal.exe --title "MP Mix Archive Manager" '
             '"C:\\Program Files\\Git\\bin\\bash.exe" -c '
-            '"cd \'/x/MPMixManager_v0.5-x64\' && ./Mix_Archive_Manager.sh"',
+            '"cd \'/x/MPMixManager_v0.5-x64\' && ./scripts/Mix_Archive_Manager.sh"',
         ))
         self.assertTrue(self._open(rows, host))
 

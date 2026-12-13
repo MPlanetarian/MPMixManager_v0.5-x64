@@ -27,7 +27,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "Mix_Archive_Manager.sh"
+SCRIPT = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 HELPER = ROOT / "scripts" / "gamepad_bridge.py"
 sys.path.insert(0, str(ROOT / "scripts"))
 

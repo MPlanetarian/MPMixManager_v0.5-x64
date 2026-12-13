@@ -16,6 +16,7 @@ import numpy as np
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(BASE_DIR / "scripts"))
 
 import MP_Audio_Player
 from MP_Audio_Player import EqualizerVisualizer, TerminalPlayerUI, PLAYLIST_ACTIVE_MARK, _use_limited_console_glyphs
@@ -118,7 +119,7 @@ class TestNeonPrismPlaylistGlyphs(unittest.TestCase):
             )
 
     def test_visible_size_reads_the_window_rect(self):
-        source = (BASE_DIR / "MP_Audio_Player.py").read_text(
+        source = (BASE_DIR / "scripts" / "MP_Audio_Player.py").read_text(
             encoding="utf-8", errors="replace"
         )
         block = source.split("def _win_visible_size", 1)[1].split("\ndef ", 1)[0]

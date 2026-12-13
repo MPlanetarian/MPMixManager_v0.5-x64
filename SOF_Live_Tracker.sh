@@ -1,1 +1,0 @@
-scripts/SOF_Live_Tracker.sh

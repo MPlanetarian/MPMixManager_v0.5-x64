@@ -98,7 +98,7 @@ class TestManagerExitStopsAudioPlayer(unittest.TestCase):
 
     def test_traps_installed_on_main_entrypoint(self):
         """Verify trap on EXIT INT TERM HUP is declared at main entrypoint of Mix_Archive_Manager.sh."""
-        with open(BASE_DIR / "Mix_Archive_Manager.sh", "r", encoding="utf-8") as f:
+        with open(BASE_DIR / "scripts" / "Mix_Archive_Manager.sh", "r", encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn("trap '_cleanup_mix_manager_exit' EXIT INT TERM HUP", content)

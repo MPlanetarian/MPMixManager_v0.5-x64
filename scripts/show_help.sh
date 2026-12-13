@@ -66,7 +66,7 @@ ${DIM}Comprehensive DJ Mix Ingestion, Transcoding, Playback, Video & Archive Sui
 
 ${BOLD}USAGE:${NC}
   ${CYAN}mix-archive-manager${NC} [${GREEN}OPTIONS${NC}] [${YELLOW}COMMAND${NC} | ${YELLOW}OPTION_NUMBER${NC}]
-  ${CYAN}./Mix_Archive_Manager.sh${NC} [${GREEN}OPTIONS${NC}] [${YELLOW}COMMAND${NC} | ${YELLOW}OPTION_NUMBER${NC}]
+  ${CYAN}./scripts/Mix_Archive_Manager.sh${NC} [${GREEN}OPTIONS${NC}] [${YELLOW}COMMAND${NC} | ${YELLOW}OPTION_NUMBER${NC}]
 
 ${BOLD}DESCRIPTION:${NC}
   When executed without arguments, launches the interactive full-screen terminal
@@ -193,7 +193,7 @@ ${BOLD}AVAILABLE MENU OPTIONS (INTERACTIVE & DIRECT SHORTCUTS):${NC}
        Themes (including Retro Linux Memories), config backup, Bash CLI, updater, reboot.
        Press C on the main menu to cycle themes.
   ${BOLD}${CYAN}36${NC}   ${BOLD}MP Mix Manager GUI${NC}
-       Same Liquid Glass manager as the MP row. Press G on the main menu. Also: gui, mp-gui, MP_Gui, ./MP_Gui.sh.
+       Same Liquid Glass manager as the MP row. Press G on the main menu. Also: gui, mp-gui, MP_Gui, ./scripts/MP_Gui.sh.
   ${BOLD}${CYAN}37${NC}   ${BOLD}Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)${NC}
        Linux only. This row is hidden on macOS, Windows, and FreeBSD.
        Runs scripts/MP_Desktop_CLI_Switch.sh. From Plasma it leaves the desktop for tty1

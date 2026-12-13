@@ -125,7 +125,7 @@ class TestXttsStaysOff(unittest.TestCase):
     def test_nothing_auto_starts_xtts(self):
         root = Path(__file__).resolve().parent.parent
         offenders = []
-        for path in list(root.glob("scripts/*.sh")) + [root / "install.sh"]:
+        for path in list(root.glob("scripts/*.sh")) + [root / "scripts" / "install.sh"]:
             if not path.is_file():
                 continue
             for line in path.read_text(encoding="utf-8", errors="replace").splitlines():

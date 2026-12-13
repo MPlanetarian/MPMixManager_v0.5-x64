@@ -228,7 +228,7 @@ class TestPlaybackResume(unittest.TestCase):
 
     def test_play_audio_file_realpath_fallback_is_a_shell_or(self):
         """The path fallback must be a shell OR. A literal vert{} string launches a second daemon."""
-        text = (BASE_DIR / "Mix_Archive_Manager.sh").read_text(encoding="utf-8", errors="replace")
+        text = (BASE_DIR / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8", errors="replace")
         self.assertIn('file="$(realpath "$file" 2>/dev/null || echo "$file")"', text)
         self.assertNotIn("vert{}", text)
 

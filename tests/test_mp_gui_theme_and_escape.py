@@ -7,9 +7,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MGR = ROOT / "Mix_Archive_Manager.sh"
-OPENGL = ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py"
-VULKAN = ROOT / "MP_Audio_Player_Liquid_Glass.py"
+MGR = ROOT / "scripts" / "Mix_Archive_Manager.sh"
+OPENGL = ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py"
+VULKAN = ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass.py"
 
 
 class GlassColourKeyTests(unittest.TestCase):

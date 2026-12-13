@@ -1,1 +1,0 @@
-scripts/send_notification.sh

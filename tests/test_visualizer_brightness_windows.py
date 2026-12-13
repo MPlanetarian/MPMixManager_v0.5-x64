@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 for _p in (ROOT, ROOT / "scripts"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
+        sys.path.insert(0, str(_p / "scripts"))
 
 import liquid_glass_opengl
 import liquid_visualizer_session as session

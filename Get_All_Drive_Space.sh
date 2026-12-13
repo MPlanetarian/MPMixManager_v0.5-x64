@@ -1,1 +1,0 @@
-scripts/Get_All_Drive_Space.sh

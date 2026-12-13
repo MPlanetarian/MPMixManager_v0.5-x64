@@ -14,7 +14,7 @@ from pathlib import Path
 
 REPO_DIR = Path(__file__).resolve().parent.parent
 SCRIPT_DIR = REPO_DIR / "scripts"
-MANAGER_SCRIPT = REPO_DIR / "Mix_Archive_Manager.sh"
+MANAGER_SCRIPT = REPO_DIR / "scripts" / "Mix_Archive_Manager.sh"
 EXTRACT_SCRIPT = SCRIPT_DIR / "extract_dj_history_range.py"
 
 

@@ -23,11 +23,11 @@ from pathlib import Path
 from tests.mp_test_bash import BASH
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MGR = BASE_DIR / "Mix_Archive_Manager.sh"
+MGR = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 
 # Load the shell file without starting the interactive manager loop. Every
 # function the file defines must be available afterwards.
-PRELUDE = "source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true\n"
+PRELUDE = "source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true\n"
 
 
 def bash(script, timeout=120, shell=None):

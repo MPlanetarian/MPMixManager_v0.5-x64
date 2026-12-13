@@ -14,12 +14,16 @@ while [ -h "$_RESOLVED_SRC" ]; do
 done
 SCRIPT_DIR="$(cd -P "$(dirname "$_RESOLVED_SRC")" >/dev/null 2>&1 && pwd)"
 BASE_DIR="$(dirname "$SCRIPT_DIR")"
-[ ! -f "$BASE_DIR/MP_Audio_Player_Liquid_Glass_OpenGL.py" ] && [ ! -f "$BASE_DIR/MP_Audio_Player_Liquid_Glass.py" ] && BASE_DIR="$SCRIPT_DIR"
+if [ ! -f "$BASE_DIR/MP_Audio_Player_Liquid_Glass_OpenGL.py" ] && [ ! -f "$BASE_DIR/MP_Audio_Player_Liquid_Glass.py" ] \
+   && [ ! -f "$BASE_DIR/scripts/MP_Audio_Player_Liquid_Glass_OpenGL.py" ] && [ ! -f "$BASE_DIR/scripts/MP_Audio_Player_Liquid_Glass.py" ]; then
+    BASE_DIR="$SCRIPT_DIR"
+fi
 
 # Fallback candidate search when script is copied to ~/.local/bin/launch-liquid-glass.
 # Resolve the install tree by looking for the player, so no user name or
 # version-numbered directory is baked in here.
-if [ ! -f "$BASE_DIR/MP_Audio_Player_Liquid_Glass_OpenGL.py" ] && [ ! -f "$BASE_DIR/MP_Audio_Player_Liquid_Glass.py" ]; then
+if [ ! -f "$BASE_DIR/MP_Audio_Player_Liquid_Glass_OpenGL.py" ] && [ ! -f "$BASE_DIR/MP_Audio_Player_Liquid_Glass.py" ] \
+   && [ ! -f "$BASE_DIR/scripts/MP_Audio_Player_Liquid_Glass_OpenGL.py" ] && [ ! -f "$BASE_DIR/scripts/MP_Audio_Player_Liquid_Glass.py" ]; then
     for _lib in \
         "$SCRIPT_DIR/lib/mp_install_dir.sh" \
         "$SCRIPT_DIR/scripts/lib/mp_install_dir.sh" \

@@ -232,7 +232,7 @@ class TestDynamicRainbowLiquidGlass(unittest.TestCase):
 
     def test_manager_themes_menu_includes_the_rainbow_row(self):
         """Verify Mix_Archive_Manager.sh includes the Dynamic Liquid Glass row."""
-        mgr_sh = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        mgr_sh = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn("10|Dynamic Liquid Glass [Rainbow Colours] [Default] (New)", mgr_sh)
         self.assertIn("dynamic_rainbow_liquid_glass", mgr_sh)
 
@@ -299,7 +299,7 @@ class TestCliPlayerAnimatesTheRainbowTheme(unittest.TestCase):
 
     def test_playlist_rows_repaint_instead_of_hitting_the_cache(self):
         """A cached selected/playing row would freeze the animated ink."""
-        text = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertIn("bar_tick = round(self.visualizer.frame_time(), 1)", text)
         self.assertIn("bar_tick if (in_sel or act) else None", text)
 
@@ -365,7 +365,7 @@ class TestManagerAnimatesTheRainbowTheme(unittest.TestCase):
     def _bash(self, body: str) -> str:
         script = f"""
 set -e
-mgr="{ROOT / "Mix_Archive_Manager.sh"}"
+mgr="{ROOT / "scripts" / "Mix_Archive_Manager.sh"}"
 eval "$(awk '/^_rainbow_split\\(\\)/{{f=1}} f{{print}} /^# --- end dynamic rainbow cycle ---/{{exit}}' "$mgr")"
 eval "$(awk '/^set_theme_colors\\(\\)/{{f=1}} f{{print}} f&&/^}}/{{exit}}' "$mgr")"
 eval "$(sed -n '/^highlight_menu_line() {{/,/^}}/p' "$mgr")"
@@ -423,7 +423,7 @@ printf '%s|%s;%s;%s|%s\n' "${_RAINBOW_ARMED:-0}" "$MENU_INK_R" "$MENU_INK_G" "$M
         self.assertEqual(second[2], "0")
 
     def test_the_open_menu_rebuilds_when_the_second_changes(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         loop = text.split("while true; do ", 1)[1].split("; update_terminal_geometry", 1)[0]
         self.assertTrue(loop.startswith("_rainbow_tick_menu;"), loop)
         body = text.split("_rainbow_tick_menu() {", 1)[1].split("\n}", 1)[0]

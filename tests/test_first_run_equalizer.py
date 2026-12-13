@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(BASE_DIR / "scripts"))
 
 import MP_Audio_Player
 from scripts.liquid_glass_reward import setup_first_run_equalizer
@@ -78,7 +79,7 @@ class TestFirstRunEqualizer(unittest.TestCase):
             bands_f.write_text(json.dumps([4.0, 5.0, 2.0, -1.5, 0.0, 1.5, 2.5, 3.5, 4.0, 3.0]), encoding="utf-8")
 
             res = subprocess.run(
-                [sys.executable, str(BASE_DIR / "MP_Audio_Player.py"), "--reset-eq"],
+                [sys.executable, str(BASE_DIR / "scripts" / "MP_Audio_Player.py"), "--reset-eq"],
                 env={**dict(subprocess.os.environ), "HOME": env_tmp},
                 capture_output=True,
                 text=True,
@@ -114,7 +115,7 @@ class TestFirstRunEqualizer(unittest.TestCase):
 
     def test_mix_archive_manager_has_ensure_first_run_equalizer(self):
         """Verifies Mix_Archive_Manager.sh defines ensure_first_run_equalizer and calls it at startup."""
-        mgr_sh = BASE_DIR / "Mix_Archive_Manager.sh"
+        mgr_sh = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
         self.assertTrue(mgr_sh.is_file())
         content = mgr_sh.read_text(encoding="utf-8")
 

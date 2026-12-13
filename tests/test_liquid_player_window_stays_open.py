@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 from MP_Audio_Player_Liquid_Glass_OpenGL import player_argv  # noqa: E402
 
@@ -144,7 +145,7 @@ class TestLiquidPlayerStaysOpen(unittest.TestCase):
         self.assertEqual(forwarded, ["--play", "/mixes/resume.flac", "--seek-to", "88.5", "--music-mode"])
 
     def test_manager_launch_passes_play_to_liquid_glass(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn('[ -n "$audio_file" ] && py_args=("--play" "$audio_file")', text)
         self.assertIn('py_args+=(--seek-to "$seek_pos")', text)
 
@@ -259,14 +260,14 @@ class TestLiquidPlayerStaysOpen(unittest.TestCase):
         self.assertEqual(ui.mode, "MIX_ARCHIVE")
 
     def test_play_dj_mixes_requests_mix_archive_mode(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn(
             'manage_mp_audio_player --mix-archive-mode ;; 2|music|',
             text,
         )
 
     def test_play_dj_mixes_flattens_eq_after_the_player_loads(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = text.find("_flatten_eq_after_mix_player_loads() {")
         self.assertGreater(start, 0, text[start:start + 40])
         body = text[start:text.find("\nmanage_mp_audio_player() {", start)]

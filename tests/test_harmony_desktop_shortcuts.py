@@ -175,11 +175,11 @@ class TestReporterCommandsAreReal(ShortcutTestBase):
 
 class TestInstallerHook(unittest.TestCase):
     def test_manager_installer_calls_the_shortcut_script(self):
-        text = (ROOT / "install.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
         self.assertIn("install_harmony_desktop_shortcuts.sh", text)
 
     def test_shortcuts_are_gated_on_the_optional_agent(self):
-        text = (ROOT / "install.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
         marker = text.index("install_harmony_desktop_shortcuts.sh")
         window = text[max(0, marker - 400):marker]
         self.assertIn("MP_HARMONY_WANT", window,

@@ -29,11 +29,12 @@ SCRIPTS = BASE / "scripts"
 for _path in (BASE, SCRIPTS):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
+        sys.path.insert(0, str(_path / "scripts"))
 
 import liquid_player_visualizer as vis  # noqa: E402
 import visualizer_player_bond as bond  # noqa: E402
 
-MANAGER = BASE / "Mix_Archive_Manager.sh"
+MANAGER = BASE / "scripts" / "Mix_Archive_Manager.sh"
 vis_mod = SCRIPTS / "liquid_player_visualizer.py"
 
 _GUI_ENV = {"MP_VISUALIZER_COMPANION": "1", "MP_VISUALIZER_MATCH_GUI": "1"}
@@ -211,7 +212,7 @@ class ShellToggleTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "vis.json"
             script = r"""
-            source ./Mix_Archive_Manager.sh >/dev/null 2>&1
+            source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1
             set_theme_colors dreamworlds
             _mp_gui_visualizer_on && printf 'start:on\n' || printf 'start:off\n'
             _toggle_mp_gui_visualizer
@@ -238,7 +239,7 @@ class ShellToggleTest(unittest.TestCase):
                 "preset_name": "Stream of Frequency",
             }), encoding="utf-8")
             script = r"""
-            source ./Mix_Archive_Manager.sh >/dev/null 2>&1
+            source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1
             set_theme_colors dreamworlds
             _toggle_mp_gui_visualizer
             """

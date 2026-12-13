@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
+MGR_SH = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 
 
 class TestMenuBreathingAndDJ(unittest.TestCase):

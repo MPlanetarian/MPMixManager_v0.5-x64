@@ -419,7 +419,8 @@ function Send-MpPlayerCommand {
         } catch {
         }
     }
-    $player = Join-Path $Root "MP_Audio_Player.py"
+    $player = Join-Path $Root "scripts\MP_Audio_Player.py"
+    if (-not (Test-Path -LiteralPath $player)) { $player = Join-Path $Root "MP_Audio_Player.py" }
     if (-not (Test-Path -LiteralPath $player)) { return $false }
     $python = $null
     foreach ($name in @("python.exe", "pythonw.exe")) {
@@ -703,9 +704,11 @@ function Start-MpRescanProcess {
             Write-MpTrayLog "rescan $ActionId could not start: no Bash environment"
             return
         }
-        $posixRoot = $Root -replace '\\', '/'
         $filePath = $bash
-        $argumentList = @("`"$posixRoot/Mix_Archive_Manager.sh`"", "--rescan-archive")
+        $managerSh = Join-Path $Root "scripts\Mix_Archive_Manager.sh"
+        if (-not (Test-Path -LiteralPath $managerSh)) { $managerSh = Join-Path $Root "Mix_Archive_Manager.sh" }
+        $managerPosix = $managerSh -replace '\\', '/'
+        $argumentList = @("`"$managerPosix`"", "--rescan-archive")
     } else {
         # Run Python directly. Git Bash's python3 is often the Microsoft Store
         # alias, which exits without running the Music Folders scan at all.

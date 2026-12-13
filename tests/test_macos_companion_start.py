@@ -19,7 +19,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-HOST = BASE_DIR / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py"
+HOST = BASE_DIR / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py"
 BOND = BASE_DIR / "scripts" / "visualizer_player_bond.py"
 
 for _name in ("pty", "termios", "fcntl"):

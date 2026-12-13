@@ -183,7 +183,7 @@ def preparation_output_dir(
 
 def tracklist_from_manager(labels: Sequence[str], title: str, destination: str) -> str:
     """Ask Mix_Archive_Manager.sh generate_favorites_tracklist for the text file."""
-    script = APP_DIR / "Mix_Archive_Manager.sh"
+    script = APP_DIR / "scripts" / "Mix_Archive_Manager.sh"
     if not script.is_file():
         return ""
     try:

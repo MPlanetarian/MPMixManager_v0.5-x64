@@ -33,10 +33,12 @@ if [ -f "$SCRIPT_DIR/scripts/place_manager_terminal_on_primary.py" ]; then
     unset _manager_tty
 fi
 
+MANAGER="$SCRIPT_DIR/scripts/Mix_Archive_Manager.sh"
+[ ! -f "$MANAGER" ] && MANAGER="$SCRIPT_DIR/Mix_Archive_Manager.sh"
 if [ -x "/opt/homebrew/bin/bash" ]; then
-    exec /opt/homebrew/bin/bash "$SCRIPT_DIR/Mix_Archive_Manager.sh" "$@"
+    exec /opt/homebrew/bin/bash "$MANAGER" "$@"
 elif [ -x "/usr/local/bin/bash" ]; then
-    exec /usr/local/bin/bash "$SCRIPT_DIR/Mix_Archive_Manager.sh" "$@"
+    exec /usr/local/bin/bash "$MANAGER" "$@"
 elif command -v bash >/dev/null 2>&1; then
-    exec bash "$SCRIPT_DIR/Mix_Archive_Manager.sh" "$@"
+    exec bash "$MANAGER" "$@"
 fi

@@ -213,7 +213,7 @@ class TestMusicFolderConfiguration(unittest.TestCase):
         self.assertNotIn("Disconnect / Unmount SMB Music Shares", src)
         self.assertIn("6){NC} View Track Audio Inspector & Player Shortcuts Guide", src)
         self.assertIn("8){NC} Configure SMB Login", src)
-        shell = (PROJECT_ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8", errors="replace")
+        shell = (PROJECT_ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8", errors="replace")
         self.assertIn("Local Drives & SMB Shares • Add / Remove Folders", shell)
         self.assertNotIn("SMB /MUSIC001 & /MUSIC002", shell)
 

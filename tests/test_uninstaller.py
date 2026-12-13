@@ -30,7 +30,7 @@ import mp_app_selection as selection  # noqa: E402
 import uninstall_apps  # noqa: E402
 from install_desktop_shortcuts import SHORTCUT_NAMES, selected_names  # noqa: E402
 
-UNINSTALL = ROOT / "uninstall.sh"
+UNINSTALL = ROOT / "scripts" / "uninstall.sh"
 LOADER = ROOT / "scripts" / "display_loader_video.sh"
 
 

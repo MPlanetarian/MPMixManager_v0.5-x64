@@ -13,7 +13,7 @@ from tests.mp_test_bash import BASH
 
 ROOT = Path(__file__).resolve().parent.parent
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
-MANAGER = ROOT / "Mix_Archive_Manager.sh"
+MANAGER = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 
 def _visible(text: str) -> str:
@@ -54,7 +54,7 @@ class WindowsUpdateStatusTest(unittest.TestCase):
         proc = _bash(
             textwrap.dedent(
                 r"""
-                source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+                source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
                 printf '%s\n' "${_CACHED_OS_UPDATE_STATUS}"
                 """
             ),
@@ -153,7 +153,7 @@ class WindowsUpdateStatusTest(unittest.TestCase):
     def _body(self, tail: str) -> str:
         return textwrap.dedent(
             f"""
-            source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+            source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
             OS_TYPE=windows
             YELLOW=""
             GREEN=""

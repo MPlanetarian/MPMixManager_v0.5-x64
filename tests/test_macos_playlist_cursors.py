@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(BASE_DIR / "scripts"))
 
 from MP_Audio_Player_Liquid_Glass_OpenGL_macOS import (  # noqa: E402
     OVERLAY_FONT_CANDIDATES,

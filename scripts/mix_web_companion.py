@@ -1075,7 +1075,6 @@ def start_harmony_agent() -> Dict[str, Any]:
     script = None
     for candidate in (
         get_base_dir() / "scripts" / "manage_harmony_agent.sh",
-        get_base_dir() / "manage_harmony_agent.sh",
         Path(__file__).resolve().parent / "manage_harmony_agent.sh",
     ):
         if candidate.is_file():
@@ -5053,7 +5052,7 @@ def play_random_track() -> Dict[str, Any]:
         "mode_label": MODE_LABELS.get(mode, "Library"),
         "total": total,
         "app_root": str(get_base_dir()),
-        "player_script": str(get_base_dir() / "MP_Audio_Player.py"),
+        "player_script": str(get_base_dir() / "scripts" / "MP_Audio_Player.py"),
         "library_fallback": bool(_queue_source_state.get("fallback")),
         "library_detail": _queue_source_state.get("detail", ""),
         "music_offline": bool(_queue_source_state.get("music_offline")),

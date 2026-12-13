@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 ROOT = Path(__file__).resolve().parent.parent
-if not (ROOT / "MP_Liquid_Visualizer.py").is_file():
+if not (ROOT / "scripts" / "MP_Liquid_Visualizer.py").is_file():
     ROOT = Path(__file__).resolve().parent
 for _p in (ROOT, ROOT / "scripts"):
     if str(_p) not in sys.path:
@@ -100,7 +100,7 @@ def all_saver_presets() -> tuple:
 
 
 def _visualizer_entry() -> Optional[Path]:
-    for cand in (ROOT / "MP_Liquid_Visualizer.py", ROOT / "scripts" / "mp_liquid_visualizer_vulkan.py"):
+    for cand in (ROOT / "scripts" / "MP_Liquid_Visualizer.py", ROOT / "scripts" / "mp_liquid_visualizer_vulkan.py"):
         if cand.is_file():
             return cand
     return None

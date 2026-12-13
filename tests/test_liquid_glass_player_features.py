@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(BASE_DIR / "scripts"))
 
 import MP_Audio_Player
 import MP_Audio_Player_Liquid_Glass as lg_vulkan
@@ -965,7 +966,7 @@ class TestLiquidGlassPlayerFeatures(unittest.TestCase):
         host.gtk_window.set_opacity.assert_not_called()
         self.assertAlmostEqual(host.renderer.slider_val, 0.10)
 
-        macos = (BASE_DIR / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(encoding="utf-8")
+        macos = (BASE_DIR / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(encoding="utf-8")
         self.assertIn("DEFAULT_WINDOW_OPACITY = 0.80", macos)
         self.assertIn("self.clear_opacity = DEFAULT_WINDOW_OPACITY", macos)
         self.assertIn("self.slider_val = DEFAULT_WINDOW_OPACITY", macos)

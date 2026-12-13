@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 class TestWindowsUserIntegration(unittest.TestCase):
     def test_installer_does_not_need_python_on_windows(self):
-        install = (ROOT / "install.sh").read_text(encoding="utf-8")
+        install = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
         windows = install.index('"$HOST_OS" = "windows"')
         helper = install.index("install_windows_user.sh", windows)
         python_required = install.index("python3 is required", helper)

@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-MANAGER = REPO_ROOT / "Mix_Archive_Manager.sh"
+MANAGER = REPO_ROOT / "scripts" / "Mix_Archive_Manager.sh"
 NARRATOR = REPO_ROOT / "scripts" / "mp_tracklist_narrator.py"
 
 

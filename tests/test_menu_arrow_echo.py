@@ -84,7 +84,7 @@ class MenuArrowEchoTest(unittest.TestCase):
 
     def test_quiet_input_hides_arrows_and_restores_echo(self):
         script = r"""
-source ./Mix_Archive_Manager.sh >/dev/null 2>&1
+source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1
 _menu_quiet_input
 printf 'READY\n'
 i=0
@@ -116,7 +116,7 @@ python3 -c 'import termios,sys; print("ECHO", int(bool(termios.tcgetattr(0)[3] &
 
     def test_menu_arrows_do_not_print_brackets_on_the_row(self):
         script = r"""
-source ./Mix_Archive_Manager.sh >/dev/null 2>&1
+source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1
 set_theme_colors retro_linux_memories
 run_deferred_startup() { :; }
 get_mp_audio_player_track_info() { return 1; }

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-MGR = ROOT / "Mix_Archive_Manager.sh"
+MGR = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 NAME = "MPlanetarians Sensorium Interface [Dreamworlds Reimagined] (New Theme)"
 
 

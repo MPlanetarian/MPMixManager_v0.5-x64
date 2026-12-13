@@ -1916,7 +1916,7 @@ class LiquidMixer(GlassHost):
                 pass
             self._publish_geometry()
             return False
-        script = next((p for p in (PROJECT_ROOT / "MP_Liquid_Visualizer.py",
+        script = next((p for p in (PROJECT_ROOT / "scripts" / "MP_Liquid_Visualizer.py",
                                    PROJECT_ROOT / "scripts" / "mp_liquid_visualizer_vulkan.py")
                        if p.is_file()), None)
         if script is None:
@@ -2067,7 +2067,7 @@ class LiquidMixer(GlassHost):
         return self._launch_detached(
             [konsole, "--separate", "--workdir", str(PROJECT_ROOT),
              "-p", "tabtitle=MP Mix Archive Manager",
-             "-e", str(PROJECT_ROOT / "Mix_Archive_Manager.sh")],
+             "-e", str(PROJECT_ROOT / "scripts" / "Mix_Archive_Manager.sh")],
             "MP Mix Manager",
         )
 
@@ -2076,7 +2076,7 @@ class LiquidMixer(GlassHost):
         if launcher.is_file():
             return self._launch_detached(["bash", launcher], "MP Liquid Visualizer")
         return self._launch_detached(
-            [sys.executable, PROJECT_ROOT / "MP_Liquid_Visualizer.py"],
+            [sys.executable, PROJECT_ROOT / "scripts" / "MP_Liquid_Visualizer.py"],
             "MP Liquid Visualizer",
         )
 
@@ -2086,7 +2086,7 @@ class LiquidMixer(GlassHost):
         if theme:
             argv.extend(["--theme", theme])
         if not launcher.is_file():
-            argv = [sys.executable, PROJECT_ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py"]
+            argv = [sys.executable, PROJECT_ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py"]
             if theme:
                 argv.extend(["--theme", theme])
         return self._launch_detached(argv, "MP Liquid Player")
@@ -2094,7 +2094,7 @@ class LiquidMixer(GlassHost):
     def _open_mp_gui(self) -> bool:
         # --keep-theme leaves the mixer's current theme file alone.
         return self._launch_detached(
-            ["bash", PROJECT_ROOT / "MP_Gui.sh", "--keep-theme"], "MP Gui"
+            ["bash", PROJECT_ROOT / "scripts" / "MP_Gui.sh", "--keep-theme"], "MP Gui"
         )
 
     def _on_key(self, widget, event) -> bool:

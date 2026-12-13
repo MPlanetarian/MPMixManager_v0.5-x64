@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-MGR_SH = ROOT / "Mix_Archive_Manager.sh"
+MGR_SH = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 
 class TestRainbowIsDefault(unittest.TestCase):
@@ -32,13 +32,13 @@ class TestRainbowIsDefault(unittest.TestCase):
         self.assertEqual(palette.normalize_theme_name("default"), "dreamworlds_ultra")
 
     def test_installer_writes_rainbow(self):
-        text = (ROOT / "install.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
         self.assertIn("printf '%s\\n' \"dynamic_rainbow_liquid_glass\"", text)
         self.assertIn("Default theme: Dynamic Liquid Glass [Rainbow Colours]", text)
 
     def _run_installer_theme_block(self, home):
         """Run the installer's real theme-selection block against *home*."""
-        text = (ROOT / "install.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
         start = text.index("# First install selects Dynamic Liquid Glass")
         end = text.index("# Pick the MP Visualizer backend", start)
         block = text[start:end]
@@ -125,7 +125,7 @@ class TestRainbowIsDefault(unittest.TestCase):
                 self.assertEqual(bg, "20;12;32", name)
 
     def test_mp_gui_falls_back_to_rainbow(self):
-        text = (ROOT / "MP_Gui.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Gui.sh").read_text(encoding="utf-8")
         self.assertIn('THEME_NAME="dynamic_rainbow_liquid_glass"', text)
         self.assertNotIn('THEME_NAME="dreamworlds"\n', text)
 
@@ -164,7 +164,7 @@ class TestRainbowIsDefault(unittest.TestCase):
                     self.assertEqual(mwc.get_current_theme_id(None), "dreamworlds_ultra")
 
     def test_conversion_script_defaults_to_ultra(self):
-        for path in (ROOT / "Make_SOF_FLAC_CONVERSION.sh", ROOT / "scripts" / "Make_SOF_FLAC_CONVERSION.sh"):
+        for path in (ROOT / "scripts" / "Make_SOF_FLAC_CONVERSION.sh", ROOT / "scripts" / "Make_SOF_FLAC_CONVERSION.sh"):
             text = path.read_text(encoding="utf-8")
             self.assertIn('saved_theme="dreamworlds_ultra"', text)
             self.assertIn('case "${1:-dreamworlds_ultra}"', text)
@@ -172,7 +172,7 @@ class TestRainbowIsDefault(unittest.TestCase):
             self.assertNotIn('saved_theme="dreamworlds"', text)
             self.assertNotIn('CURRENT_THEME="dreamworlds"', text)
 
-        text = (ROOT / "Make_SOF_FLAC_CONVERSION.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Make_SOF_FLAC_CONVERSION.sh").read_text(encoding="utf-8")
         start = text.index("load_conversion_theme() {")
         end = text.index("\n}\nload_conversion_theme\n", start) + 2
         with tempfile.TemporaryDirectory() as tmp:

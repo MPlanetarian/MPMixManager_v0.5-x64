@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-MGR_SH = ROOT / "Mix_Archive_Manager.sh"
+MGR_SH = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 THEME_FILE = ROOT / "themes" / "Apple_MacOS_X_Classic_Liquid_Glass_M_MP_Mix_Manager.theme"
 LABEL = "Apple MacOS X Classic Liquid Glass (M)"
 THEME = "apple_macos_x_classic"

@@ -1,1 +1,0 @@
-scripts/generate_youtube_short_promo.sh

@@ -358,12 +358,7 @@ class TrayLock:
 
 def default_base_dir() -> Path:
     here = Path(__file__).resolve().parent
-    base = here.parent
-    if (base / "Mix_Archive_Manager.sh").is_file():
-        return base
-    if (here / "Mix_Archive_Manager.sh").is_file():
-        return here
-    return base
+    return here.parent if here.name == "scripts" else here
 
 
 def config_dir() -> Path:
@@ -730,7 +725,7 @@ def launch_plan(
         return {"action": "focus", "title": title, "argv": []}
     host = platform_name or sys.platform
     if role == ROLE_GUI:
-        argv = ["bash", str(base / "MP_Gui.sh")]
+        argv = ["bash", str(base / "scripts" / "MP_Gui.sh")]
     elif role == ROLE_LIQUID:
         launcher = base / "scripts" / "launch-liquid-glass"
         if not launcher.is_file():
@@ -751,7 +746,7 @@ def launch_plan(
     elif host == "darwin":
         command = base / "manager_macos.command"
         if not command.is_file():
-            command = base / "Mix_Archive_Manager.sh"
+            command = base / "scripts" / "Mix_Archive_Manager.sh"
         argv = ["open", "-a", "Terminal", str(command)]
     else:
         launcher = base / "bin" / "launch-manager"
@@ -764,7 +759,7 @@ def launch_plan(
 def kill_all_script(base: Path) -> Path | None:
     for candidate in (
         base / "scripts" / "kill_all_mp_audio_players.sh",
-        base / "kill_all_mp_audio_players.sh",
+        base / "scripts" / "kill_all_mp_audio_players.sh",
     ):
         if candidate.is_file():
             return candidate

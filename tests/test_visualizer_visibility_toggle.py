@@ -33,6 +33,7 @@ SCRIPTS = BASE / "scripts"
 for _path in (BASE, SCRIPTS):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
+        sys.path.insert(0, str(_path / "scripts"))
 
 import liquid_player_visualizer as vis  # noqa: E402
 import mp_liquid_visualizer_vulkan as vulkan_vis  # noqa: E402

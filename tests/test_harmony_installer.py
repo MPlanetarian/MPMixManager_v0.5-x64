@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INSTALLER = ROOT / "install.sh"
+INSTALLER = ROOT / "scripts" / "install.sh"
 AGENT_INSTALLER = ROOT / "scripts" / "install_harmony_agent.sh"
 LAUNCHER = ROOT / "scripts" / "launch_mp_harmony.sh"
 MANAGER = ROOT / "scripts" / "manage_harmony_agent.sh"

@@ -35,7 +35,7 @@ class TestInstallDirResolver(unittest.TestCase):
         """No launcher may point at /var/home/<user>/MP...vX.Y again."""
         offenders = []
         candidates = [
-            ROOT / "Mix_Archive_Manager.sh",
+            ROOT / "scripts" / "Mix_Archive_Manager.sh",
             ROOT / "scripts" / "launch_liquid_glass.sh",
             ROOT / "scripts" / "launch-liquid-glass",
             ROOT / "bin" / "mix-archive-manager",
@@ -54,7 +54,7 @@ class TestInstallDirResolver(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp) / "RenamedTree"
             (tree / "scripts" / "lib").mkdir(parents=True)
-            (tree / "Mix_Archive_Manager.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+            (tree / "scripts" / "Mix_Archive_Manager.sh").write_text("#!/bin/sh\n", encoding="utf-8")
             shutil.copy2(LIB_SH, tree / "scripts" / "lib" / "mp_install_dir.sh")
             config = Path(tmp) / ".config" / "mix-manager"
             config.mkdir(parents=True)
@@ -76,11 +76,11 @@ class TestInstallDirResolver(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp) / "AnyName"
             (tree / "scripts" / "lib").mkdir(parents=True)
-            (tree / "Mix_Archive_Manager.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+            (tree / "scripts" / "Mix_Archive_Manager.sh").write_text("#!/bin/sh\n", encoding="utf-8")
             shutil.copy2(LIB_SH, tree / "scripts" / "lib" / "mp_install_dir.sh")
             local_bin = Path(tmp) / ".local" / "bin"
             local_bin.mkdir(parents=True)
-            (local_bin / "manager").symlink_to(tree / "Mix_Archive_Manager.sh")
+            (local_bin / "manager").symlink_to(tree / "scripts" / "Mix_Archive_Manager.sh")
             env = dict(os.environ, HOME=tmp)
             # The test runner pins MP_MIX_MANAGER_DIR at the deployed tree;
             # these cases deliberately resolve a different temp tree.
@@ -105,7 +105,7 @@ class TestInstallDirResolver(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp) / "Tree"
             (tree / "scripts").mkdir(parents=True)
-            (tree / "Mix_Archive_Manager.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+            (tree / "scripts" / "Mix_Archive_Manager.sh").write_text("#!/bin/sh\n", encoding="utf-8")
             script = tree / "scripts" / "hello.sh"
             script.write_text('#!/bin/sh\necho "ARGV:$*"\n', encoding="utf-8")
             script.chmod(0o755)

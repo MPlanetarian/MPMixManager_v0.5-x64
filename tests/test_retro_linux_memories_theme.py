@@ -103,7 +103,7 @@ class TestRetroLinuxMemoriesTheme(unittest.TestCase):
         self.assertIn("Retro Linux Memories", content)
 
     def test_mix_archive_manager_script(self):
-        mgr_path = ROOT / "Mix_Archive_Manager.sh"
+        mgr_path = ROOT / "scripts" / "Mix_Archive_Manager.sh"
         content = mgr_path.read_text(encoding="utf-8")
         self.assertIn("retro_linux_memories", content)
         self.assertIn("Retro Linux Memories", content)

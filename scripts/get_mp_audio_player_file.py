@@ -116,7 +116,7 @@ def get_player_status() -> tuple[dict | None, str, bool]:
 
     # 3. Direct execution fallback
     base_dir = Path(__file__).resolve().parent.parent
-    player_py = base_dir / "MP_Audio_Player.py"
+    player_py = base_dir / "scripts" / "MP_Audio_Player.py"
     if not player_py.is_file():
         player_py = Path(__file__).resolve().parent / "MP_Audio_Player.py"
 

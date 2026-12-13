@@ -6,7 +6,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SCRIPT_PATH = BASE_DIR / "scripts" / "beszel.sh"
-ROOT_SCRIPT_PATH = BASE_DIR / "beszel.sh"
+ROOT_SCRIPT_PATH = BASE_DIR / "scripts" / "beszel.sh"
 
 
 def find_bash():

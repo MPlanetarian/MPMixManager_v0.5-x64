@@ -104,7 +104,7 @@ class TestTaskbarIdentity(unittest.TestCase):
             self.assertIn('"mp_liquid_glass_icon.png"', text)
 
     def test_manager_helper_paints_the_terminal_and_publishes_the_grid_first(self):
-        source = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         hider = source.split("cat <<'PY' > \"$hider_py\"", 1)[1].split("\nPY\n", 1)[0]
         self.assertIn("from windows_taskbar_icon import apply_manager_taskbar_icon", hider)
         self.assertIn('MP_SCRIPTS_DIR="$SCRIPT_DIR/scripts"', source)

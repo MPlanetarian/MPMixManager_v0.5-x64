@@ -10,6 +10,7 @@ from unittest.mock import patch
 BASE = Path(__file__).resolve().parent.parent
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
+    sys.path.insert(0, str(BASE / "scripts"))
 
 import MP_Audio_Player as player  # noqa: E402
 
@@ -47,7 +48,7 @@ class VolumePersistenceTests(unittest.TestCase):
 
     def test_the_engine_loads_the_saved_level(self):
         player._save_player_volume(0.23)
-        source = (BASE / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        source = (BASE / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertIn("self.volume = _load_saved_volume()", source)
 
 

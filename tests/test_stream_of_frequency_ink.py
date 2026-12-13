@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import MP_Audio_Player as player  # noqa: E402
 
-MGR = ROOT / "Mix_Archive_Manager.sh"
+MGR = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 
 class StreamInkTests(unittest.TestCase):

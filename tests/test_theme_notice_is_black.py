@@ -129,7 +129,7 @@ class ThemeNoticeColourTests(unittest.TestCase):
 
     def test_both_theme_change_paths_use_the_black_helper(self):
         """Pressing C and an external theme write must both go through _notify_theme."""
-        source = (BASE_DIR / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        source = (BASE_DIR / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         # Every direct "Color Theme: ..." _notify call must live inside the
         # _notify_theme helper. Count the calls and make sure only the helper
         # body contains one.
@@ -194,7 +194,7 @@ class ThemeNoticeColourTests(unittest.TestCase):
         Vertical is not a separate renderer since 9da4dc6: it draws through the
         full-frame path, so three call sites cover four sizes.
         """
-        source = (BASE_DIR / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        source = (BASE_DIR / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertEqual(source.count("playing_badge_ink(self.visualizer.theme, is_lg)"), 3,
                          "expected the badge in Full's else-branch, mini and micro")
         # The old green play inks must be gone.

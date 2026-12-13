@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-SCRIPT = BASE_DIR / "Mix_Archive_Manager.sh"
+SCRIPT = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 
 
 class TestAudioPlayerBannerAlignment(unittest.TestCase):

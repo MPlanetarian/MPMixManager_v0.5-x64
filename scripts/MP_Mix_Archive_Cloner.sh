@@ -29,7 +29,9 @@ while [ -h "$SCRIPT_SOURCE" ]; do
 done
 SCRIPT_DIR="$(cd -P "$(dirname "$SCRIPT_SOURCE")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-[ -f "$SCRIPT_DIR/Mix_Archive_Manager.sh" ] && REPO_DIR="$SCRIPT_DIR"
+if [ -f "$SCRIPT_DIR/Mix_Archive_Manager.sh" ] && [ "$(basename "$SCRIPT_DIR")" != "scripts" ]; then
+    REPO_DIR="$SCRIPT_DIR"
+fi
 
 load_config() {
     local pre_mix_dir="${MIX_ARCHIVE_DIR:-}"

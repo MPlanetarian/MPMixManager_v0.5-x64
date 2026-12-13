@@ -77,9 +77,9 @@ class TestWindowsConsoleScroll(unittest.TestCase):
         rows below the visible area and the console told ``stty size`` the space
         was there, so the window looked cut off and stuck.
         """
-        player = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
-        opengl = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
-        vulkan = (ROOT / "MP_Audio_Player_Liquid_Glass.py").read_text(encoding="utf-8")
+        player = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        opengl = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
+        vulkan = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass.py").read_text(encoding="utf-8")
         self.assertIn("_win_hide_console_scrollbar()", player)
         self.assertIn("hide_process_console_scrollbar", opengl)
         self.assertIn("hide_process_console_scrollbar", vulkan)
@@ -113,7 +113,7 @@ class TestWindowsConsoleScroll(unittest.TestCase):
         sizes the buffer to the old size and *looks* consistent, which is what
         made the first attempt pass and the menu stay cut off.
         """
-        opengl = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
+        opengl = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
         body = opengl.split("def _fit_console_to_well", 1)[1].split("\n    def ", 1)[0]
         settle = body.index("_console_fit_until")
         window_check = body.index("console_window_matches(hwnd, *well)")
@@ -279,15 +279,15 @@ sys.exit(0)
             self.assertEqual(read.call_count, 2)
 
     def test_the_player_loop_does_not_fit_every_frame(self):
-        player = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        player = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         frame = player.split("Pace by deadline", 1)[1].split("def _input_loop", 1)[0]
         self.assertIn("_win_maintain_console_scrollbar(self)", frame)
         self.assertNotIn("_win_hide_console_scrollbar()", frame)
         self.assertIn("console_fit_due", player)
 
     def test_windows_hosts_refit_only_while_a_resize_settles(self):
-        opengl = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
-        vulkan = (ROOT / "MP_Audio_Player_Liquid_Glass.py").read_text(encoding="utf-8")
+        opengl = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
+        vulkan = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass.py").read_text(encoding="utf-8")
         for name, host in (("opengl", opengl), ("vulkan", vulkan)):
             windows = host.split("def _run_windows", 1)[1]
             self.assertIn("focus_at = now + 0.25", windows, name)

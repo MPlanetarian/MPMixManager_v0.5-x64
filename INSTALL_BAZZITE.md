@@ -141,7 +141,7 @@ Run the included installer to configure permissions, generate folder scaffolds, 
 
 ```bash
 chmod +x install.sh
-./install.sh
+./scripts/install.sh
 ```
 
 ### What `install.sh` Does:
@@ -170,8 +170,8 @@ chmod +x install.sh
    Override the detection when you want a specific one:
 
    ```bash
-   MP_VISUALIZER_BACKEND=opengl ./install.sh
-   MP_VISUALIZER_BACKEND=vulkan ./install.sh
+   MP_VISUALIZER_BACKEND=opengl ./scripts/install.sh
+   MP_VISUALIZER_BACKEND=vulkan ./scripts/install.sh
    ```
 
    Check what this machine would get without installing anything:
@@ -183,10 +183,10 @@ chmod +x install.sh
 ### Reinstalling / Resetting to a First Install
 
 If MP Mix Manager stops behaving and you want it back exactly as it was right
-after the first install, run the reinstall flow instead of a plain `./install.sh`:
+after the first install, run the reinstall flow instead of a plain `./scripts/install.sh`:
 
 ```bash
-./install.sh --reinstall
+./scripts/install.sh --reinstall
 ```
 
 It asks three questions, all of which default to **yes**:
@@ -210,10 +210,10 @@ yourself when you are ready.
 Non-interactive forms:
 
 ```bash
-./install.sh --reinstall --yes                  # keep all three, no questions
-./install.sh --reinstall --fresh --yes          # keep nothing
-./install.sh --reinstall --dry-run --yes        # show the plan, change nothing
-./install.sh --reinstall --preserve-playlists \
+./scripts/install.sh --reinstall --yes                  # keep all three, no questions
+./scripts/install.sh --reinstall --fresh --yes          # keep nothing
+./scripts/install.sh --reinstall --dry-run --yes        # show the plan, change nothing
+./scripts/install.sh --reinstall --preserve-playlists \
              --no-preserve-music-folders \
              --no-preserve-archive-config --yes
 ```
@@ -292,7 +292,7 @@ manager
 ### Method B: From Codebase Directory
 ```bash
 cd ~/MPMixManager_v0.5-x64
-./Mix_Archive_Manager.sh
+./scripts/Mix_Archive_Manager.sh
 ```
 
 ### Method C: Graphical Desktop / Application Menu

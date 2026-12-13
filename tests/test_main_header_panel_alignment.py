@@ -48,7 +48,7 @@ class TestMainHeaderPanelAlignment(unittest.TestCase):
     def test_main_header_panel_box_dimensions(self):
         """Verify that the top 3 rows of render_main_header in Mix_Archive_Manager.sh form a panel window."""
         bash_script = r"""
-        source ./Mix_Archive_Manager.sh 2>/dev/null || true
+        source ./scripts/Mix_Archive_Manager.sh 2>/dev/null || true
 
         for cols in 90 100 120 140 160 180; do
             _TERM_COLS=$cols
@@ -87,7 +87,7 @@ class TestMainHeaderPanelAlignment(unittest.TestCase):
     def test_probe_mgr_header_matches(self):
         """Verify .probe_mgr.sh render_main_header also produces the matching panel window."""
         bash_script = r"""
-        source ./Mix_Archive_Manager.sh 2>/dev/null || true
+        source ./scripts/Mix_Archive_Manager.sh 2>/dev/null || true
         eval "$(sed -n '/^render_main_header() {/,/^}/p' .probe_mgr.sh)"
 
         for cols in 90 100 120; do

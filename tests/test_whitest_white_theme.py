@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
+MGR_SH = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 THEME_FILE = BASE_DIR / "themes" / "The_Whitest_White_MP_Mix_Manager.theme"
 
 ALIASES = (
@@ -177,6 +177,7 @@ class TestWhitestWhiteWiring(unittest.TestCase):
         from unittest.mock import patch
 
         sys.path.insert(0, str(BASE_DIR))
+        sys.path.insert(0, str(BASE_DIR / "scripts"))
         from scripts import liquid_glass_reward as reward
 
         tmp = Path(tempfile.mkdtemp())

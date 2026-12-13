@@ -20,8 +20,9 @@ from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "generate_dj_playlist_from_history.py"
-MANAGER = REPO / "Mix_Archive_Manager.sh"
+MANAGER = REPO / "scripts" / "Mix_Archive_Manager.sh"
 sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "scripts"))
 
 from scripts import generate_dj_playlist_from_history as dj  # noqa: E402
 

@@ -27,7 +27,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
-INSTALL = ROOT / "install.sh"
+INSTALL = ROOT / "scripts" / "install.sh"
 DEPS = ROOT / "scripts" / "mp_dependencies.py"
 REQUIREMENTS = ROOT / "requirements.txt"
 
@@ -466,7 +466,7 @@ class TestInstallerWiring(unittest.TestCase):
         self.assertIn("MP_VISUALIZER_BACKEND", self.text)
 
     def test_installer_installs_the_companion_service(self):
-        """A plain ./install.sh must leave the Web Companion running.
+        """A plain ./scripts/install.sh must leave the Web Companion running.
 
         The service used to be a manual step (`mix_web_companion.sh install`),
         so a fresh install had desktop shortcuts but no phone dashboard and no
@@ -539,7 +539,7 @@ class TestInstallerRunsInATempHome(unittest.TestCase):
             "TERM": "dumb",
         }
         cls.result = subprocess.run(
-            ["bash", str(cls.tree / "install.sh")],
+            ["bash", str(cls.tree / "scripts" / "install.sh")],
             capture_output=True,
             text=True,
             env=env,
@@ -572,7 +572,7 @@ class TestInstallerRunsInATempHome(unittest.TestCase):
 
     def test_manager_sh_is_published_and_runnable(self):
         self.assert_install_succeeded()
-        manager = self.home / "manager.sh"
+        manager = self.home / "scripts" / "manager.sh"
         self.assertTrue(manager.is_symlink() or manager.is_file())
         self.assertTrue(manager.exists(), "manager.sh points at nothing")
 

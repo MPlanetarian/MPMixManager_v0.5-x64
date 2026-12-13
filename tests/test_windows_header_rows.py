@@ -41,7 +41,7 @@ class WindowsHeaderRowsTest(unittest.TestCase):
         proc = _bash(
             textwrap.dedent(
                 r"""
-                source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+                source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
                 set_theme_colors retro_linux_memories
                 _TERM_COLS=100
                 _TERM_LINES=30
@@ -79,7 +79,7 @@ class WindowsHeaderRowsTest(unittest.TestCase):
         proc = _bash(
             textwrap.dedent(
                 r"""
-                source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+                source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
                 printf '%s|%s|%s\n' "$_CACHED_WEATHER_DISPLAY" "$_CACHED_PLANETS_DISPLAY" "$_CACHED_AUDIO_IFACE_DISPLAY"
                 """
             ),
@@ -96,7 +96,7 @@ class WindowsHeaderRowsTest(unittest.TestCase):
         proc = _bash(
             textwrap.dedent(
                 r"""
-                source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+                source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
                 cat > "$HOME/fake-py" << 'EOF'
                 #!/usr/bin/env bash
                 case "$*" in

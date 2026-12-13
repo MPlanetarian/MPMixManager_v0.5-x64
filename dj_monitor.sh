@@ -1,1 +1,0 @@
-scripts/dj_monitor.sh

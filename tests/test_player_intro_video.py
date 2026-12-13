@@ -661,7 +661,7 @@ class TestOverlappingWindowsInARealSession(LimiterCase):
 
 class TestGuiLaunchersPlayItBeforeTheVisualizer(unittest.TestCase):
     def test_mp_gui_plays_the_intro_before_the_visualizer(self):
-        text = (ROOT / "MP_Gui.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Gui.sh").read_text(encoding="utf-8")
         self.assertIn("mp_instance_is_first_gui", text)
         self.assertIn('bash "$_mp_intro_sh" --intro', text)
         self.assertIn("MP_GUI_INTRO_DONE=1", text)

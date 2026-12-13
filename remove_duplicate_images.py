@@ -1,1 +1,0 @@
-scripts/remove_duplicate_images.py

@@ -38,6 +38,10 @@ fi
 
 if [[ -f "${PROJECT_ROOT}/MP_Liquid_Visualizer.py" ]]; then
     TARGET_PY="${PROJECT_ROOT}/MP_Liquid_Visualizer.py"
+elif [[ -f "${SCRIPT_DIR}/MP_Liquid_Visualizer.py" ]]; then
+    TARGET_PY="${SCRIPT_DIR}/MP_Liquid_Visualizer.py"
+elif [[ -f "${PROJECT_ROOT}/scripts/MP_Liquid_Visualizer.py" ]]; then
+    TARGET_PY="${PROJECT_ROOT}/scripts/MP_Liquid_Visualizer.py"
 elif [[ -f "${SCRIPT_DIR}/mp_liquid_visualizer_vulkan.py" ]]; then
     TARGET_PY="${SCRIPT_DIR}/mp_liquid_visualizer_vulkan.py"
 else

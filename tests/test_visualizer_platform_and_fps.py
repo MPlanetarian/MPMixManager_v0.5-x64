@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import liquid_visualizer_session as vis_session  # noqa: E402
 import mp_raspberry_pi as pi  # noqa: E402
 
-MGR = ROOT / "Mix_Archive_Manager.sh"
+MGR = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 VISUALIZER = ROOT / "scripts" / "mp_liquid_visualizer_vulkan.py"
 
 
@@ -202,7 +202,7 @@ class VisualizerCompanionSettingTest(unittest.TestCase):
         self.assertIn("Slow Graphics Card / System", fn)
 
     def test_installer_offers_the_choice_with_the_warning(self):
-        text = (ROOT / "install.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
         self.assertIn("MP_VISUALIZER_COMPANION_ENABLED", text)
         self.assertIn("MP Visualizer background window", text)
         self.assertIn(

@@ -764,7 +764,7 @@ class TestMPLiquidVisualizer(unittest.TestCase):
     def test_cli_list_presets_and_vulkan_self_test(self):
         """CLI --list-presets and --self-test must succeed and render the windowed PNG."""
         res_list = subprocess.run(
-            [sys.executable, str(ROOT / "MP_Liquid_Visualizer.py"), "--list-presets"],
+            [sys.executable, str(ROOT / "scripts" / "MP_Liquid_Visualizer.py"), "--list-presets"],
             capture_output=True,
             text=True,
             timeout=15,
@@ -846,8 +846,8 @@ class TestMPLiquidVisualizer(unittest.TestCase):
         windows, takes the GPU, and (when the display is busy) outlives the
         ten-second wait; in CI it has no display at all. It is opt-in.
         """
-        p1 = subprocess.Popen([sys.executable, str(ROOT / "MP_Liquid_Visualizer.py"), "--max-seconds", "1"])
-        p2 = subprocess.Popen([sys.executable, str(ROOT / "MP_Liquid_Visualizer.py"), "--max-seconds", "1"])
+        p1 = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "MP_Liquid_Visualizer.py"), "--max-seconds", "1"])
+        p2 = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "MP_Liquid_Visualizer.py"), "--max-seconds", "1"])
         ret1 = p1.wait(timeout=10)
         ret2 = p2.wait(timeout=10)
         self.assertEqual(ret1, 0)
@@ -929,7 +929,7 @@ class TestMPLiquidVisualizer(unittest.TestCase):
     def test_cli_4k_and_fullscreen_options(self):
         """CLI must accept --fullscreen, --4k, and --screen flags."""
         res = subprocess.run(
-            [sys.executable, str(ROOT / "MP_Liquid_Visualizer.py"), "--help"],
+            [sys.executable, str(ROOT / "scripts" / "MP_Liquid_Visualizer.py"), "--help"],
             capture_output=True,
             text=True,
             timeout=10,

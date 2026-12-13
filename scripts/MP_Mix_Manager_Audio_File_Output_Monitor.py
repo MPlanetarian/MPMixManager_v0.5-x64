@@ -106,7 +106,7 @@ def find_project_root() -> Path:
     except Exception:
         pass
     for c in candidates:
-        if (c / "Mix_Archive_Manager.sh").is_file() or (c / "config.env").is_file():
+        if (c / "scripts" / "Mix_Archive_Manager.sh").is_file() or (c / "config.env").is_file():
             return c
     return Path.cwd()
 
@@ -602,7 +602,7 @@ class AudioVideoMonitor:
             player_cmd = None
             if default_p == "mp_audio_player":
                 # Check MP_Audio_Player.py in project
-                for p_script in [self.project_root / "MP_Audio_Player.py", self.project_root / "scripts/MP_Audio_Player.py"]:
+                for p_script in [self.project_root / "scripts" / "MP_Audio_Player.py", self.project_root / "scripts/MP_Audio_Player.py"]:
                     if p_script.is_file():
                         player_cmd = ["python3", str(p_script), target_str]
                         break

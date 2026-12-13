@@ -538,9 +538,9 @@ def sync_themes(source: str = "mix-manager") -> str:
 
 def launch_mix_manager() -> bool:
     """Launch MP Mix Manager in a new window/terminal."""
-    manager_script = WORKSPACE_DIR / "manager.sh"
+    manager_script = WORKSPACE_DIR / "scripts" / "manager.sh"
     if not manager_script.exists():
-        manager_script = WORKSPACE_DIR / "Mix_Archive_Manager.sh"
+        manager_script = WORKSPACE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 
     # Terminal candidates
     terms = [

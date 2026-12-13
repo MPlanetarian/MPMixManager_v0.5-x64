@@ -21,8 +21,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import audio_conversion_suite as suite
 
-MGR = ROOT / "Mix_Archive_Manager.sh"
-SOF = ROOT / "Make_SOF_FLAC_CONVERSION.sh"
+MGR = ROOT / "scripts" / "Mix_Archive_Manager.sh"
+SOF = ROOT / "scripts" / "Make_SOF_FLAC_CONVERSION.sh"
 
 
 def _read(path):

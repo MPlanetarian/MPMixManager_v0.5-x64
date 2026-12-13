@@ -25,7 +25,7 @@ import unittest
 from pathlib import Path
 
 REPO_DIR = Path(__file__).resolve().parent.parent
-MANAGER_SCRIPT = REPO_DIR / "Mix_Archive_Manager.sh"
+MANAGER_SCRIPT = REPO_DIR / "scripts" / "Mix_Archive_Manager.sh"
 
 
 def run_bash_pty(script_body: str, key_sequence=None, timeout: float = 4.0) -> tuple[str, int]:

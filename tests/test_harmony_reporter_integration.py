@@ -28,6 +28,7 @@ ARCHIVE = SCRIPTS / "mp_harmony_archive.py"
 REPORTER_MENU = SCRIPTS / "manage_mp_reporter.sh"
 
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS / "scripts"))
 
 
 def _run(args, env_extra=None, timeout=60):

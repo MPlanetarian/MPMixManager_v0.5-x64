@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def _manager_text():
-    return (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+    return (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
 
 
 def _tty_block():
@@ -346,7 +346,7 @@ class TestTtyKioskUnit(unittest.TestCase):
             result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
         manager = subprocess.run(
-            ["bash", "-n", str(ROOT / "Mix_Archive_Manager.sh")],
+            ["bash", "-n", str(ROOT / "scripts" / "Mix_Archive_Manager.sh")],
             capture_output=True,
             text=True,
         )
@@ -394,7 +394,7 @@ class TestTtyKioskUnit(unittest.TestCase):
                 "--home",
                 "/var/home/mixuser",
                 "--manager",
-                str(ROOT / "Mix_Archive_Manager.sh"),
+                str(ROOT / "scripts" / "Mix_Archive_Manager.sh"),
             ],
             capture_output=True,
             text=True,

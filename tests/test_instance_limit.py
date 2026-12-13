@@ -276,7 +276,7 @@ class TestLaunchersSourceTheCap(unittest.TestCase):
     """Every user-facing launch path goes through the shared limiter."""
 
     def test_linux_desktop_launchers_claim_a_slot(self):
-        gui = (ROOT / "MP_Gui.sh").read_text(encoding="utf-8")
+        gui = (ROOT / "scripts" / "MP_Gui.sh").read_text(encoding="utf-8")
         player = (ROOT / "scripts" / "launch_liquid_glass.sh").read_text(encoding="utf-8")
         shortcut = (ROOT / "scripts" / "launch-liquid-glass").read_text(encoding="utf-8")
         for text, role in ((gui, "gui"), (player, "player"), (shortcut, "player")):
@@ -320,7 +320,7 @@ class TestLaunchersSourceTheCap(unittest.TestCase):
         self.assertIn("MP Gui", limiter.limit_message(limiter.ROLE_GUI))
 
     def test_console_menu_and_vr_mode_obey_the_cap(self):
-        manager = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        manager = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn("_mp_instance_limit_reached gui", manager)
         self.assertIn("_mp_instance_limit_reached player", manager)
         self.assertIn("_mp_instance_announce_limit", manager)

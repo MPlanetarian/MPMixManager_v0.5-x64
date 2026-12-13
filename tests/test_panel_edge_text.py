@@ -38,7 +38,7 @@ def _run(script: str) -> str:
 class PanelEdgeTextTest(unittest.TestCase):
     def test_header_lines_stop_on_the_panel_border(self):
         script = r"""
-        source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+        source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
         set_theme_colors retro_linux_memories
         _TERM_COLS=120
         _TERM_LINES=40
@@ -71,7 +71,7 @@ class PanelEdgeTextTest(unittest.TestCase):
 
     def test_menu_options_2_and_3_stop_on_the_panel_border(self):
         script = r"""
-        source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+        source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
         edge=118
         fit2=$(_fit_menu_extra "2" "Play Tracks from MUSIC Folders using MP Audio Player" "(Music Library • Local Drives & SMB Shares • Add / Remove Folders)" "$edge")
         fit3=$(_fit_menu_extra "3" "MP Audio Player (Liquid Glass Mode)" "(Liquid glass window • OpenGL [Default - All GPUs] or Vulkan • light theme reflections)" "$edge")

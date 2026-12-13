@@ -24,7 +24,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parent.parent
-MIXER = ROOT / "MP_Liquid_Mixer_Windows_10.py"
+MIXER = ROOT / "scripts" / "MP_Liquid_Mixer_Windows_10.py"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "MP_Liquid_Mixer"))
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -418,7 +418,7 @@ class TestTheInstallerOffersTheMixerOnWindows(unittest.TestCase):
         self.assertIn('$Role -eq "mixer"', text)
 
     def test_install_sh_accepts_mixer_on_windows(self):
-        text = (ROOT / "install.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
         self.assertIn("linux|freebsd|windows) _mp_mixer_ok=1", text)
 
     def test_launcher_exists_for_the_shortcut(self):
@@ -428,7 +428,7 @@ class TestTheInstallerOffersTheMixerOnWindows(unittest.TestCase):
 
 class TestNoConsoleWindows(unittest.TestCase):
     def test_the_player_hides_ffmpeg_and_ffprobe_children(self):
-        text = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertIn("def _no_console()", text)
         self.assertIn("timeout=6, **_no_console()", text)
         self.assertIn("bufsize=131072, **_no_console()", text)

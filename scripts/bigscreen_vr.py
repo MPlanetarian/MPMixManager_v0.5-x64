@@ -454,8 +454,8 @@ def liquid_backend(root: Path, config_dir: Path) -> str:
 
 def liquid_player_script(root: Path, backend: str) -> Path | None:
     root = Path(root)
-    vulkan = root / "MP_Audio_Player_Liquid_Glass.py"
-    opengl = root / "MP_Audio_Player_Liquid_Glass_OpenGL.py"
+    vulkan = root / "scripts" / "MP_Audio_Player_Liquid_Glass.py"
+    opengl = root / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py"
     if backend == "vulkan" and vulkan.is_file():
         return vulkan
     if opengl.is_file():
@@ -467,7 +467,7 @@ def liquid_player_script(root: Path, backend: str) -> Path | None:
 
 def visualizer_script(root: Path) -> Path | None:
     root = Path(root)
-    for path in (root / "MP_Liquid_Visualizer.py", root / "scripts" / "mp_liquid_visualizer_vulkan.py"):
+    for path in (root / "scripts" / "MP_Liquid_Visualizer.py", root / "scripts" / "mp_liquid_visualizer_vulkan.py"):
         if path.is_file():
             return path
     return None

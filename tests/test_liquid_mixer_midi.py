@@ -11,7 +11,9 @@ from unittest.mock import MagicMock, patch
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MIXER_DIR = PROJECT_ROOT / "MP_Liquid_Mixer"
 sys.path.insert(0, str(MIXER_DIR))
+sys.path.insert(0, str(MIXER_DIR / "scripts"))
 sys.path.insert(0, str(PROJECT_ROOT))
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 import mixer_midi  # noqa: E402
 

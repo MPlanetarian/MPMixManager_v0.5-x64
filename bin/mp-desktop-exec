@@ -55,7 +55,7 @@ shift
 # Prefer the tree this helper physically lives in. ~/.local/bin/mp-desktop-exec
 # is a symlink into an install, so resolving it names the tree to launch.
 _root=""
-if [ -n "${_OWN_TREE:-}" ] && [ -f "$_OWN_TREE/Mix_Archive_Manager.sh" ]; then
+if [ -n "${_OWN_TREE:-}" ] && { [ -f "$_OWN_TREE/Mix_Archive_Manager.sh" ] || [ -f "$_OWN_TREE/scripts/Mix_Archive_Manager.sh" ]; }; then
     _root="$_OWN_TREE"
 fi
 unset _OWN_TREE

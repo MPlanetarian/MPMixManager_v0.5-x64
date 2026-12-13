@@ -183,13 +183,13 @@ class TestHostWiring(unittest.TestCase):
     def test_favorites_and_file_manager_keep_their_keys(self):
         # H stays on Favorites (the README binding); Shift+F is an alias and
         # lowercase f still opens the file manager.
-        source = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertIn('elif data in (b"h", b"H"): self._toggle_favorite()', source)
         self.assertIn('elif data == b"F": self._toggle_favorite()', source)
         self.assertIn('elif data == b"f": self._open_selected_in_file_manager()', source)
 
     def test_manager_sh_has_the_menu_key(self):
-        source = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn("CHAR:h|CHAR:H)", source)
         self.assertIn("toggle_hidden_mode()", source)
 

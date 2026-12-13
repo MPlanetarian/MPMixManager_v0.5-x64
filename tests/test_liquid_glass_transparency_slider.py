@@ -254,7 +254,7 @@ class WindowsOpacityTest(unittest.TestCase):
         r._glfw.glfwSetWindowOpacity.assert_not_called()
         self.assertIsNone(r._vis_gl_opacity)
 
-        text = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
         draw = text.split("def draw(self, theme_name", 1)[1].split("\n    def ", 1)[0]
         glass_at = draw.find("glUseProgram(self._prog)")
         slider_at = draw.find("_draw_transparency_slider")
@@ -269,7 +269,7 @@ class WindowsOpacityTest(unittest.TestCase):
         strip is over that console, so GLFW never delivers a cursor event and
         the bar could never fade in. The host reads the OS pointer instead.
         """
-        text = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
         self.assertIn("_poll_windows_slider_hover", text)
         self.assertIn("GetCursorPos", text)
         # It must be called from the Windows frame loop, before the draw.
@@ -293,7 +293,7 @@ class SliderBarPositionTest(unittest.TestCase):
 
     def _ndc(self):
         """The live helper, extracted from the host's source."""
-        text = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
         block = text.split("def _ndc_y(px):", 1)[1].split("\n", 2)[2]
         namespace = {}
         exec("def _ndc_y(px, wh):\n" + block.split("\n\n")[0].replace(
@@ -301,7 +301,7 @@ class SliderBarPositionTest(unittest.TestCase):
         return namespace["_ndc_y"]
 
     def test_the_bar_sits_near_the_bottom_not_the_top(self):
-        text = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
         self.assertIn("-1.0 + (float(px) / float(wh)) * 2.0", text)
         self.assertNotIn("1.0 - (float(px) / float(wh)) * 2.0", text)
 
@@ -355,7 +355,7 @@ class SliderStripTest(unittest.TestCase):
 
     def test_the_host_hands_its_strip_to_the_renderer(self):
         """Source guard: the reservation and the bar must not drift apart."""
-        text = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
         self.assertIn("self.renderer._slider_strip_px = self._slider_strip()", text)
 
 
@@ -440,7 +440,7 @@ class MacOSPlayerGlassTest(unittest.TestCase):
     """
 
     def _host(self) -> str:
-        return (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(
+        return (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(
             encoding="utf-8")
 
     def test_the_player_draws_themed_glass_and_not_the_scene(self):

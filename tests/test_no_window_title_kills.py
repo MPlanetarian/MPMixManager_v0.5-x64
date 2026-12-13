@@ -50,11 +50,11 @@ class NoWindowTitleKillsTest(unittest.TestCase):
 
     def test_the_player_leaves_the_host_window_title_alone(self):
         """MP Gui embeds the player in its own console; it must not retitle it."""
-        player = (ROOT / "MP_Audio_Player.py").read_text(
+        player = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(
             encoding="utf-8", errors="replace"
         )
         self.assertIn("MP_KEEP_HOST_WINDOW_TITLE", player)
-        host = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
+        host = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
             encoding="utf-8", errors="replace"
         )
         self.assertIn('env["MP_KEEP_HOST_WINDOW_TITLE"] = "1"', host)
@@ -65,6 +65,7 @@ class NoWindowTitleKillsTest(unittest.TestCase):
         import sys
 
         sys.path.insert(0, str(ROOT))
+        sys.path.insert(0, str(ROOT / "scripts"))
         import importlib
 
         amp = importlib.import_module("MP_Audio_Player")

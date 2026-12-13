@@ -120,7 +120,7 @@ class QuietHelperTests(unittest.TestCase):
         for name in ("def _decode_stream_window", "def _ffprobe_duration"):
             block = source.split(name, 1)[1].split("\ndef ", 1)[0]
             self.assertIn("_quiet_subprocess_kwargs()", block)
-        player = (ROOT / "MP_Audio_Player.py").read_text(
+        player = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(
             encoding="utf-8", errors="replace"
         )
         start = player.split("class PlayerIPCServer", 1)[1].split(

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 for _p in (ROOT, ROOT / "scripts"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
+        sys.path.insert(0, str(_p / "scripts"))
 
 import liquid_glass_opengl
 import liquid_glass_vulkan
@@ -272,12 +273,12 @@ class TestInWindowVisualizerOnBothBackends(unittest.TestCase):
         renderer.sync_player_visualizer_opacity.assert_called_once_with(True)
 
     def test_vulkan_player_host_opts_into_the_background(self):
-        source = (ROOT / "MP_Audio_Player_Liquid_Glass.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass.py").read_text(encoding="utf-8")
         self.assertIn("allow_player_visualizer", source)
         self.assertIn("allow_visualizer", source)
 
     def test_opengl_player_host_still_opts_into_the_background(self):
-        source = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(encoding="utf-8")
         self.assertIn("allow_player_visualizer", source)
 
 

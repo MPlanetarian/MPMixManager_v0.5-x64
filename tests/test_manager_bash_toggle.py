@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MANAGER = ROOT / "Mix_Archive_Manager.sh"
+MANAGER = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 
 def _function_source() -> str:
@@ -125,7 +125,7 @@ class TestManagerBashToggle(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            stub = tmp_path / "MP_Gui.sh"
+            stub = tmp_path / "scripts" / "MP_Gui.sh"
             marker = tmp_path / "launched"
             stub.write_text(
                 "#!/usr/bin/env bash\nprintf 'GUI_LAUNCHED\\n' >> \"${MP_GUI_STUB_OUT}\"\n",

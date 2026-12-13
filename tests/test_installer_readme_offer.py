@@ -15,7 +15,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 HELPER = BASE_DIR / "scripts" / "mp_show_readme.sh"
-INSTALLER = BASE_DIR / "install.sh"
+INSTALLER = BASE_DIR / "scripts" / "install.sh"
 
 
 class TestReadmePath(unittest.TestCase):

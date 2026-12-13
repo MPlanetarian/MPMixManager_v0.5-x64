@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LAUNCHER = ROOT / "scripts" / "launch_mp_harmony.sh"
-MANAGER = ROOT / "Mix_Archive_Manager.sh"
+MANAGER = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 
 def _run_launcher(env_extra):

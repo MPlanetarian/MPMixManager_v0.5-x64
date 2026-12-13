@@ -252,7 +252,7 @@ class TestPlayerKey(unittest.TestCase):
 
 class TestManagerKey(unittest.TestCase):
     def test_the_menu_binds_x_to_the_mixer(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         # X is handled in the CHAR:* branch beside b/p/f, so a typed word such
         # as "exit" still reaches the text selection instead of launching.
         self.assertIn('[ "$ch" = "x" ] || [ "$ch" = "X" ]', text)
@@ -260,7 +260,7 @@ class TestManagerKey(unittest.TestCase):
         self.assertIn("[xX]|mixer|liquid-mixer|mp-liquid-mixer|mp_liquid_mixer) launch_mp_liquid_mixer", text)
 
     def test_a_typed_x_is_not_a_launch(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertNotIn("CHAR:x|CHAR:X)", text)
         start = text.index('CHAR:*) local ch="${key_action#CHAR:}"')
         body = text[start:start + 9000]
@@ -270,18 +270,18 @@ class TestManagerKey(unittest.TestCase):
         self.assertIn('[ -z "$typed_buffer" ]', body[x_at - 40:x_at])
 
     def test_the_menu_lists_the_mixer_key(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn("[G] MP Gui [X] Mixer", text)
 
     def test_the_launcher_routes_through_the_shared_helper(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = text.index("launch_mp_liquid_mixer() {")
         body = text[start:start + 2600]
         self.assertIn("liquid_mixer_launch.py", body)
         self.assertIn('"$py_bin" "$helper" launch', body)
 
     def test_the_quiet_menu_path_never_waits_for_a_key(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = text.index("launch_mp_liquid_mixer() {")
         body = text[start:start + 5000]
         quiet = body.index('if [ "$quiet" -eq 1 ]; then')
@@ -290,7 +290,7 @@ class TestManagerKey(unittest.TestCase):
     def test_the_shell_still_parses(self):
         import subprocess
         result = subprocess.run(
-            ["bash", "-n", str(ROOT / "Mix_Archive_Manager.sh")],
+            ["bash", "-n", str(ROOT / "scripts" / "Mix_Archive_Manager.sh")],
             capture_output=True,
             text=True,
         )

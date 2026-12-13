@@ -15,7 +15,7 @@ CODEBASE_DIR="$(cd -P "$_BIN_DIR/.." >/dev/null 2>&1 && pwd)"
 
 # Fallback candidate search if not found. Resolve by marker file rather than a
 # hard-coded user name or version-numbered directory.
-if [ ! -f "$CODEBASE_DIR/Mix_Archive_Manager.sh" ]; then
+if [ ! -f "$CODEBASE_DIR/Mix_Archive_Manager.sh" ] && [ ! -f "$CODEBASE_DIR/scripts/Mix_Archive_Manager.sh" ]; then
     _lib="$CODEBASE_DIR/scripts/lib/mp_install_dir.sh"
     [ ! -f "$_lib" ] && _lib="$HOME/.config/mix-manager/lib/mp_install_dir.sh"
     [ -f "$_lib" ] && . "$_lib"
@@ -25,7 +25,7 @@ if [ ! -f "$CODEBASE_DIR/Mix_Archive_Manager.sh" ]; then
     fi
     if [ -z "$_found" ]; then
         for _c in $(ls -d "$HOME"/MP*ix*anager* 2>/dev/null | sort -rV); do
-            if [ -f "$_c/Mix_Archive_Manager.sh" ]; then
+            if [ -f "$_c/Mix_Archive_Manager.sh" ] || [ -f "$_c/scripts/Mix_Archive_Manager.sh" ]; then
                 _found="$_c"
                 break
             fi
@@ -38,6 +38,7 @@ LAUNCHER="$CODEBASE_DIR/bin/mix-archive-manager"
 
 if [ ! -x "$LAUNCHER" ]; then
     LAUNCHER="$CODEBASE_DIR/Mix_Archive_Manager.sh"
+    [ ! -f "$LAUNCHER" ] && LAUNCHER="$CODEBASE_DIR/scripts/Mix_Archive_Manager.sh"
 fi
 
 # Monospace, at the point size of the user's default Konsole profile.

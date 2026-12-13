@@ -129,12 +129,12 @@ class TestOpenGLHost(unittest.TestCase):
         self.assertFalse(any(arg.endswith("MP_Audio_Player.py") for arg in argv))
 
     def test_normal_launch_targets_interactive_player(self):
-        self.assertEqual(player_argv()[-2:], [str(ROOT / "MP_Audio_Player.py"), "--interactive"])
+        self.assertEqual(player_argv()[-2:], [str(ROOT / "scripts" / "MP_Audio_Player.py"), "--interactive"])
 
 
 class TestManagerBackendConfiguration(unittest.TestCase):
     def test_manager_contains_liquid_glass_backend_wiring(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn('LIQUID_GLASS_BACKEND="${LIQUID_GLASS_BACKEND:-opengl}"', text)
         self.assertIn("configure_liquid_glass_backend", text)
         self.assertIn("MP_Audio_Player_Liquid_Glass_OpenGL.py", text)
@@ -153,7 +153,7 @@ class TestManagerBackendConfiguration(unittest.TestCase):
 
     def test_manager_shell_parses_cleanly(self):
         result = subprocess.run(
-            ["bash", "-n", str(ROOT / "Mix_Archive_Manager.sh")],
+            ["bash", "-n", str(ROOT / "scripts" / "Mix_Archive_Manager.sh")],
             capture_output=True,
             text=True,
         )
@@ -176,7 +176,7 @@ class TestOpenGLFrame(unittest.TestCase):
 
     def test_opengl_player_embed_check(self):
         result = subprocess.run(
-            [sys.executable, str(ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py"), "--embed-check"],
+            [sys.executable, str(ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py"), "--embed-check"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,

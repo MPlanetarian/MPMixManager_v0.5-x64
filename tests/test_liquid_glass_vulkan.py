@@ -41,7 +41,7 @@ class TestNvidiaSelection(unittest.TestCase):
 
 class TestMenuOption(unittest.TestCase):
     def test_option_three_is_liquid_glass_and_exit_is_thirty_eight(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         start = text.index("main_opts=(")
         end = text.index('); if [ -n "$CLI_INITIAL_ACTION" ]', start)
         keys = []
@@ -77,14 +77,14 @@ class TestMenuOption(unittest.TestCase):
 
     def test_shell_parses(self):
         result = subprocess.run(
-            ["bash", "-n", str(ROOT / "Mix_Archive_Manager.sh")],
+            ["bash", "-n", str(ROOT / "scripts" / "Mix_Archive_Manager.sh")],
             capture_output=True,
             text=True,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_key_l_launches_liquid_glass_on_main_screen(self):
-        text = (ROOT / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
+        text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn("CHAR:l|CHAR:L)", text)
         self.assertIn("[lL]) launch_mp_audio_player_liquid_glass", text)
         self.assertIn("[L] Liquid", text)
@@ -97,7 +97,7 @@ class TestHostDoesNotForkThePlayer(unittest.TestCase):
         self.assertFalse(any(arg.endswith("MP_Audio_Player.py") for arg in argv))
 
     def test_normal_launch_uses_the_unmodified_player(self):
-        self.assertEqual(player_argv()[-2:], [str(ROOT / "MP_Audio_Player.py"), "--interactive"])
+        self.assertEqual(player_argv()[-2:], [str(ROOT / "scripts" / "MP_Audio_Player.py"), "--interactive"])
 
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "an X11 display is required")
@@ -117,7 +117,7 @@ class TestNvidiaFrame(unittest.TestCase):
 
     def test_terminal_sits_in_the_glass_without_starting_playback(self):
         result = subprocess.run(
-            [sys.executable, str(ROOT / "MP_Audio_Player_Liquid_Glass.py"), "--embed-check"],
+            [sys.executable, str(ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass.py"), "--embed-check"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,

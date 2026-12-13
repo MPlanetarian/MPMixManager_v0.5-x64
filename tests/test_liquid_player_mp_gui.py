@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 import MP_Audio_Player as player
 
@@ -70,7 +71,7 @@ class TestLiquidPlayerMpGuiShortcut(unittest.TestCase):
         it, so MP Gui and the player exited with NameError after the companion
         window had already opened.
         """
-        text = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(
+        text = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py").read_text(
             encoding="utf-8")
         self.assertIn("def _mode_grid(", text)
         self.assertGreaterEqual(text.count("_mode_grid("), 3)
@@ -231,7 +232,7 @@ class TestLiquidPlayerMpGuiShortcut(unittest.TestCase):
              patch.object(player.subprocess, "Popen", return_value=MagicMock(pid=4321)) as popen:
             self.assertTrue(player.launch_mp_gui(base_dir=Path("/tmp/not-the-repo")))
         cmd = popen.call_args.args[0]
-        self.assertEqual(Path(cmd[1]).resolve(), (ROOT / "MP_Gui.sh").resolve())
+        self.assertEqual(Path(cmd[1]).resolve(), (ROOT / "scripts" / "MP_Gui.sh").resolve())
 
     def test_launch_mp_gui_reports_a_missing_launcher(self):
         with patch.object(Path, "is_file", return_value=False), \

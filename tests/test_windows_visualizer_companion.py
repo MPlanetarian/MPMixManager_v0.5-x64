@@ -25,7 +25,7 @@ class WindowsVisualizerCompanionTest(unittest.TestCase):
         The host now passes its PID to the companion and the companion exits
         when that process is gone, whatever the reason.
         """
-        host = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
+        host = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
             encoding="utf-8", errors="replace"
         )
         self.assertIn('env["MP_VISUALIZER_HOST_PID"] = str(os.getpid())', host)
@@ -68,7 +68,7 @@ class WindowsVisualizerCompanionTest(unittest.TestCase):
                     os.environ[key] = value
 
     def test_launcher_and_host_do_not_match_their_own_query(self):
-        host = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
+        host = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
             encoding="utf-8", errors="replace"
         )
         self.assertIn('$_.Name -like "python*"', host)
@@ -90,7 +90,7 @@ class WindowsVisualizerCompanionTest(unittest.TestCase):
         self.assertNotIn("mark_player_visualizer_attached(visible=True)", gui)
 
     def test_windows_host_publishes_geometry(self):
-        host = (ROOT / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
+        host = (ROOT / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py").read_text(
             encoding="utf-8", errors="replace"
         )
         publish = host.split("def _publish_player_window_geometry", 1)[1].split(

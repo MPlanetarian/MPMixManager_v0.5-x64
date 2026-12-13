@@ -24,7 +24,7 @@ from tests.mp_test_bash import BASH  # noqa: E402
 import MP_Audio_Player_Liquid_Glass as lg_vulkan  # noqa: E402
 import MP_Audio_Player_Liquid_Glass_OpenGL as lg_opengl  # noqa: E402
 
-MANAGER = ROOT / "Mix_Archive_Manager.sh"
+MANAGER = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 WHITE = (255, 255, 255)
 DEFAULT_INK = (24, 26, 34)
 _SGR = re.compile(r"\x1b\[([0-9;]*)m")
@@ -122,7 +122,7 @@ class HeaderValueColorTest(unittest.TestCase):
         export MP_GUI_SESSION=1
         export WEATHER_ENABLED=false
         export PLANETS_ENABLED=false
-        source ./Mix_Archive_Manager.sh >/dev/null 2>&1 || true
+        source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1 || true
         set_theme_colors retro_linux_memories
         _TERM_COLS=140
         _TERM_LINES=40

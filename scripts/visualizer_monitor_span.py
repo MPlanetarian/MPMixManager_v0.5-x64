@@ -48,7 +48,7 @@ ROLE_NONE, ROLE_OWNER, ROLE_SPAWNED = "", "owner", "spawned"
 def project_root() -> Path:
     """Locate the program folder that holds ``MP_Liquid_Visualizer.py``."""
     here = Path(__file__).resolve().parent
-    if (here.parent / "MP_Liquid_Visualizer.py").is_file():
+    if (here.parent / "scripts" / "MP_Liquid_Visualizer.py").is_file():
         return here.parent
     return here
 
@@ -56,7 +56,7 @@ def project_root() -> Path:
 def visualizer_entry_path() -> Optional[Path]:
     """The launcher used when a spanned window is spawned."""
     root = project_root()
-    for cand in (root / "MP_Liquid_Visualizer.py", root / "scripts" / "mp_liquid_visualizer_vulkan.py"):
+    for cand in (root / "scripts" / "MP_Liquid_Visualizer.py", root / "scripts" / "mp_liquid_visualizer_vulkan.py"):
         if cand.is_file():
             return cand
     return None

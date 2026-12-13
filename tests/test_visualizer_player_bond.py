@@ -23,6 +23,7 @@ BASE = Path(__file__).resolve().parent.parent
 SCRIPTS = BASE / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
+    sys.path.insert(0, str(SCRIPTS / "scripts"))
 
 import liquid_player_visualizer as vis  # noqa: E402
 import mp_liquid_visualizer_vulkan as vulkan_vis  # noqa: E402

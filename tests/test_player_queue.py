@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-PLAYER_PY = BASE_DIR / "MP_Audio_Player.py"
+PLAYER_PY = BASE_DIR / "scripts" / "MP_Audio_Player.py"
 
 import MP_Audio_Player
 

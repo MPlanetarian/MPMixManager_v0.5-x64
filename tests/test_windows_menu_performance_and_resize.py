@@ -9,7 +9,7 @@ from pathlib import Path
 from tests.mp_test_bash import BASH
 
 ROOT = Path(__file__).resolve().parent.parent
-MANAGER = ROOT / "Mix_Archive_Manager.sh"
+MANAGER = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 
 
 def _bash(body: str) -> subprocess.CompletedProcess:
@@ -42,7 +42,7 @@ class WindowsMenuPerformanceAndResizeTest(unittest.TestCase):
 
         res = _bash(
             """
-            source ./Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
+            source ./scripts/Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
             _gamepad_take() { return 1; }
             _NAV_WIN_CON=1
             _nav_pending=""
@@ -80,7 +80,7 @@ class WindowsMenuPerformanceAndResizeTest(unittest.TestCase):
                 export HOME="{tmp}"
                 mkdir -p "$HOME/.config/mix-manager"
                 printf '40 120\\n' > "$HOME/.config/mix-manager/console_size"
-                source ./Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
+                source ./scripts/Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
                 _WIN_CURSOR_HIDER_PID=""
                 OS_TYPE="windows"
                 UNAME_S="MINGW64_NT-10.0"
@@ -129,7 +129,7 @@ class WindowsMenuPerformanceAndResizeTest(unittest.TestCase):
                 f"""
                 export HOME="{tmp}"
                 mkdir -p "$HOME/.config/mix-manager"
-                source ./Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
+                source ./scripts/Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
                 _WIN_CURSOR_HIDER_PID=""
                 exec 0< <(sleep 30)
                 update_terminal_geometry 1
@@ -156,7 +156,7 @@ class WindowsMenuPerformanceAndResizeTest(unittest.TestCase):
         """Linux-only MPRIS and /proc/mounts scans must fast-path on Windows."""
         res = _bash(
             """
-            source ./Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
+            source ./scripts/Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
             OS_TYPE="windows"
             UNAME_S="MINGW64_NT-10.0-19045"
             if _mpris_player_info AUDACIOUS audacious; then echo "MPRIS=1"; else echo "MPRIS=0"; fi
@@ -186,7 +186,7 @@ class WindowsMenuPerformanceAndResizeTest(unittest.TestCase):
                 printf '%s\\n%s\\n' "  CPU Load: Active  |  Disk: 100G free (10% used)" "sensorium" > "$HOME/.config/mix-manager/perf_display.cache"
                 printf '%s\\n' "${{EPOCHSECONDS:-$(date +%s)}}" > "$HOME/.config/mix-manager/perf_display.stamp"
                 printf '%s\\n' "sensorium" > "$HOME/.config/mix-manager/theme"
-                source ./Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
+                source ./scripts/Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
                 _MENU_CURSOR_LOCK=1
                 out="$(get_system_perf_stats)"
                 printf 'HIT=%s\\n' "$out"

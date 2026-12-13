@@ -258,7 +258,7 @@ class TestAutoStartVisualizerOnLiquidPlayer(unittest.TestCase):
         self.assertIn("--preset random", content)
         self.assertIn("MP_Liquid_Visualizer", content)
 
-        mgr_script = ROOT_DIR / "Mix_Archive_Manager.sh"
+        mgr_script = ROOT_DIR / "scripts" / "Mix_Archive_Manager.sh"
         self.assertTrue(mgr_script.is_file())
         mgr_content = mgr_script.read_text(encoding="utf-8")
         self.assertIn("launch_mp_audio_player_liquid_glass", mgr_content)

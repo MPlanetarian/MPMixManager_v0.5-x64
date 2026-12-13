@@ -21,8 +21,9 @@ import unittest
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-MGR_SH = BASE_DIR / "Mix_Archive_Manager.sh"
+MGR_SH = BASE_DIR / "scripts" / "Mix_Archive_Manager.sh"
 sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(BASE_DIR / "scripts"))
 
 import MP_Audio_Player as player
 
@@ -188,7 +189,7 @@ class TestBothWindowsPoll(unittest.TestCase):
         self.assertIn("_LAST_THEME_STAMP", tick)
 
     def test_player_frame_loop_polls_the_theme_file(self):
-        text = (BASE_DIR / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        text = (BASE_DIR / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         run = text[text.index("    def run(self):"):]
         run = run[:run.index("    def _input_loop(self):")]
         self.assertIn("_follow_shared_theme()", run)
@@ -201,7 +202,7 @@ class TestBothWindowsPoll(unittest.TestCase):
         self.assertIn("_theme_seen", follow)
 
     def test_player_remembers_its_own_write(self):
-        text = (BASE_DIR / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        text = (BASE_DIR / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         key = text[text.index('elif data in (b"c", b"C"):'):]
         key = key[:key.index("elif data in (b\"b\"")]
         self.assertIn("_theme_seen", key)

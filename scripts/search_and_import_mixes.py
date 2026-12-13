@@ -439,8 +439,7 @@ def run_flac_conversion_if_requested(dest_dir):
     script_dir = Path(__file__).resolve().parent
     candidates = [
         script_dir / "Make_SOF_FLAC_CONVERSION.sh",
-        script_dir / "scripts" / "Make_SOF_FLAC_CONVERSION.sh",
-        script_dir.parent / "Make_SOF_FLAC_CONVERSION.sh"
+        script_dir.parent / "scripts" / "Make_SOF_FLAC_CONVERSION.sh",
     ]
     conv_script = next((c for c in candidates if c.is_file()), None)
     if conv_script:

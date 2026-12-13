@@ -162,7 +162,7 @@ def shortcut_targets(root: Path) -> dict[str, dict]:
         },
         "MP Mix Manager": {
             "comment": "Launch MP Mix Manager",
-            "script": root / "Mix_Archive_Manager.sh",
+            "script": root / "scripts" / "Mix_Archive_Manager.sh",
             "windows_bat": root / "manager.bat",
             "terminal": True,
             "categories": "AudioVideo;Audio;Utility;",
@@ -173,7 +173,7 @@ def shortcut_targets(root: Path) -> dict[str, dict]:
         },
         "MP Gui": {
             "comment": "Launch MP Gui",
-            "script": root / "MP_Gui.sh",
+            "script": root / "scripts" / "MP_Gui.sh",
             "windows_bat": root / "launch_mp_gui.bat",
             "terminal": False,
             "categories": "AudioVideo;Audio;Utility;",
@@ -659,7 +659,7 @@ def register_mac_app(app: Path) -> None:
 def windows_launcher_cmd(name: str, spec: dict, root: Path) -> str:
     """A .cmd the Desktop shortcut can open when no ready-made .bat exists."""
     if name == "MP Liquid Visualizer":
-        visualizer = str(root / "MP_Liquid_Visualizer.py")
+        visualizer = str(root / "scripts" / "MP_Liquid_Visualizer.py")
         return (
             "@echo off\n"
             "setlocal\n"

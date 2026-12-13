@@ -313,12 +313,12 @@ def launch_argv(role: str, base: Optional[Path] = None) -> list[str]:
     """The same launchers the tray menu and the desktop shortcuts use."""
     base = Path(base) if base is not None else base_dir()
     if role == ROLE_GUI:
-        return ["bash", str(base / "MP_Gui.sh")]
+        return ["bash", str(base / "scripts" / "MP_Gui.sh")]
     if role == ROLE_MANAGER:
         for candidate in (base / "bin" / "launch-manager", base / "bin" / "mix-archive-manager"):
             if candidate.is_file():
                 return [str(candidate)]
-        return ["bash", str(base / "Mix_Archive_Manager.sh")]
+        return ["bash", str(base / "scripts" / "Mix_Archive_Manager.sh")]
     if role == ROLE_LIQUID:
         for candidate in (
             base / "scripts" / "launch-liquid-glass",
@@ -326,12 +326,12 @@ def launch_argv(role: str, base: Optional[Path] = None) -> list[str]:
         ):
             if candidate.is_file():
                 return [str(candidate)]
-        return [sys.executable, str(base / "MP_Audio_Player_Liquid_Glass_OpenGL.py")]
+        return [sys.executable, str(base / "scripts" / "MP_Audio_Player_Liquid_Glass_OpenGL.py")]
     if role == ROLE_VISUALIZER:
         launcher = base / "scripts" / "launch_liquid_visualizer.sh"
         if launcher.is_file():
             return ["bash", str(launcher)]
-        return [sys.executable, str(base / "MP_Liquid_Visualizer.py")]
+        return [sys.executable, str(base / "scripts" / "MP_Liquid_Visualizer.py")]
     if role == ROLE_MIXER:
         launcher = base / "scripts" / "launch_liquid_mixer.sh"
         if launcher.is_file():
@@ -644,7 +644,7 @@ def _fallback_close(base: Path) -> None:
     """Close the five apps when the tray helpers are unavailable."""
     script = base / "scripts" / "kill_all_mp_audio_players.sh"
     if not script.is_file():
-        script = base / "kill_all_mp_audio_players.sh"
+        script = base / "scripts" / "kill_all_mp_audio_players.sh"
     if script.is_file():
         try:
             subprocess.run(

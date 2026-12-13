@@ -32,6 +32,7 @@ from unittest.mock import MagicMock, patch
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(ROOT / "scripts"))
 
 import MP_Audio_Player as player  # noqa: E402
 
@@ -382,7 +383,7 @@ class DragReportingTest(unittest.TestCase):
     """
 
     def test_the_player_arms_button_drag_reporting(self):
-        source = (ROOT / "MP_Audio_Player.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "MP_Audio_Player.py").read_text(encoding="utf-8")
         self.assertIn("\\033[?1002h", source,
                       "a drag on the volume slider needs button-motion reports")
         self.assertIn("\\033[?1002l", source,

@@ -5,7 +5,7 @@ rules bash 3.2 gets wrong). On macOS `/bin/bash` is still 3.2.57, so a test
 that runs `["bash", ...]` gets a shell that cannot even parse
 `Mix_Archive_Manager.sh`:
 
-    ./Mix_Archive_Manager.sh: line 777: syntax error near unexpected token `}'
+    ./scripts/Mix_Archive_Manager.sh: line 777: syntax error near unexpected token `}'
 
 `Mix_Archive_Manager.sh` line 2 upgrades a *run* of the manager to a
 Homebrew/usr-local bash 5, but that re-exec happens in the child, not in the
@@ -16,7 +16,7 @@ This module gives every test the same answer:
 
     from tests.mp_test_bash import BASH
 
-    subprocess.run([BASH, "-c", "source ./Mix_Archive_Manager.sh; ..."])
+    subprocess.run([BASH, "-c", "source ./scripts/Mix_Archive_Manager.sh; ..."])
 
 `MP_TEST_BASH` overrides it outright, which is how a CI job pins a specific
 interpreter.

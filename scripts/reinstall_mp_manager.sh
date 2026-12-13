@@ -18,11 +18,11 @@
 # audio files.
 #
 # Usage:
-#   ./install.sh --reinstall                     Ask what to preserve
-#   ./install.sh --reinstall --yes               Preserve everything, no prompt
-#   ./install.sh --reinstall --fresh --yes       Wipe everything (no preserve)
-#   ./install.sh --reinstall --dry-run --yes     Show the plan, change nothing
-#   ./install.sh --reinstall --preserve-playlists \
+#   ./scripts/install.sh --reinstall                     Ask what to preserve
+#   ./scripts/install.sh --reinstall --yes               Preserve everything, no prompt
+#   ./scripts/install.sh --reinstall --fresh --yes       Wipe everything (no preserve)
+#   ./scripts/install.sh --reinstall --dry-run --yes     Show the plan, change nothing
+#   ./scripts/install.sh --reinstall --preserve-playlists \
 #                            --preserve-music-folders \
 #                            --preserve-archive-config --yes
 #
@@ -61,10 +61,14 @@ _resolve_script() {
 }
 
 _HELPER_DIR="$(_resolve_script "${BASH_SOURCE[0]}")"
-if [ -f "$_HELPER_DIR/Mix_Archive_Manager.sh" ]; then
+if [ -f "$_HELPER_DIR/Mix_Archive_Manager.sh" ] && [ "$(basename "$_HELPER_DIR")" != "scripts" ]; then
     DEFAULT_ROOT="$_HELPER_DIR"
 elif [ -f "$_HELPER_DIR/../Mix_Archive_Manager.sh" ]; then
     DEFAULT_ROOT="$(cd -P "$_HELPER_DIR/.." >/dev/null 2>&1 && pwd)"
+elif [ -f "$_HELPER_DIR/Mix_Archive_Manager.sh" ] || [ -f "$_HELPER_DIR/../scripts/Mix_Archive_Manager.sh" ]; then
+    DEFAULT_ROOT="$(cd -P "$_HELPER_DIR/.." >/dev/null 2>&1 && pwd)"
+elif [ -f "$_HELPER_DIR/scripts/Mix_Archive_Manager.sh" ]; then
+    DEFAULT_ROOT="$_HELPER_DIR"
 else
     DEFAULT_ROOT="$_HELPER_DIR"
 fi
@@ -122,9 +126,9 @@ usage() {
     echo "  -h, --help                   Show this help"
     echo ""
     echo "The installer calls this script for you:"
-    echo "  ./install.sh --reinstall"
-    echo "  ./install.sh --reinstall --yes"
-    echo "  ./install.sh --reinstall --fresh --yes"
+    echo "  ./scripts/install.sh --reinstall"
+    echo "  ./scripts/install.sh --reinstall --yes"
+    echo "  ./scripts/install.sh --reinstall --fresh --yes"
     echo ""
     echo -e "${BOLD}Converted audio is never deleted.${NC}"
     echo "Remove your own converted files from the archive folders when you are ready."
@@ -173,7 +177,9 @@ while [ $# -gt 0 ]; do
 done
 
 [ -d "$ROOT" ] || die "Install directory was not found: $ROOT"
-[ -f "$ROOT/Mix_Archive_Manager.sh" ] || die "This does not look like an MP Mix Manager install: $ROOT"
+if [ ! -f "$ROOT/Mix_Archive_Manager.sh" ] && [ ! -f "$ROOT/scripts/Mix_Archive_Manager.sh" ]; then
+    die "This does not look like an MP Mix Manager install: $ROOT"
+fi
 
 if [ "$NO_PRESERVE" -eq 1 ]; then
     PRESERVE_PLAYLISTS=0
@@ -823,7 +829,7 @@ if [ "${MP_REINSTALL_FROM_INSTALLER:-0}" = "1" ]; then
     echo -e "  The installer continues next: permissions, folder scaffolds,"
     echo -e "  symlinks, and desktop shortcuts are installed again."
 else
-    echo -e "  Run ${BOLD}./install.sh${NC} to finish the install, or start the manager"
+    echo -e "  Run ${BOLD}./scripts/install.sh${NC} to finish the install, or start the manager"
     echo -e "  with ${BOLD}manager${NC}."
 fi
 echo ""

@@ -10,7 +10,7 @@ from pathlib import Path
 from tests.mp_test_bash import BASH
 
 BASE = Path(__file__).resolve().parent.parent
-SCRIPT = BASE / "convert_audio_format.sh"
+SCRIPT = BASE / "scripts" / "convert_audio_format.sh"
 
 
 def _stub_ffmpeg(path: Path, log: Path, fail: bool) -> None:

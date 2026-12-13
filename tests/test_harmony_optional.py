@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MANAGER = ROOT / "Mix_Archive_Manager.sh"
+MANAGER = ROOT / "scripts" / "Mix_Archive_Manager.sh"
 LAUNCHER = ROOT / "scripts" / "launch_mp_harmony.sh"
 
 MISSING_DIR = ROOT / "no-such-harmony-dir-for-this-test"
