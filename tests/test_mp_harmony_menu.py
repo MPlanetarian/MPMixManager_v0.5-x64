@@ -28,11 +28,11 @@ class TestHarmonyMenu(unittest.TestCase):
     def test_ai_is_the_first_selectable_row(self):
         text = MANAGER.read_text(encoding="utf-8")
         ai = text.index(
-            '"AI|Load MP Mix Manager AI Assistant (MP Harmony) (New)|'
-            '(Shift+A • starts Ollama if needed • loads gpt-oss-pinned:latest)"'
+            '"AI|MP Harmony AI Assistant|'
+            '(Shift+A • starts Ollama • gpt-oss-pinned)"'
         )
-        mp = text.index('"MP|MP GUI Mix Manager (New)|(Press G • Liquid Glass window • runs MP Gui)"')
-        zero = text.index('"0|Run Any Desktop Shortcuts|')
+        mp = text.index('"MP|MP GUI Mix Manager|(Press G • Liquid Glass window)"')
+        zero = text.index('"0|Desktop Shortcuts|')
         self.assertLess(ai, mp)
         self.assertLess(mp, zero)
         self.assertIn(

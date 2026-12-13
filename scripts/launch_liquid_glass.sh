@@ -38,7 +38,7 @@ if [ ! -f "$BASE_DIR/MP_Audio_Player_Liquid_Glass_OpenGL.py" ] && [ ! -f "$BASE_
     # A copied launcher has no library beside it. Take the newest tree in $HOME.
     if [ -z "$_found" ]; then
         for _c in $(ls -d "$HOME"/MP*ix*anager* 2>/dev/null | sort -rV); do
-            if [ -f "$_c/MP_Audio_Player_Liquid_Glass_OpenGL.py" ] || [ -f "$_c/MP_Audio_Player_Liquid_Glass.py" ] || [ -f "$_c/MP_Audio_Player_Liquid_Glass_macOS.py" ]; then
+            if [ -f "$_c/MP_Audio_Player_Liquid_Glass_OpenGL.py" ] || [ -f "$_c/MP_Audio_Player_Liquid_Glass.py" ] || [ -f "$_c/MP_Audio_Player_Liquid_Glass_macOS.py" ] || [ -f "$_c/scripts/MP_Audio_Player_Liquid_Glass_OpenGL.py" ] || [ -f "$_c/scripts/MP_Audio_Player_Liquid_Glass.py" ] || [ -f "$_c/scripts/MP_Audio_Player_Liquid_Glass_macOS.py" ]; then
                 _found="$_c"
                 break
             fi
@@ -258,7 +258,8 @@ _mp_vis_running() {
         || pgrep -f "python[^ ]* [^ ]*mp_liquid_visualizer_vulkan\.py" >/dev/null 2>&1
 }
 if _mp_visualizer_companion_enabled && ! _mp_vis_running; then
-    VIS_PY="$BASE_DIR/MP_Liquid_Visualizer.py"
+    VIS_PY="$BASE_DIR/scripts/MP_Liquid_Visualizer.py"
+    [ ! -f "$VIS_PY" ] && VIS_PY="$BASE_DIR/MP_Liquid_Visualizer.py"
     [ ! -f "$VIS_PY" ] && VIS_PY="$BASE_DIR/scripts/mp_liquid_visualizer_vulkan.py"
     if [ -f "$VIS_PY" ]; then
         # Mark it active before the child starts, or its first poll reads
@@ -312,7 +313,11 @@ for _py in \
 done
 # Reset the shared equalizer whenever MP Liquid is launched on Linux. This must
 # finish before the player reads the equalizer, so it stays synchronous.
-if [ "$(uname -s 2>/dev/null)" = "Linux" ] && [ -f "$BASE_DIR/MP_Audio_Player.py" ]; then
-    "$PYTHON_BIN" "$BASE_DIR/MP_Audio_Player.py" --reset-eq >/dev/null 2>&1 || true
+# Flatten the shared equaliser before the player reads it. The engine lives
+# in scripts/ on every supported system (Linux, macOS, Windows, FreeBSD).
+_EQ_PY="$BASE_DIR/scripts/MP_Audio_Player.py"
+[ ! -f "$_EQ_PY" ] && _EQ_PY="$BASE_DIR/MP_Audio_Player.py"
+if [ -f "$_EQ_PY" ]; then
+    "$PYTHON_BIN" "$_EQ_PY" --reset-eq >/dev/null 2>&1 || true
 fi
 exec "$PYTHON_BIN" "$TARGET_PY" "$@"

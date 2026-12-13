@@ -331,13 +331,14 @@ class LiquidMixer(GlassHost):
     # window / lifecycle
     # ------------------------------------------------------------------
     def _play_loader_video(self, flag: str) -> None:
-        """Play Exit_MP_Video.mp4 through the shared loader script.
+        """Play Exit_Loader.mp4 through the shared loader script.
 
         ``--intro-force`` runs before the mixer window exists and
-        ``--exit-force`` runs after it has been destroyed, so the movie is the
-        only thing on screen in both cases. The script resolves the movie,
-        picks the player and bounds the wait itself; a missing movie or player
-        must never stop the mixer from opening or closing.
+        ``--exit-force`` runs once after it has been destroyed, so the movie
+        is the only thing on screen in both cases. The script prefers
+        Exit_Loader.mp4 and falls back to Exit_MP_Video.mp4. It picks the
+        player and bounds the wait itself; a missing movie or player must
+        never stop the mixer from opening or closing.
 
         Settings > Startup & Exit can turn either movie off; the switch is
         checked here rather than in the script so both the shortcut and every
@@ -354,23 +355,39 @@ class LiquidMixer(GlassHost):
         if not script.is_file():
             _log(f"loader video skipped: {script} is missing")
             return
+        bash = "bash"
+        if sys.platform == "win32":
+            try:
+                from windows_bash import find_bash
+                found = str(find_bash() or "")
+                if found and "windowsapps" not in found.lower():
+                    bash = found
+            except Exception:
+                bash = "bash"
         env = dict(os.environ)
         # A desktop launch has no terminal for the skip key. Without this the
         # exit movie would try to read stdin and can wait for a keypress.
         env["MP_EXIT_VIDEO_NO_TTY"] = "1"
+        # Prefer Exit_Loader.mp4. The loader falls back to Exit_MP_Video.mp4.
+        env["MP_MIXER_LOADER"] = "1"
         # A parent MP window may have set the one-shot player-intro handshake;
         # the mixer plays its own movie regardless.
         env.pop("MP_PLAYER_INTRO_DONE", None)
+        env.pop("MP_NO_PLAYER_INTRO", None)
         _log(f"playing loader video {flag}")
+        run_kwargs = dict(
+            cwd=str(PROJECT_ROOT),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env=env,
+        )
+        # pythonw has no console. A bare bash helper would open one and flash
+        # a terminal over the movie.
+        if sys.platform == "win32":
+            run_kwargs["creationflags"] = 0x08000000
         try:
-            subprocess.run(
-                ["bash", str(script), flag],
-                cwd=str(PROJECT_ROOT),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                env=env,
-            )
+            subprocess.run([bash, str(script), flag], **run_kwargs)
         except Exception as exc:  # never block the window on the movie
             _log(f"loader video {flag} failed: {exc}")
 

@@ -9,6 +9,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def _bash_path(path):
+    """Git Bash path for a Windows or POSIX path."""
+    text = str(Path(path)).replace("\\", "/")
+    if len(text) >= 2 and text[1] == ":":
+        return "/" + text[0].lower() + text[2:]
+    return text
+
+
 def _manager_text():
     return (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
 
@@ -24,7 +32,7 @@ class TestMenuWiring(unittest.TestCase):
     def test_option_37_is_linux_only_and_exit_is_38(self):
         text = _manager_text()
         self.assertIn(
-            'if [ "${OS_TYPE:-}" = "linux" ]; then main_opts+=("37|Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)|(Text console • enables MP Mix Manager TTY Audio Mode)"); fi; main_opts+=("38|Exit Manager|(or q / exit)")',
+            'if [ "${OS_TYPE:-}" = "linux" ]; then main_opts+=("37|TTY Desktop Switcher|(Text console • TTY audio mode)"); fi; main_opts+=("38|Exit|(or q)")',
             text,
         )
         self.assertNotIn('"37|Exit Manager|(or q / exit)"', text)
@@ -39,11 +47,11 @@ class TestMenuWiring(unittest.TestCase):
         self.assertIn("MP Mix Manager TTY Audio Mode", text)
         self.assertIn('player="mp_audio_player"', text)
         help_text = (ROOT / "scripts" / "show_help.sh").read_text(encoding="utf-8")
-        self.assertIn("Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)", help_text)
+        self.assertIn("TTY Desktop Switcher", help_text)
         self.assertIn("Linux only. This row is hidden", help_text)
         self.assertLess(
-            help_text.index("Linux TTY Desktop Switcher"),
-            help_text.index("Exit Manager"),
+            help_text.index("TTY Desktop Switcher"),
+            help_text.index("Exit the application"),
         )
 
     def test_linux_menu_hides_the_row_on_other_systems(self):
@@ -70,10 +78,10 @@ class TestMenuWiring(unittest.TestCase):
         result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         linux, other = result.stdout.split("---darwin---", 1)
-        self.assertIn("37|Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)|", linux)
-        self.assertIn("38|Exit Manager|", linux)
-        self.assertNotIn("37|Linux TTY Desktop Switcher", other)
-        self.assertEqual(other.count("38|Exit Manager|"), 2)
+        self.assertIn("37|TTY Desktop Switcher|", linux)
+        self.assertIn("38|Exit|", linux)
+        self.assertNotIn("37|TTY Desktop Switcher", other)
+        self.assertEqual(other.count("38|Exit|"), 2)
 
     def test_switch_script_parses(self):
         script = ROOT / "scripts" / "MP_Desktop_CLI_Switch.sh"
@@ -86,7 +94,7 @@ class TestTtyAudioMode(unittest.TestCase):
     def _run(self, body, home):
         script = _tty_block() + "\n" + textwrap.dedent(body)
         env = os.environ.copy()
-        env["HOME"] = str(home)
+        env["HOME"] = _bash_path(home)
         for key in (
             "MP_MIX_MANAGER_TTY_MODE",
             "MP_TTY_SESSION_ONLY",
@@ -95,8 +103,12 @@ class TestTtyAudioMode(unittest.TestCase):
             "SSH_TTY",
         ):
             env.pop(key, None)
+        # Git Bash on Windows truncates a bash -c argument around 8 KB, which
+        # cuts this block off inside a case statement. A file keeps the whole script.
+        path = Path(home) / "tty_case.sh"
+        path.write_text(script, encoding="utf-8", newline="\n")
         return subprocess.run(
-            ["bash", "-c", script],
+            ["bash", str(path)],
             capture_output=True,
             text=True,
             env=env,
@@ -161,7 +173,7 @@ class TestTtyAudioMode(unittest.TestCase):
             BOLD= CYAN= NC= YELLOW= GREEN= RED= DIM=
             systemctl() {{ printf '%s\\n' graphical.target; }}
             OS_TYPE=linux
-            SCRIPT_DIR={str(Path(home))}
+            SCRIPT_DIR={_bash_path(home)}
             DISPLAY=:0
             manage_linux_tty_desktop_switch <<< 'n'
             echo AFTER_NO
@@ -196,7 +208,7 @@ class TestTtyAudioMode(unittest.TestCase):
             BOLD= CYAN= NC= YELLOW= GREEN= RED= DIM=
             systemctl() {{ printf '%s\\n' multi-user.target; }}
             OS_TYPE=linux
-            SCRIPT_DIR={str(Path(home))}
+            SCRIPT_DIR={_bash_path(home)}
             unset DISPLAY WAYLAND_DISPLAY
             mp_tty_audio_mode_enable
             manage_linux_tty_desktop_switch <<< 'y'
@@ -242,7 +254,7 @@ class TestTtyAudioMode(unittest.TestCase):
             BOLD= CYAN= NC= YELLOW= GREEN= RED= DIM=
             systemctl() {{ printf '%s\\n' graphical.target; }}
             OS_TYPE=linux
-            SCRIPT_DIR={str(Path(home))}
+            SCRIPT_DIR={_bash_path(home)}
             unset DISPLAY WAYLAND_DISPLAY
             manage_linux_tty_desktop_switch <<< 'y'
             test -f "$HOME/.config/mix-manager/tty_audio_mode" && echo FLAG || echo NOFLAG
@@ -268,7 +280,7 @@ class TestTtyAudioMode(unittest.TestCase):
             BOLD= CYAN= NC= YELLOW= GREEN= RED= DIM=
             systemctl() {{ printf '%s\\n' graphical.target; }}
             OS_TYPE=linux
-            SCRIPT_DIR={str(Path(home))}
+            SCRIPT_DIR={_bash_path(home)}
             unset DISPLAY WAYLAND_DISPLAY
             export SSH_CONNECTION="198.51.100.50 51234 192.0.2.13 22"
             export SSH_TTY=/dev/pts/1
@@ -402,7 +414,7 @@ class TestTtyKioskUnit(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("User=mixuser", result.stdout)
         self.assertIn("XDG_RUNTIME_DIR=/run/user/1000", result.stdout)
-        self.assertIn(f"ExecStart=/usr/bin/bash {ROOT / 'Mix_Archive_Manager.sh'}", result.stdout)
+        self.assertIn(f"ExecStart=/usr/bin/bash {ROOT / 'scripts' / 'Mix_Archive_Manager.sh'}", result.stdout)
         self.assertNotIn("@USER@", result.stdout)
         self.assertIn("set -euo pipefail", (ROOT / "scripts" / "mp_tty_kiosk.sh").read_text(encoding="utf-8"))
         self.assertIn("IFS=$'\\n\\t'", (ROOT / "scripts" / "mp_tty_kiosk.sh").read_text(encoding="utf-8"))

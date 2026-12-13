@@ -119,6 +119,15 @@ find_exit_video_path() {
     if [ -n "${EXIT_VIDEO_FILE:-}" ]; then
         cand_list+=("${EXIT_VIDEO_FILE}" "$SCRIPT_DIR/${EXIT_VIDEO_FILE}")
     fi
+    # MP Liquid Mixer asks for Exit_Loader.mp4 on the way in and on the way
+    # out. The shipped closing movie is the fallback when that file is absent.
+    if [ "${MP_MIXER_LOADER:-0}" = "1" ]; then
+        cand_list+=(
+            "$SCRIPT_DIR/Exit_Loader.mp4"
+            "$SCRIPT_DIR/assets/Exit_Loader.mp4"
+            "$HOME/Videos/Exit_Loader.mp4"
+        )
+    fi
     cand_list+=(
         "$SCRIPT_DIR/Exit_MP_Video.mp4"
         "$SCRIPT_DIR/assets/Exit_MP_Video.mp4"
@@ -743,8 +752,9 @@ display_player_intro_video() {
     intro_vid="$(find_exit_video_path)" || return 0
     [ -z "$intro_vid" ] && return 0
 
-    local player_pid=""
-    _launch_borderless_video "$intro_vid" "MP Liquid Player" || return 0
+    local player_pid="" title="MP Liquid Player"
+    [ "${MP_MIXER_LOADER:-0}" = "1" ] && title="MP Liquid Mixer"
+    _launch_borderless_video "$intro_vid" "$title" || return 0
     [ -n "$player_pid" ] || return 0
     # Bound the wait by the movie itself, not by the 90 s ceiling. A player
     # that hangs on a stalled sink would otherwise hold the window back long
@@ -768,8 +778,9 @@ display_exit_video() {
     exit_vid="$(find_exit_video_path)" || return 0
     [ -z "$exit_vid" ] && return 0
 
-    local player_pid=""
-    _launch_borderless_video "$exit_vid" "MP Mix Manager" || return 0
+    local player_pid="" title="MP Mix Manager"
+    [ "${MP_MIXER_LOADER:-0}" = "1" ] && title="MP Liquid Mixer"
+    _launch_borderless_video "$exit_vid" "$title" || return 0
     if [ -n "$player_pid" ]; then
         _wait_for_video_player "$player_pid" \
             "$(_video_wait_limit "$exit_vid" "${EXIT_VIDEO_MAX_SECONDS:-90}")"

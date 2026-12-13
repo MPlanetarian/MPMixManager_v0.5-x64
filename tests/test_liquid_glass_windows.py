@@ -170,7 +170,7 @@ class TestWindowsPlayerHosts(unittest.TestCase):
             "MP_Audio_Player_Liquid_Glass_OpenGL.py",
             "MP_Audio_Player_Liquid_Glass.py",
         ):
-            host = (ROOT / name).read_text(encoding="utf-8", errors="replace")
+            host = (ROOT / "scripts" / name).read_text(encoding="utf-8", errors="replace")
             self.assertIn("focus_window(self.child_xid)", host, name)
             windows = host.split("def _run_windows", 1)[1]
             self.assertIn("GetForegroundWindow", windows, name)
@@ -441,7 +441,7 @@ class TestAudioPlayerWindowsIntegration(unittest.TestCase):
             "MP_Audio_Player_Liquid_Glass_OpenGL.py",
             "MP_Audio_Player_Liquid_Glass.py",
         ):
-            windows = (ROOT / host_name).read_text(encoding="utf-8").split("def _run_windows", 1)[1]
+            windows = (ROOT / "scripts" / host_name).read_text(encoding="utf-8").split("def _run_windows", 1)[1]
             self.assertIn("popen_embedded_console", windows, host_name)
             self.assertIn("hide_console_window", windows, host_name)
 

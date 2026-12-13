@@ -9,6 +9,8 @@
 param(
     [ValidateSet("monitors", "pixels", "span")]
     [string]$Mode = "monitors",
+    [int]$X = 0,
+    [int]$Y = 0,
     [int]$Width = 0,
     [int]$Height = 0,
     [string]$Title = "MP Mix Archive Manager"
@@ -18,6 +20,7 @@ $ErrorActionPreference = "SilentlyContinue"
 
 Add-Type @"
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 public struct MpRect { public int Left, Top, Right, Bottom; }
@@ -33,8 +36,10 @@ public static class MpScreenWin {
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
 
-    public static IntPtr FindWindowByTitle(string title) {
-        IntPtr found = IntPtr.Zero;
+    public static List<IntPtr> Matches = new List<IntPtr>();
+
+    public static void CollectByTitle(string title) {
+        Matches.Clear();
         EnumWindows(delegate(IntPtr hWnd, IntPtr lParam) {
             if (!IsWindowVisible(hWnd)) { return true; }
             int len = GetWindowTextLength(hWnd);
@@ -42,12 +47,10 @@ public static class MpScreenWin {
             StringBuilder sb = new StringBuilder(len + 1);
             GetWindowText(hWnd, sb, len + 1);
             if (sb.ToString().IndexOf(title, StringComparison.OrdinalIgnoreCase) >= 0) {
-                found = hWnd;
-                return false;
+                Matches.Add(hWnd);
             }
             return true;
         }, IntPtr.Zero);
-        return found;
     }
 }
 "@
@@ -57,11 +60,16 @@ public static class MpScreenWin {
 
 if ($Mode -eq "monitors") {
     Add-Type -AssemblyName System.Windows.Forms
+    # One physical display is one line. A repeated bounds rectangle used to
+    # be counted again, and the menu then swapped between dual and triple.
+    $seen = @{}
     foreach ($screen in [System.Windows.Forms.Screen]::AllScreens) {
         $b = $screen.Bounds
-        if ($b.Width -gt 0 -and $b.Height -gt 0) {
-            "{0} {1}" -f $b.Width, $b.Height
-        }
+        if ($b.Width -le 0 -or $b.Height -le 0) { continue }
+        $key = "{0},{1},{2},{3}" -f [int]$b.X, [int]$b.Y, [int]$b.Width, [int]$b.Height
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+        "{0} {1} {2} {3}" -f [int]$b.Width, [int]$b.Height, [int]$b.X, [int]$b.Y
     }
     exit 0
 }
@@ -74,21 +82,30 @@ function Get-MpRectSize {
     $w = [int]$rect.Right - [int]$rect.Left
     $h = [int]$rect.Bottom - [int]$rect.Top
     if ($w -lt 200 -or $h -lt 100) { return $null }
-    return @($Handle, $w, $h)
+    return @($Handle, [int]$rect.Left, [int]$rect.Top, $w, $h)
 }
 
 function Get-MpTargetWindow {
-    # Find the manager window by title across every visible top-level window.
-    # Get-Process only exposes one main window per process, so a Windows
-    # Terminal window that is not foreground (or a second Terminal window) was
-    # invisible to the old probe.
-    $handle = [MpScreenWin]::FindWindowByTitle($Title)
-    $hit = Get-MpRectSize $handle
-    if ($hit) { return $hit }
-    # Fallbacks for a console whose title has not been set yet (or an app that
-    # renamed itself): the real console window, then the foreground window.
-    foreach ($fallback in @([MpScreenWin]::GetConsoleWindow(), [MpScreenWin]::GetForegroundWindow())) {
-        $hit = Get-MpRectSize $fallback
+    # Every visible window whose title contains the manager name. Z-order is
+    # not stable, so the foreground match wins and otherwise the top-left
+    # match wins. Another app's window is never measured: that made a
+    # one-screen console look as wide as whatever was in front of it.
+    [MpScreenWin]::CollectByTitle($Title)
+    $fg = [MpScreenWin]::GetForegroundWindow()
+    $chosen = $null
+    foreach ($handle in [MpScreenWin]::Matches) {
+        $hit = Get-MpRectSize $handle
+        if (-not $hit) { continue }
+        if ($handle -eq $fg) { return $hit }
+        if (-not $chosen) { $chosen = $hit; continue }
+        $leftOf = [int]$hit[1] -lt [int]$chosen[1]
+        $sameLeftHigher = ([int]$hit[1] -eq [int]$chosen[1]) -and ([int]$hit[2] -lt [int]$chosen[2])
+        if ($leftOf -or $sameLeftHigher) { $chosen = $hit }
+    }
+    if ($chosen) { return $chosen }
+    $console = [MpScreenWin]::GetConsoleWindow()
+    if ($console -ne [IntPtr]::Zero -and [MpScreenWin]::IsWindowVisible($console)) {
+        $hit = Get-MpRectSize $console
         if ($hit) { return $hit }
     }
     return @()
@@ -98,13 +115,14 @@ $target = Get-MpTargetWindow
 if ($target.Count -lt 1) { exit 1 }
 
 if ($Mode -eq "pixels") {
-    "{0} {1}" -f $target[1], $target[2]
+    # width height x y, so the menu can see which displays the window covers.
+    "{0} {1} {2} {3}" -f $target[3], $target[4], $target[1], $target[2]
     exit 0
 }
 
 if ($Width -le 0 -or $Height -le 0) { exit 1 }
 $flags = 0x0040  # SWP_SHOWWINDOW
-if ([MpScreenWin]::SetWindowPos($target[0], [IntPtr]::Zero, 0, 0, $Width, $Height, $flags)) {
+if ([MpScreenWin]::SetWindowPos($target[0], [IntPtr]::Zero, $X, $Y, $Width, $Height, $flags)) {
     exit 0
 }
 exit 1

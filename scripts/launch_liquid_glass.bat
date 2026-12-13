@@ -64,17 +64,26 @@ if exist "%CONFIG_FILE%" (
     )
 )
 
-:: Select target script (OpenGL default, or Vulkan if configured)
-set "TARGET_PY=%BASE_DIR%\MP_Audio_Player_Liquid_Glass_OpenGL.py"
+:: Select target script (OpenGL default, or Vulkan if configured).
+:: The players live in scripts\ after the root-script move. A copy still
+:: sitting at the repo root is accepted too.
+set "TARGET_PY=%BASE_DIR%\scripts\MP_Audio_Player_Liquid_Glass_OpenGL.py"
+if not exist "%TARGET_PY%" set "TARGET_PY=%BASE_DIR%\MP_Audio_Player_Liquid_Glass_OpenGL.py"
 if /i "%BACKEND%"=="vulkan" (
-    if exist "%BASE_DIR%\MP_Audio_Player_Liquid_Glass.py" (
+    if exist "%BASE_DIR%\scripts\MP_Audio_Player_Liquid_Glass.py" (
+        set "TARGET_PY=%BASE_DIR%\scripts\MP_Audio_Player_Liquid_Glass.py"
+    ) else if exist "%BASE_DIR%\MP_Audio_Player_Liquid_Glass.py" (
         set "TARGET_PY=%BASE_DIR%\MP_Audio_Player_Liquid_Glass.py"
     )
 )
 
 if not exist "%TARGET_PY%" (
-    if exist "%BASE_DIR%\MP_Audio_Player_Liquid_Glass_OpenGL.py" (
+    if exist "%BASE_DIR%\scripts\MP_Audio_Player_Liquid_Glass_OpenGL.py" (
+        set "TARGET_PY=%BASE_DIR%\scripts\MP_Audio_Player_Liquid_Glass_OpenGL.py"
+    ) else if exist "%BASE_DIR%\MP_Audio_Player_Liquid_Glass_OpenGL.py" (
         set "TARGET_PY=%BASE_DIR%\MP_Audio_Player_Liquid_Glass_OpenGL.py"
+    ) else if exist "%BASE_DIR%\scripts\MP_Audio_Player_Liquid_Glass.py" (
+        set "TARGET_PY=%BASE_DIR%\scripts\MP_Audio_Player_Liquid_Glass.py"
     ) else if exist "%BASE_DIR%\MP_Audio_Player_Liquid_Glass.py" (
         set "TARGET_PY=%BASE_DIR%\MP_Audio_Player_Liquid_Glass.py"
     )
@@ -120,7 +129,8 @@ if "%MP_INTRO_WANTED%"=="1" (
 )
 
 :: Automatically start MP Liquid Visualizer with a random preset if not already running
-set "VIS_PY=%BASE_DIR%\MP_Liquid_Visualizer.py"
+set "VIS_PY=%BASE_DIR%\scripts\MP_Liquid_Visualizer.py"
+if not exist "%VIS_PY%" set "VIS_PY=%BASE_DIR%\MP_Liquid_Visualizer.py"
 if not exist "%VIS_PY%" set "VIS_PY=%BASE_DIR%\scripts\mp_liquid_visualizer_vulkan.py"
 if "!VISUALIZER_COMPANION!"=="1" if exist "%VIS_PY%" (
     set "VIS_RUNNING=0"

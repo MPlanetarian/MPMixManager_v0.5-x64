@@ -162,9 +162,9 @@ class TestEnterVrMode(unittest.TestCase):
 class TestMenuAndInstaller(unittest.TestCase):
     def test_vr_row_is_directly_under_mp(self):
         text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
-        mp = text.index('"MP|MP GUI Mix Manager (New)|')
-        vr = text.index('"VR|Enter VR Mode with MP Liquid Player (BigScreen)|')
-        desktop = text.index('"0|Run Any Desktop Shortcuts|')
+        mp = text.index('"MP|MP GUI Mix Manager|')
+        vr = text.index('"VR|VR Mode: MP Liquid Player|')
+        desktop = text.index('"0|Desktop Shortcuts|')
         self.assertLess(mp, vr)
         self.assertLess(vr, desktop)
         self.assertIn("enter_bigscreen_vr_mode", text)
@@ -174,8 +174,8 @@ class TestMenuAndInstaller(unittest.TestCase):
     def test_the_menu_row_names_linux_and_windows(self):
         text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn(
-            '"VR|Enter VR Mode with MP Liquid Player (BigScreen)|'
-            '(Linux & Windows • Bigscreen VR through Steam • Windows centers the player)"',
+            '"VR|VR Mode: MP Liquid Player|'
+            '(Linux & Windows • Steam • centers player)"',
             text,
         )
 

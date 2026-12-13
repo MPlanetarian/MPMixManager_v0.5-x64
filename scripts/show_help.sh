@@ -107,94 +107,97 @@ ${BOLD}AVAILABLE MENU OPTIONS (INTERACTIVE & DIRECT SHORTCUTS):${NC}
   Press B on any menu to turn this window into a Bash prompt. Press B again on an empty line to return to the manager.
 
   Press Shift+A on any menu to open MP Harmony. Press Shift+A again on an empty assistant line to return.
+  Tab jumps to the next section. Shift+Tab jumps back. On the main menu, . repeats the last action.
   MP Harmony Agent is an optional, separately installed component. When it is not installed, the menu says so and the rest of the manager is unaffected.
 
-  ${BOLD}${BLUE}─── [ SECTION 1: Listen to Mixes & Tracks / Convert Audio / Import Mixes / Plus More ] ────${NC}
-  ${BOLD}${CYAN}AI${NC}  ${BOLD}Load MP Mix Manager AI Assistant (MP Harmony) (New)${NC}
+  ${BOLD}${BLUE}─── [ SECTION 1: Listen, Convert, Import & More ] ────${NC}
+  ${BOLD}${CYAN}AI${NC}  ${BOLD}MP Harmony AI Assistant${NC}
        First row. Ollama must already be running. Loads gpt-oss-pinned:latest (NVIDIA Nemotron 3.5 Bolt E4B, 8B/4B effective), or asks before installing that model. Shift+A opens it. Shift+A on an empty assistant line returns here.
-  ${BOLD}${CYAN}MP${NC}  ${BOLD}MP GUI Mix Manager (New)${NC}
+  ${BOLD}${CYAN}MP${NC}  ${BOLD}MP GUI Mix Manager${NC}
+  ${BOLD}${CYAN}VR${NC}  ${BOLD}VR Mode: MP Liquid Player${NC}
+       Bigscreen VR through Steam on Linux and Windows. The player stays centred. Also: vr, bigscreen.
        Open the manager in the Liquid Glass window (MP_Gui.sh). Press G on the main menu. Also: gui, mp-gui, 36.
-   ${BOLD}${CYAN}0${NC}   ${BOLD}Run Any Desktop Shortcuts — Linux${NC}
+   ${BOLD}${CYAN}0${NC}   ${BOLD}Desktop Shortcuts${NC}
        Launch or bind KDE Plasma desktop applications, games, audio tools, and servers.
-   ${BOLD}${CYAN}1${NC}   ${BOLD}Play DJ Mixes (MP Audio Player — Mix Archive Mode)${NC}
+   ${BOLD}${CYAN}1${NC}   ${BOLD}Play DJ Mixes (Mix Archive)${NC}
        Built-in player. In the player: [1] Mix Archive, [2] Music, [3] Favorites, [H] mark, [D][D] clear playlist, Del remove selected row(s), Shift+Up/Down select several.
-   ${BOLD}${CYAN}2${NC}   ${BOLD}Play Tracks from MUSIC Folders${NC}
+   ${BOLD}${CYAN}2${NC}   ${BOLD}Play MUSIC Folder Tracks${NC}
        SMB and local music libraries. Option 3 refreshes playlists. Option 8 sets the SMB login.
-   ${BOLD}${CYAN}3${NC}   ${BOLD}MP Audio Player (Liquid Glass Mode)${NC}
+   ${BOLD}${CYAN}3${NC}   ${BOLD}Liquid Glass Player${NC}
        Translucent desktop player (OpenGL, Vulkan, or Apple Silicon Metal). Also: L, --liquid.
-   ${BOLD}${CYAN}4${NC}   ${BOLD}Run Mix Conversion${NC}
+   ${BOLD}${CYAN}4${NC}   ${BOLD}Mix Conversion${NC}
        Batch convert with Make_SOF_FLAC_CONVERSION.sh. At the split prompt, A / All / 2 skips every remaining mix.
-   ${BOLD}${CYAN}5${NC}   ${BOLD}Audio Conversion, EBU R128 Mastering & CUE Sheets${NC}
+   ${BOLD}${CYAN}5${NC}   ${BOLD}Convert, Master & CUE${NC}
        Convert formats, master loudness, generate Red Book .cue sheets, or split tracks.
-   ${BOLD}${CYAN}6${NC}   ${BOLD}Retrieve Unconverted WAVs from Archive${NC}
+   ${BOLD}${CYAN}6${NC}   ${BOLD}Recover Unconverted WAVs${NC}
        Move pending uncompressed WAV files from archive storage back to the working area.
-   ${BOLD}${CYAN}7${NC}   ${BOLD}Search & Import Mixes from Local Drives & SMB${NC}
+   ${BOLD}${CYAN}7${NC}   ${BOLD}Search & Import Mixes${NC}
        Scan local drives and SMB shares and import new mixes.
-   ${BOLD}${CYAN}8${NC}   ${BOLD}Rename a Mix and Associated Assets${NC}
+   ${BOLD}${CYAN}8${NC}   ${BOLD}Rename Mix & Assets${NC}
        Rename the FLAC, tracklist text, and Spek spectrogram together.
-   ${BOLD}${CYAN}9${NC}   ${BOLD}Find & Remove Duplicate Audio Files / Mixes${NC}
+   ${BOLD}${CYAN}9${NC}   ${BOLD}Remove Duplicate Mixes${NC}
        Find duplicate mixes by partial hash and full content.
-  ${BOLD}${CYAN}10${NC}   ${BOLD}Export / Copy Mixes to Specified Path${NC}
+  ${BOLD}${CYAN}10${NC}   ${BOLD}Export Mixes${NC}
        Copy mixes with artwork, tracklists, and spectrograms.
-  ${BOLD}${CYAN}11${NC}   ${BOLD}Audio Integrity, Bit-Rot Scrub & FLAC Verification${NC}
+  ${BOLD}${CYAN}11${NC}   ${BOLD}Bit-Rot & FLAC Check${NC}
        SHA-256 manifests, FLAC decode checks, fake-FLAC spectral checks, and background scrub.
-  ${BOLD}${CYAN}12${NC}   ${BOLD}Cloud & Remote Backup Suite${NC}
+  ${BOLD}${CYAN}12${NC}   ${BOLD}Cloud Backup${NC}
        Back up mixes to Google Drive, iCloud, Dropbox, or another rclone destination.
-  ${BOLD}${CYAN}13${NC}   ${BOLD}Storage Management & Multiple Mix Archives Setup${NC}
+  ${BOLD}${CYAN}13${NC}   ${BOLD}Storage & Mix Archives${NC}
        Show drive space and configure more than one mix archive.
 
-  ${BOLD}${BLUE}─── [ SECTION 2: STUDIO AUDIO, PLAYBACK, METADATA & VIDEO ] ──────────────────${NC}
-  ${BOLD}${CYAN}14${NC}   ${BOLD}Tracklist Management, Scanning & Metadata Suite${NC}
+  ${BOLD}${BLUE}─── [ SECTION 2: Studio, Playback & Video ] ──────────────────${NC}
+  ${BOLD}${CYAN}14${NC}   ${BOLD}Tracklists & Metadata${NC}
        Browse tracklists, tag with Picard, and generate HTML and PDF indexes.
-  ${BOLD}${CYAN}15${NC}   ${BOLD}Audio Players & Retro Playback Suite${NC}
+  ${BOLD}${CYAN}15${NC}   ${BOLD}Players & Retro Playback${NC}
        Launch cliamp, Audacious, Strawberry, VLC, Haruna, Kodi, Audacity, and platform players.
-  ${BOLD}${CYAN}16${NC}   ${BOLD}Configure Mix Archive Storage Locations${NC}
+  ${BOLD}${CYAN}16${NC}   ${BOLD}Mix Archive Locations${NC}
        Set the primary mix folder and extra archive drives.
-  ${BOLD}${CYAN}17${NC}   ${BOLD}Custom Mix Playlists & DJ History Suite${NC}
+  ${BOLD}${CYAN}17${NC}   ${BOLD}Playlists & DJ History${NC}
        Build playlists, read DJ history, and export Rekordbox XML.
-  ${BOLD}${CYAN}18${NC}   ${BOLD}Digital Audio Workstations (DAWs) & Mix Dispatch${NC}
+  ${BOLD}${CYAN}18${NC}   ${BOLD}DAWs & Mix Dispatch${NC}
        Launch REAPER, Logic, FL Studio, Ardour, and other installed DAWs.
-  ${BOLD}${CYAN}19${NC}   ${BOLD}Studio Hardware, Audio Interfaces & Master Volume Control${NC}
+  ${BOLD}${CYAN}19${NC}   ${BOLD}Hardware, Interfaces & Volume${NC}
        PipeWire, ALSA, MIDI, and the Kontrol S4 menu (also: s4).
-  ${BOLD}${CYAN}20${NC}   ${BOLD}Spectrogram Generation & Audio Frequency Analysis${NC}
+  ${BOLD}${CYAN}20${NC}   ${BOLD}Spectrograms & Frequency Analysis${NC}
        Spek, SoX, and Praat analysis for one file or a folder.
-  ${BOLD}${CYAN}21${NC}   ${BOLD}Morning Alarm Clock & DJ Mix Playback Suite${NC}
+  ${BOLD}${CYAN}21${NC}   ${BOLD}Alarm Clock & Wake-Up Mixes${NC}
        Wake-up mixes, the scheduler, and the MPlanetarians alarm clock.
-  ${BOLD}${CYAN}22${NC}   ${BOLD}YouTube Video Suite${NC}
+  ${BOLD}${CYAN}22${NC}   ${BOLD}YouTube Videos${NC}
        4K, 1080p, and 720p videos, plus Shorts promos.
-  ${BOLD}${CYAN}23${NC}   ${BOLD}Visual Media, Cover Art & MP Liquid Visualizer${NC}
+  ${BOLD}${CYAN}23${NC}   ${BOLD}Covers & Companion Video${NC}
        Vulkan visualizer (also: Z, visualizer), video cut and split, and cover art.
-  ${BOLD}${CYAN}24${NC}   ${BOLD}Record Video of DJ Mix using GPU Screen Recorder (Linux)${NC}
+  ${BOLD}${CYAN}24${NC}   ${BOLD}Record a DJ Mix (Linux GPU)${NC}
        Open GPU Screen Recorder, then return to the menu.
-  ${BOLD}${CYAN}25${NC}   ${BOLD}Listen to Your Top 5 Tracks Right Now${NC}
+  ${BOLD}${CYAN}25${NC}   ${BOLD}Play Your Top 5 Tracks${NC}
        Open the curated Top 5 listening session.
 
-  ${BOLD}${BLUE}─── [ SECTION 3: SYSTEM, NETWORK, AI & SETTINGS ] ────────────────────────────${NC}
-  ${BOLD}${CYAN}26${NC}   ${BOLD}Live Session, Stream & Transfer Monitors Suite${NC}
+  ${BOLD}${BLUE}─── [ SECTION 3: System & Settings ] ────────────────────────────${NC}
+  ${BOLD}${CYAN}26${NC}   ${BOLD}Session, Stream & Transfer Monitors${NC}
        Tracklist, DJ, conversion output, transfers, and upload monitors.
-  ${BOLD}${CYAN}27${NC}   ${BOLD}System & Hardware Process Monitors Suite${NC}
+  ${BOLD}${CYAN}27${NC}   ${BOLD}Process Monitors${NC}
        btop, nvtop, and top.
-  ${BOLD}${CYAN}28${NC}   ${BOLD}MP Reporter Suite & Automated Reports${NC}
+  ${BOLD}${CYAN}28${NC}   ${BOLD}Reporter & Scheduled Reports${NC}
        Daily, weekly, monthly, and yearly reports, plus email delivery.
-  ${BOLD}${CYAN}29${NC}   ${BOLD}Promotional Outreach, Syndication & Music Shopping${NC}
+  ${BOLD}${CYAN}29${NC}   ${BOLD}Outreach, Syndication & Shops${NC}
        Promo email, the publishing calendar, and music-store tabs.
-  ${BOLD}${CYAN}30${NC}   ${BOLD}Network Services, Congen & Internet Control${NC}
+  ${BOLD}${CYAN}30${NC}   ${BOLD}Network, Congen & Internet${NC}
        SSH, Samba, FTP, Congen, restart the MP Web Audio Companion, and the internet block.
-  ${BOLD}${CYAN}31${NC}   ${BOLD}Desktop Display Settings, Audio Routing & App Control${NC}
+  ${BOLD}${CYAN}31${NC}   ${BOLD}Display, Audio Routing & Apps${NC}
        Wayland or X11, window alignment, and closing other desktop apps.
-  ${BOLD}${CYAN}32${NC}   ${BOLD}Universal System Maintenance & Cleanup${NC}
+  ${BOLD}${CYAN}32${NC}   ${BOLD}System Maintenance${NC}
        Windows 10/11 opens the safe allow-listed cleanup menu; other platforms
        show drive space, package cleanup, and OS updates for the current platform.
-  ${BOLD}${CYAN}33${NC}   ${BOLD}Monitor System Processes and Bash Commands${NC}
+  ${BOLD}${CYAN}33${NC}   ${BOLD}Processes, Bash & System Info${NC}
        MP_Monitor_Bash.sh in a new terminal tab. Also: monitor, mp-monitor.
-  ${BOLD}${CYAN}34${NC}   ${BOLD}Dynamic MOTD Banner Manager & Drive Burner${NC}
+  ${BOLD}${CYAN}34${NC}   ${BOLD}MOTD Banner & Drive Burner${NC}
        Login banner from the latest mixes, and ISO to USB with a safety check.
-  ${BOLD}${CYAN}35${NC}   ${BOLD}Manager Settings, Themes, Shell CLI & Reboot${NC}
+  ${BOLD}${CYAN}35${NC}   ${BOLD}Settings, Themes & Reboot${NC}
        Themes (including Retro Linux Memories), config backup, Bash CLI, updater, reboot.
        Press C on the main menu to cycle themes.
   ${BOLD}${CYAN}36${NC}   ${BOLD}MP Mix Manager GUI${NC}
        Same Liquid Glass manager as the MP row. Press G on the main menu. Also: gui, mp-gui, MP_Gui, ./scripts/MP_Gui.sh.
-  ${BOLD}${CYAN}37${NC}   ${BOLD}Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)${NC}
+  ${BOLD}${CYAN}37${NC}   ${BOLD}TTY Desktop Switcher${NC}
        Linux only. This row is hidden on macOS, Windows, and FreeBSD.
        Runs scripts/MP_Desktop_CLI_Switch.sh. From Plasma it leaves the desktop for tty1
        and enables MP Mix Manager TTY Audio Mode. The console service
@@ -206,7 +209,7 @@ ${BOLD}AVAILABLE MENU OPTIONS (INTERACTIVE & DIRECT SHORTCUTS):${NC}
        MP Gui, the visualizer, and other desktop windows stay closed. Also: tty, tty-mode, desktop-cli.
        ${DIM}Over SSH, option 37 turns the mode on for that login only. The remote Plasma session,
        its login screen, and the machine's console are left alone.${NC}
-  ${BOLD}${CYAN}38${NC}   ${BOLD}Exit Manager${NC} (or q / exit)
+  ${BOLD}${CYAN}38${NC}   ${BOLD}Exit${NC} (or q)
        Exit the application cleanly.
 
 ${BOLD}HEADER SESSION:${NC}

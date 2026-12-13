@@ -95,12 +95,12 @@ class TestManagerMenu(unittest.TestCase):
     def test_option_36_launches_the_gui_without_moving_exit(self):
         text = (ROOT / "scripts" / "Mix_Archive_Manager.sh").read_text(encoding="utf-8")
         self.assertIn(
-            "36|MP Mix Manager GUI|(Liquid Glass window • MP Liquid Player interface • Retro Linux Memories and built-in themes)",
+            "36|MP Mix Manager GUI|(Liquid Glass • player UI • themes)",
             text,
         )
         self.assertLess(
-            text.index('"MP|MP GUI Mix Manager (New)|(Press G • Liquid Glass window • runs MP Gui)"'),
-            text.index('"0|Run Any Desktop Shortcuts|'),
+            text.index('"MP|MP GUI Mix Manager|(Press G • Liquid Glass window)"'),
+            text.index('"0|Desktop Shortcuts|'),
         )
         self.assertIn(
             'MP|"MP GUI Mix Manager (New)"*) launch_mp_gui_from_menu',
@@ -116,7 +116,11 @@ class TestManagerMenu(unittest.TestCase):
         self.assertNotIn("37|77|", text)
         self.assertNotIn("36|77|", text)
         self.assertIn("between 0 and 38", text)
-        self.assertIn("37|Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)|", text)
+        self.assertIn("37|TTY Desktop Switcher|(Text console • TTY audio mode)", text)
+        self.assertIn(
+            '"Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)"*) manage_linux_tty_desktop_switch',
+            text,
+        )
 
     def test_shell_parses(self):
         result = subprocess.run(
@@ -185,7 +189,7 @@ cycle_menu_theme
 class TestGuiLauncher(unittest.TestCase):
     def test_manager_sh_opens_the_cli(self):
         text = (ROOT / "scripts" / "manager.sh").read_text(encoding="utf-8")
-        self.assertIn('exec bash "Mix_Archive_Manager.sh" "$@"', text)
+        self.assertIn('exec bash "scripts/Mix_Archive_Manager.sh" "$@"', text)
         result = subprocess.run(
             ["bash", "-n", str(ROOT / "scripts" / "manager.sh")],
             capture_output=True,
@@ -198,7 +202,7 @@ class TestGuiLauncher(unittest.TestCase):
         needle = 'if self.mode == "MANAGER":\n            self.toggle_maximize()'
         for host in ("MP_Audio_Player_Liquid_Glass.py",
                      "MP_Audio_Player_Liquid_Glass_OpenGL.py"):
-            text = (ROOT / host).read_text(encoding="utf-8")
+            text = (ROOT / "scripts" / host).read_text(encoding="utf-8")
             self.assertGreaterEqual(text.count(needle), 2,
                                     f"{host} does not maximise MP Gui at both startup paths")
 
@@ -277,7 +281,7 @@ class TestGuiLauncher(unittest.TestCase):
             "MP_Audio_Player_Liquid_Glass_macOS.py",
             "MP_Audio_Player_Liquid_Glass_OpenGL_macOS.py",
         ):
-            text = (ROOT / name).read_text(encoding="utf-8")
+            text = (ROOT / "scripts" / name).read_text(encoding="utf-8")
             self.assertIn('os.environ["MP_GUI_SESSION"] = "1"', text)
             self.assertIn("stop_companion_for_mode(", text)
 
@@ -421,9 +425,9 @@ class TestGuiDoesNotBlockLiquidPlayer(unittest.TestCase):
         script = r"""
         set -e
         export HOME="$(mktemp -d)"
-        eval "$(sed -n '/^_mp_liquid_glass_process_lines() {/,/^}/p' Mix_Archive_Manager.sh)"
-        eval "$(sed -n '/^_liquid_glass_claim_launch() {/,/^}/p' Mix_Archive_Manager.sh)"
-        eval "$(sed -n '/^_liquid_glass_release_launch() {/,/^}/p' Mix_Archive_Manager.sh)"
+        eval "$(sed -n '/^_mp_liquid_glass_process_lines() {/,/^}/p' scripts/Mix_Archive_Manager.sh)"
+        eval "$(sed -n '/^_liquid_glass_claim_launch() {/,/^}/p' scripts/Mix_Archive_Manager.sh)"
+        eval "$(sed -n '/^_liquid_glass_release_launch() {/,/^}/p' scripts/Mix_Archive_Manager.sh)"
         pgrep() { printf '%s\n' "4242 python3 MP_Audio_Player_Liquid_Glass_OpenGL.py --manager"; }
         if _liquid_glass_claim_launch; then echo GUI:YES; else echo GUI:NO; fi
         _liquid_glass_release_launch
@@ -458,7 +462,7 @@ class TestGuiDoesNotBlockLiquidPlayer(unittest.TestCase):
         set -e
         export HOME="$(mktemp -d)"
         export MP_GUI_SESSION=1
-        eval "$(sed -n '/^_open_startup_audio_windows() {/,/^}/p' Mix_Archive_Manager.sh)"
+        eval "$(sed -n '/^_open_startup_audio_windows() {/,/^}/p' scripts/Mix_Archive_Manager.sh)"
         launch_mp_audio_player_liquid_glass() { echo LAUNCH; }
         execute_startup_autoplay() { echo AUTOPLAY; }
         _open_startup_audio_windows
@@ -586,7 +590,7 @@ class TestGuiEscapeAndPlayerFocus(unittest.TestCase):
             "MP_Audio_Player_Liquid_Glass_OpenGL.py",
             "MP_Audio_Player_Liquid_Glass.py",
         ):
-            host = (ROOT / name).read_text(encoding="utf-8")
+            host = (ROOT / "scripts" / name).read_text(encoding="utf-8")
             self.assertIn("MP_TAKE_MOUSE_FOCUS", host)
             self.assertIn("take_mouse_focus", host)
             self.assertIn("arm_escape_close", host)

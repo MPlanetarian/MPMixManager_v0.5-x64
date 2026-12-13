@@ -8783,6 +8783,27 @@ def render_html_page(theme: Dict[str, Any]) -> str:
             skipBy(key === 'ArrowRight' ? step : -step, {{ relativeSeconds: true }});
         }}
 
+        // Space or K toggles play. N asks the host for the next track.
+        // Arrows already seek. Text fields, the assistant tab, and modified
+        // keys are left to the browser.
+        function handleTransportKeydown(ev) {{
+            if (!ev || ev.defaultPrevented) return;
+            if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+            const tag = ((ev.target && ev.target.tagName) || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || (ev.target && ev.target.isContentEditable)) return;
+            if (typeof activeTab !== 'undefined' && activeTab !== 'player') return;
+            const key = ev.key;
+            if (key === ' ' || key === 'k' || key === 'K') {{
+                ev.preventDefault();
+                handlePlayPauseClick();
+                return;
+            }}
+            if (key === 'n' || key === 'N') {{
+                ev.preventDefault();
+                sendAction('next');
+            }}
+        }}
+
         // Two-argument form kept internal; the single documented entry point
         // is seekAudioTo(pos). Resume callers pass `true` through the helper
         // below so a stale server position can never silence the player.
@@ -8828,6 +8849,7 @@ def render_html_page(theme: Dict[str, Any]) -> str:
             // first having to click the player. The handler ignores text
             // fields, modified arrows and the assistant tab on its own.
             document.addEventListener('keydown', handleSeekKeydown);
+            document.addEventListener('keydown', handleTransportKeydown);
             try {{
                 if (localStorage.getItem('mpVizMode') === 'spectrogram') {{
                     applyVisualizerMode('spectrogram');

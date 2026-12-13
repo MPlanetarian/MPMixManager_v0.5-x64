@@ -615,6 +615,104 @@ class WindowsGeometrySourceTest(unittest.TestCase):
         self.assertIn("EnumWindows", ps)
         self.assertIn("SetProcessDPIAware", ps)
         self.assertIn('Title = "MP Mix Archive Manager"', ps)
+        self.assertIn("{0} {1} {2} {3}", ps)
+
+    def test_auto_layout_does_not_stretch_a_one_window_session(self):
+        text = MGR.read_text(encoding="utf-8", errors="replace")
+        start = text.index("Ask the window manager to stretch")
+        end = text.index("disown", start)
+        window = text[start:end]
+        self.assertIn("dual|two|2|triple|three|3", window)
+        self.assertNotIn('_MS_WANT:-1}" -ge 2', window)
+
+
+class SingleWindowLayoutTest(unittest.TestCase):
+    """A console on one display stays one column when other displays exist.
+
+    The panel count follows the window rectangle. A probe that alternates
+    between two and three covered displays does not swap the drawing.
+    """
+
+    SCRIPT = r"""
+cd "$ROOT"
+source ./scripts/Mix_Archive_Manager.sh >/dev/null 2>&1
+export OS_TYPE=linux UNAME_S=Linux MP_SCREEN_LAYOUT=auto
+mp_screen_query_monitors() {
+    printf '%s\n' \
+        "1920 1200 0 0" \
+        "1920 1200 1920 0" \
+        "1920 1200 -1920 0" \
+        "1280 720 0 1200"
+}
+mp_screen_terminal_pixels() {
+    _MS_TERM_PX="$_PX"; _MS_TERM_PY="$_PY"
+    _MS_TERM_X="$_X"; _MS_TERM_Y="$_Y"
+    _MS_TERM_POS=1
+    return 0
+}
+_TERM_COLS=220
+_TERM_LINES=50
+paint() {
+    _PX="$1"; _PY="$2"; _X="$3"; _Y="$4"
+    _MS_LAYOUT_TS=0
+    mp_screen_layout_refresh 1
+    printf '%s N=%s ON=%s\n' "$5" "${_MS_N}" "${_MS_ON}"
+}
+fresh() { _MS_COMMIT_N=0; _MS_PENDING_N=0; _MS_ON=0; _MS_N=1; }
+fresh
+paint 1900 1100 10 10 ONE
+fresh
+paint 3800 1100 0 0 TWO
+fresh
+paint 5700 1100 -1920 0 THREE
+printf 'SPAN=%s,%s\n' "${_MS_SPAN_X}" "${_MS_SPAN_W}"
+fresh
+paint 2000 1100 0 0 SLIVER
+fresh
+paint 3800 1100 0 0 FLIP1
+paint 5700 1100 -1920 0 FLIP2
+paint 3800 1100 0 0 FLIP3
+fresh
+paint 1900 1100 10 10 HOLD1
+paint 5700 1100 -1920 0 HOLD2
+paint 5700 1100 -1920 0 HOLD3
+fresh
+paint 5700 1100 -1920 0 BACK1
+paint 1900 1100 10 10 BACK2
+"""
+
+    def test_one_window_does_not_flip_between_dual_and_triple(self):
+        import tempfile
+        home = tempfile.mkdtemp(prefix="mp-ms-home-")
+        try:
+            env = dict(os.environ, ROOT=str(ROOT), OS_TYPE="linux", UNAME_S="Linux",
+                       MP_SCREEN_LAYOUT="auto", HOME=home)
+            proc = subprocess.run(
+                [BASH, "--noprofile", "--norc", "-c", self.SCRIPT],
+                cwd=str(ROOT), env=env, stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, text=True, timeout=120,
+            )
+        finally:
+            import shutil
+            shutil.rmtree(home, ignore_errors=True)
+        out = proc.stdout
+        self.assertEqual(proc.returncode, 0, proc.stderr[-2000:])
+        for line in (
+            "ONE N=1 ON=0",
+            "TWO N=2 ON=1",
+            "THREE N=3 ON=1",
+            "SPAN=-1920,5760",
+            "SLIVER N=1 ON=0",
+            "FLIP1 N=2 ON=1",
+            "FLIP2 N=2 ON=1",
+            "FLIP3 N=2 ON=1",
+            "HOLD1 N=1 ON=0",
+            "HOLD2 N=1 ON=0",
+            "HOLD3 N=3 ON=1",
+            "BACK1 N=3 ON=1",
+            "BACK2 N=1 ON=0",
+        ):
+            self.assertIn(line, out, out)
 
 
 if __name__ == "__main__":

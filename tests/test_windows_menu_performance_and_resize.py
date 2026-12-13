@@ -29,10 +29,40 @@ class WindowsMenuPerformanceAndResizeTest(unittest.TestCase):
         fn = source.split("read_nav_key() {", 1)[1].split("\n}\n", 1)[0]
         self.assertIn('local _win_to="0.05"', fn)
         self.assertNotIn('local _win_to="0.4"', fn)
+        # A row on the last console line must still use the two-row paint.
+        # Rejecting it forced a full frame rebuild on every arrow.
+        self.assertIn('[ "$_menu_status_row" -le "$_TERM_LINES" ]', source)
+        self.assertIn('success with an empty byte', fn)
+        self.assertIn('_menu_jump_section', source)
         self.assertIn(
             'if [ "${_NAV_WIN_CON:-0}" -ne 1 ]; then _defer_buffered_vertical_arrows; fi',
             source,
         )
+
+    def test_tab_jumps_to_the_next_section(self):
+        """Tab and Shift+Tab move by section, which is how a long menu stays quick."""
+        res = _bash(
+            r"""
+            source ./scripts/Mix_Archive_Manager.sh </dev/null >/dev/null 2>&1
+            _opts_ref=(
+                "SECTION|ONE|"
+                "1|Alpha|"
+                "2|Beta|"
+                "SECTION|TWO|"
+                "3|Gamma|"
+            )
+            total_opts=5
+            cur_idx=1
+            typed_buffer=""
+            _menu_jump_section 1
+            echo "FWD=$cur_idx"
+            _menu_jump_section -1
+            echo "BACK=$cur_idx"
+            """
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("FWD=4", res.stdout)
+        self.assertIn("BACK=1", res.stdout)
 
     def test_read_nav_key_on_windows_uses_timed_read_for_resize(self):
         """Windows read_nav_key must not block forever, or resize never fires."""

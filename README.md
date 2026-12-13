@@ -739,7 +739,7 @@ Your 0.4 folder is **never modified or deleted**. Converted audio is not moved. 
 | **Visualizer stayed open after the Liquid Player quit** | Leaving the Liquid Player closes the companion visualizer. If the Manager GUI is still open, that close waits. Closing the Manager GUI always stops playback and closes the visualizer. |
 | **`L` did nothing while the GUI was open** | Single-instance checks skip a Liquid Glass process that was started with `--manager`. **`L`** from the GUI starts or focuses `MP Audio Player (Liquid Glass` in its own window. Startup autoplay does not open the player from inside the GUI session. |
 | **Startup loader covered the console with a status card** | While `MP_loader.mp4` plays, the console behind it is cleared and the cursor is hidden. There is no version banner and no "Loading workspace" line. **Esc**, **Space**, **Enter**, and **`q`** still skip the intro. The manager menu draws after the video. |
-| **Section 1 title was the old workflow label** | The main menu, help, and this page use **SECTION 1: Listen to Mixes & Tracks / Convert Audio / Import Mixes / Plus More**. |
+| **Section 1 title was the old workflow label** | The main menu and help use **SECTION 1: Listen, Convert, Import & More**. |
 
 ### 🍏 macOS fixes in v0.4.2 Stable (Liquid)
 
@@ -1674,7 +1674,7 @@ chmod +x manager_freebsd.sh install.sh
 
 ## 🎛️ Master Feature Matrix (3 Sections, Options 0–38, plus the AI, MP, X and VR rows)
 
-### ─── [ SECTION 1: Listen to Mixes & Tracks / Convert Audio / Import Mixes / Plus More ] ────
+### ─── [ SECTION 1: Listen, Convert, Import & More ] ────
 | # | Operation | Description & Sub-Features |
 |---|---|---|
 | **0** | **Run Any Desktop Shortcuts — Linux** | Interactive launcher and global keyboard shortcut binder for all KDE Plasma desktop applications, games, audio tools, and AI servers (`_run_desktop_shortcut_manual` & `_bind_desktop_shortcut_keyboard`). |

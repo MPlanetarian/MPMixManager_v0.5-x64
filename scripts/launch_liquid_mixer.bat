@@ -10,7 +10,9 @@ setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0\.."
 set "BASE_DIR=%CD%"
 
-if not exist "%BASE_DIR%\MP_Liquid_Mixer_Windows_10.py" (
+set "MIXER_PY=%BASE_DIR%\scripts\MP_Liquid_Mixer_Windows_10.py"
+if not exist "%MIXER_PY%" set "MIXER_PY=%BASE_DIR%\MP_Liquid_Mixer_Windows_10.py"
+if not exist "%MIXER_PY%" (
     echo [ERROR] MP_Liquid_Mixer_Windows_10.py was not found in "%BASE_DIR%".
     call "%~dp0windows_launch_pause.bat" "MP Liquid Mixer could not find its script."
     exit /b 1
@@ -37,5 +39,5 @@ set "PYTHONIOENCODING=utf-8"
 set "PYTHONUTF8=1"
 set "MP_LIQUID_MIXER=1"
 
-start "" "%PYTHONW_BIN%" "%BASE_DIR%\MP_Liquid_Mixer_Windows_10.py" %*
+start "" "%PYTHONW_BIN%" "%MIXER_PY%" %*
 exit /b 0

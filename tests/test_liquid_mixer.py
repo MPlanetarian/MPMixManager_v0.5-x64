@@ -1177,11 +1177,14 @@ class TestLoaderVideo(unittest.TestCase):
             mixer._play_loader_video("--exit-force")
         self.assertEqual(run.call_count, 2)
         calls = run.call_args_list
-        self.assertEqual(calls[0].args[0][:2], ["bash", str(self.app.SCRIPTS_DIR / "display_loader_video.sh")])
+        bash = calls[0].args[0][0].replace("\\", "/").lower()
+        self.assertTrue(bash == "bash" or bash.endswith("/bash") or bash.endswith("/bash.exe"), bash)
+        self.assertEqual(calls[0].args[0][1], str(self.app.SCRIPTS_DIR / "display_loader_video.sh"))
         self.assertEqual(calls[0].args[0][2], "--intro-force")
         self.assertEqual(calls[1].args[0][2], "--exit-force")
         for call in calls:
             self.assertEqual(call.kwargs["env"]["MP_EXIT_VIDEO_NO_TTY"], "1")
+            self.assertEqual(call.kwargs["env"]["MP_MIXER_LOADER"], "1")
             self.assertEqual(call.kwargs["stdin"], subprocess.DEVNULL)
 
     def test_a_missing_movie_script_never_blocks_the_window(self):

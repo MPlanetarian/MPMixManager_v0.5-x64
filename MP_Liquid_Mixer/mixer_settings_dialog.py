@@ -369,12 +369,12 @@ def show_settings_dialog(parent: Any, settings: "mixer_settings.Settings",
 
     # ---------------- Startup and exit ----------------
     row = _section(grid, row, "Startup & Exit")
-    startup_check = _check("Play the startup video (MP_loader.mp4)",
+    startup_check = _check("Play Exit_Loader.mp4 before the window opens",
                           settings.startup_video,
                           "Uncheck to open the mixer immediately with no intro movie.")
     grid.attach(startup_check, 1, row, 1, 1)
     row += 1
-    exit_check = _check("Play the exit video (Exit_MP_Video.mp4) when the mixer closes",
+    exit_check = _check("Play Exit_Loader.mp4 once after the window closes",
                         settings.exit_video)
     grid.attach(exit_check, 1, row, 1, 1)
     row += 1

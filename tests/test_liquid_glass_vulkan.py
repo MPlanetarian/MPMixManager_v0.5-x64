@@ -51,20 +51,17 @@ class TestMenuOption(unittest.TestCase):
                 continue
             keys.append((key, title.split("|", 1)[0]))
         by_key = {key: title for key, title in keys}
-        self.assertEqual(keys[0], ("AI", "Load MP Mix Manager AI Assistant (MP Harmony) (New)"))
-        self.assertEqual(keys[1], ("MP", "MP GUI Mix Manager (New)"))
+        self.assertEqual(keys[0], ("AI", "MP Harmony AI Assistant"))
+        self.assertEqual(keys[1], ("MP", "MP GUI Mix Manager"))
         # VR Mode sits directly under MP Gui (test_bigscreen_vr pins that
         # adjacency), so the shortcut row follows it.
         self.assertEqual(keys[2][0], "VR")
         self.assertEqual(keys[3][0], "0")
-        self.assertEqual(by_key["3"], "MP Audio Player (Liquid Glass Mode)")
-        self.assertIn("Run Mix Conversion", by_key["4"])
+        self.assertEqual(by_key["3"], "Liquid Glass Player")
+        self.assertIn("Mix Conversion", by_key["4"])
         self.assertEqual(keys[-1][0], "38")
-        self.assertIn("Exit Manager", keys[-1][1])
-        self.assertEqual(
-            by_key["37"],
-            "Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)",
-        )
+        self.assertIn("Exit", keys[-1][1])
+        self.assertEqual(by_key["37"], "TTY Desktop Switcher")
         self.assertIn('3|liquid|liquid-glass|glass|"MP Audio Player (Liquid Glass Mode)"*', text)
         self.assertIn("3|liquid|liquid-glass|glass|\"MP Audio Player (Liquid Glass Mode)\"*) launch_liquid_glass_from_menu", text)
         self.assertNotIn("/home/mplanetarian/.local/bin/launch-liquid-glass", text)

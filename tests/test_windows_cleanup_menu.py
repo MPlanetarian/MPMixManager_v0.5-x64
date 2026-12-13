@@ -102,7 +102,7 @@ class TestWindowsCleanupWiring(unittest.TestCase):
         self.assertIn("scripts/windows_cleanup.ps1", self.text)
 
     def test_main_menu_names_the_windows_page(self):
-        self.assertIn('maintenance_label="Windows 10/11 System Cleanup"', self.text)
+        self.assertIn('maintenance_label="Windows Cleanup"', self.text)
         self.assertIn('"32|${maintenance_label}|', self.text)
 
 

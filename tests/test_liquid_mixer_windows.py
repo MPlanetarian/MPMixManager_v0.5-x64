@@ -65,6 +65,48 @@ class TestThePortLoads(unittest.TestCase):
             self.assertTrue(core.DECK_NAMESPACES.get(channel))
 
 
+class TestMixerLoaderMovie(unittest.TestCase):
+    def test_the_movie_plays_before_the_window_and_once_after_close(self):
+        text = MIXER.read_text(encoding="utf-8")
+        run = text.split("def run(self)", 1)[1].split("\n    def _relayout", 1)[0]
+        intro = run.index('self._play_bracket_video("--intro-force")')
+        window = run.index("self.root = tk.Tk()")
+        shutdown = run.index("self._shutdown()")
+        closing = run.index('self._play_bracket_video("--exit-force")')
+        self.assertLess(run.index('"--self-test"'), intro)
+        self.assertLess(intro, window)
+        self.assertLess(shutdown, closing)
+        self.assertEqual(run.count("_play_bracket_video"), 2)
+
+    def test_a_disabled_switch_skips_that_movie(self):
+        app = mixer.LiquidMixerWindows([])
+        app.settings.startup_video = False
+        app.settings.exit_video = False
+        with patch.object(mixer.subprocess, "run") as run:
+            app._play_bracket_video("--intro-force")
+            app._play_bracket_video("--exit-force")
+        run.assert_not_called()
+
+    def test_an_enabled_intro_asks_for_exit_loader(self):
+        app = mixer.LiquidMixerWindows([])
+        app.settings.startup_video = True
+        with patch.object(mixer.subprocess, "run") as run:
+            app._play_bracket_video("--intro-force")
+        self.assertEqual(run.call_args.args[0][2], "--intro-force")
+        self.assertEqual(run.call_args.kwargs["env"]["MP_MIXER_LOADER"], "1")
+        self.assertEqual(run.call_args.kwargs["env"]["MP_EXIT_VIDEO_NO_TTY"], "1")
+
+    def test_the_loader_script_prefers_exit_loader(self):
+        text = (ROOT / "scripts" / "display_loader_video.sh").read_text(encoding="utf-8")
+        block = text.split('if [ "${MP_MIXER_LOADER:-0}" = "1" ]; then', 1)[1]
+        self.assertLess(block.index("Exit_Loader.mp4"), block.index("Exit_MP_Video.mp4"))
+
+    def test_the_windows_launcher_finds_the_script_under_scripts(self):
+        text = (ROOT / "scripts" / "launch_liquid_mixer.bat").read_text(encoding="utf-8")
+        self.assertIn(r"scripts\MP_Liquid_Mixer_Windows_10.py", text)
+        self.assertIn('"%MIXER_PY%"', text)
+
+
 class TestThemeC(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

@@ -801,9 +801,53 @@ class LiquidMixerWindows:
         return theme or FORCED_THEME
 
     # -- lifecycle --------------------------------------------------------
+    def _play_bracket_video(self, flag: str) -> None:
+        """Play Exit_Loader.mp4 and wait until it ends.
+
+        ``--intro-force`` runs before the Tk window exists. ``--exit-force``
+        runs once after that window has been destroyed. The loader prefers
+        Exit_Loader.mp4 and falls back to Exit_MP_Video.mp4. A missing movie
+        or player must never stop the mixer from opening or closing.
+        """
+        intro = flag.startswith("--intro")
+        if intro and not getattr(self.settings, "startup_video", True):
+            return
+        if not intro and not getattr(self.settings, "exit_video", True):
+            return
+        script = SCRIPTS / "display_loader_video.sh"
+        if not script.is_file():
+            return
+        bash = "bash"
+        try:
+            from windows_bash import find_bash
+            found = str(find_bash() or "")
+            if found and "windowsapps" not in found.lower():
+                bash = found
+        except Exception:
+            bash = "bash"
+        env = dict(os.environ)
+        env["MP_EXIT_VIDEO_NO_TTY"] = "1"
+        env["MP_MIXER_LOADER"] = "1"
+        env.pop("MP_PLAYER_INTRO_DONE", None)
+        env.pop("MP_NO_PLAYER_INTRO", None)
+        try:
+            subprocess.run(
+                [bash, str(script), flag],
+                cwd=str(ROOT),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                creationflags=CREATE_NO_WINDOW,
+            )
+        except Exception:
+            pass
+
     def run(self) -> int:
         if self.argv and "--self-test" in self.argv:
             return self._self_test()
+        # The movie is the only thing on screen until it finishes.
+        self._play_bracket_video("--intro-force")
         self.root = tk.Tk()
         self.root.title(WINDOW_TITLE)
         self.root.overrideredirect(True)
@@ -834,6 +878,8 @@ class LiquidMixerWindows:
             self.root.mainloop()
         finally:
             self._shutdown()
+            # The window is already gone. Play the movie once, then leave.
+            self._play_bracket_video("--exit-force")
         return 0
 
     def _relayout(self, width: int, height: int) -> None:

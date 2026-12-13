@@ -160,8 +160,8 @@ that has a live meaning, and to the next launch where it does not.
 | **Appearance** | Default theme | Any theme in the drop-down. It becomes the shared theme on save and at launch. |
 | | Disable the visualizer window behind the mixer | Checked means the visualizer is never started at launch. `V` still opens one on demand. |
 | | Start full screen | Off starts in the centred 1920x1080 window. |
-| **Startup & Exit** | Play the startup video | Uncheck and `MP_loader.mp4` never plays before the window. |
-| | Play the exit video | Uncheck and `Exit_MP_Video.mp4` never plays when the mixer closes. |
+| **Startup & Exit** | Play Exit_Loader.mp4 before the window opens | Uncheck and the mixer opens with no intro movie. |
+| | Play Exit_Loader.mp4 once after the window closes | Uncheck and closing the mixer stays silent. |
 | | Load each deck ready to play | Off (the default) keeps both decks paused. |
 | **Deck Audio** | Default equaliser | `Flat`, `Ambient`, `Trance`, `Techno`, `House`, `Progressive`, `Vapourwave` or `Sensorium Interface`, applied to both decks at launch. The mixer's own EQ knobs override it for a deck once moved. |
 

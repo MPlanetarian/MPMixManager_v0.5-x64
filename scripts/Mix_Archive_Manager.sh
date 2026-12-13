@@ -134,7 +134,16 @@ if [[ -n "$pid" ]]; then
     if [[ -z "${_WIN_HIDER_CHECK_S:-}" || $((_now_s - _WIN_HIDER_CHECK_S)) -ge 2 ]]; then
         local _alive=1
         if [[ "$OS_TYPE" == "windows" ]] || [[ "$UNAME_S" =~ (MINGW|MSYS|CYGWIN) ]]; then
-            ps -W 2>/dev/null | awk -v p="$pid" '$1 == p {found=1} END {exit !found}' || _alive=0
+            # `ps -W` costs about 50 ms and used to run on the menu poll.
+            # The helper's shell pid answers `kill -0` immediately. Fall
+            # back to the process list only when that check cannot see it.
+            if kill -0 "$pid" 2>/dev/null; then
+                _alive=1
+            elif ps -W 2>/dev/null | awk -v p="$pid" '$1 == p {found=1} END {exit !found}'; then
+                _alive=1
+            else
+                _alive=0
+            fi
         else
             kill -0 "$pid" 2>/dev/null || _alive=0
         fi
@@ -1409,6 +1418,19 @@ read_nav_key() {
         return 1
     fi
 
+    # Git Bash on a Windows console reports a timed-out `read -t` as
+    # success with an empty byte. Enter is CR or LF, so the empty byte is
+    # a poll tick. Reading it as Enter opened the highlighted row on every
+    # idle poll and made Up/Down feel late.
+    if [[ "${_NAV_WIN_CON:-0}" -eq 1 && -z "${_k:-}" ]]; then
+        if _resize_pending; then
+            _emit_key "RESIZE"
+            return 0
+        fi
+        _emit_key "TICK"
+        return 0
+    fi
+
     # Handle standard single-character keys or line feeds
     if [[ -z "$_k" || "$_k" == $'\n' || "$_k" == $'\r' ]]; then
         if [[ "${_NAV_WIN_CON:-0}" -eq 1 ]] && _nav_just_arrowed; then
@@ -1419,6 +1441,8 @@ read_nav_key() {
         _emit_key "ENTER"
     elif [[ "$_k" == " " ]]; then
         _emit_key "SPACE"
+    elif [[ "$_k" == $'\t' ]]; then
+        _emit_key "TAB"
     elif [[ "$_k" == $'\x7f' || "$_k" == $'\x08' ]]; then
         _emit_key "BACKSPACE"
     elif [[ "$_k" == $'\x1b' || "$_k" == $'\e' ]]; then
@@ -1431,6 +1455,7 @@ read_nav_key() {
                     case "$c3" in
                         A) _emit_key "UP"    ; _NAV_ARROW_AT="${EPOCHREALTIME:-0}" ;;
                         B) _emit_key "DOWN"  ; _NAV_ARROW_AT="${EPOCHREALTIME:-0}" ;;
+                        Z) _emit_key "BACKTAB" ;;
                         C) _emit_key "RIGHT" ;;
                         D) _emit_key "LEFT"  ;;
                         H) _emit_key "HOME"  ;;
@@ -1503,6 +1528,7 @@ read_nav_key() {
                     case "$c3" in
                         A) _emit_key "UP"    ; _NAV_ARROW_AT="${EPOCHREALTIME:-0}" ;;
                         B) _emit_key "DOWN"  ; _NAV_ARROW_AT="${EPOCHREALTIME:-0}" ;;
+                        Z) _emit_key "BACKTAB" ;;
                         C) _emit_key "RIGHT" ;;
                         D) _emit_key "LEFT"  ;;
                         H) _emit_key "HOME"  ;;
@@ -1782,9 +1808,10 @@ _menu_apply_noecho
 # right. One display keeps the classic single column.
 #
 # Dual and triple layouts only engage when the displays used for the layout all
-# report the same width AND the manager window actually spans them, because two
-# panels on one 1920 display would be unreadable. Any resolution is accepted as
-# long as the displays agree.
+# report the same width AND the manager window actually covers them. A console
+# that sits on one display keeps the single column, including when other
+# displays are connected. Two panels on one 1920 display would be unreadable.
+# Any resolution is accepted as long as the displays agree.
 #
 # Overrides (config.env or environment):
 #   MP_SCREEN_LAYOUT=auto|single|dual|triple
@@ -1819,6 +1846,22 @@ _MS_PROBE_TS=0
 _MS_PROBE_KEY=""
 _MS_TOO_NARROW=0
 _MS_WANT=1                  # panels the displays allow, even when the window is too narrow
+_MS_COMMIT_N=0              # panel count actually being drawn; 0 until the first decision
+_MS_PENDING_N=0             # a new count has to agree twice before it replaces the drawing
+_MS_TERM_X=0
+_MS_TERM_Y=0
+_MS_TERM_POS=0              # 1 when the window's screen position is known
+_MS_GROUP_W=0
+_MS_REQ=1                   # panel cap from the saved layout or the equal-width group
+_MS_LAYOUT_COLS=0
+_MS_MON_W=()
+_MS_MON_H=()
+_MS_MON_X=()
+_MS_MON_Y=()
+_MS_SPAN_X=0
+_MS_SPAN_Y=0
+_MS_SPAN_W=0
+_MS_SPAN_H=0
 
 _ms_now() { printf '%s' "${EPOCHSECONDS:-$(date +%s 2>/dev/null || echo 0)}"; }
 _ms_cache_dir() { printf '%s' "${HOME:-/tmp}/.config/mix-manager"; }
@@ -1834,6 +1877,9 @@ mp_screen_terminal_pixels() {
     # the menu, so there is deliberately no escape-sequence fallback here.
     _MS_TERM_PX=0
     _MS_TERM_PY=0
+    _MS_TERM_X=0
+    _MS_TERM_Y=0
+    _MS_TERM_POS=0
     case "${MP_SCREEN_PIXEL_PROBE:-auto}" in
         off|OFF|0|false|FALSE|no|NO) return 1 ;;
     esac
@@ -1848,8 +1894,14 @@ mp_screen_terminal_pixels() {
                 _raw="$(powershell.exe -NoProfile -ExecutionPolicy Bypass \
                     -File "$SCRIPT_DIR/scripts/windows_screen_geometry.ps1" -Mode pixels 2>/dev/null \
                     | tr -d '\r' | tail -n 1)"
-                if [[ "$_raw" =~ ^[0-9]+[[:space:]]+[0-9]+$ ]]; then
-                    read -r _MS_TERM_PX _MS_TERM_PY <<< "$_raw"
+                if [[ "$_raw" =~ ^[0-9]+[[:space:]]+[0-9]+([[:space:]]+-?[0-9]+[[:space:]]+-?[0-9]+)?$ ]]; then
+                    _MS_TERM_X=0
+                    _MS_TERM_Y=0
+                    _MS_TERM_POS=0
+                    read -r _MS_TERM_PX _MS_TERM_PY _MS_TERM_X _MS_TERM_Y <<< "$_raw"
+                    if [[ "${_MS_TERM_X:-}" =~ ^-?[0-9]+$ && "${_MS_TERM_Y:-}" =~ ^-?[0-9]+$ && "$_raw" == *" "*" "*" "* ]]; then
+                        _MS_TERM_POS=1
+                    fi
                     [ "${_MS_TERM_PX:-0}" -ge 200 ] && return 0
                 fi
                 _MS_TERM_PX=0
@@ -1970,7 +2022,7 @@ mp_screen_query_widths() {
             if command -v powershell.exe >/dev/null 2>&1; then
                 powershell.exe -NoProfile -ExecutionPolicy Bypass \
                     -File "$SCRIPT_DIR/scripts/windows_screen_geometry.ps1" -Mode monitors 2>/dev/null \
-                    | tr -d '\r' | awk '/^[0-9]+ [0-9]+$/ { print $1 }'
+                    | tr -d '\r' | awk '/^[0-9]+ [0-9]+/ { print $1 }'
                 return 0
             fi
             ;;
@@ -2036,7 +2088,7 @@ mp_screen_query_heights() {
             if command -v powershell.exe >/dev/null 2>&1; then
                 powershell.exe -NoProfile -ExecutionPolicy Bypass \
                     -File "$SCRIPT_DIR/scripts/windows_screen_geometry.ps1" -Mode monitors 2>/dev/null \
-                    | tr -d '\r' | awk '/^[0-9]+ [0-9]+$/ { print }'
+                    | tr -d '\r' | awk '/^[0-9]+ [0-9]+/ { print $1, $2 }'
                 return 0
             fi
             ;;
@@ -2069,19 +2121,208 @@ mp_screen_pick_group() {
 }
 
 # ------------------------------------------------------------------------------
+# One "width height x y" line per display. Windows reports position so a
+# window can be matched to the displays it actually covers. Other systems
+# keep the width probe.
+# ------------------------------------------------------------------------------
+mp_screen_query_monitors() {
+    local _os="${OS_TYPE:-}"
+    if [ -z "$_os" ]; then
+        case "${UNAME_S:-$(uname -s 2>/dev/null)}" in
+            MINGW*|MSYS*|CYGWIN*) _os="windows" ;;
+            *) return 1 ;;
+        esac
+    fi
+    case "$_os" in
+        windows|wsl)
+            if command -v powershell.exe >/dev/null 2>&1 \
+               && [ -f "$SCRIPT_DIR/scripts/windows_screen_geometry.ps1" ]; then
+                powershell.exe -NoProfile -ExecutionPolicy Bypass \
+                    -File "$SCRIPT_DIR/scripts/windows_screen_geometry.ps1" -Mode monitors 2>/dev/null \
+                    | tr -d '\r'
+                return 0
+            fi
+            ;;
+    esac
+    return 1
+}
+
+# How many equal-width displays the window covers by a real overlap.
+# A few pixels of border on the next display do not count.
+_ms_covered_count() {
+    local _gw="$1" _i _n=0
+    local _ax1 _ay1 _ax2 _ay2 _bx1 _by1 _bx2 _by2
+    local _ix1 _iy1 _ix2 _iy2 _ow _oh _mw _mh
+    _MS_COVERED=0
+    [ "${_MS_TERM_POS:-0}" -eq 1 ] || return 0
+    [[ "${_MS_TERM_PX:-0}" =~ ^[0-9]+$ && "${_MS_TERM_PY:-0}" =~ ^[0-9]+$ ]] || return 0
+    _ax1="${_MS_TERM_X:-0}"
+    _ay1="${_MS_TERM_Y:-0}"
+    _ax2=$((_ax1 + _MS_TERM_PX))
+    _ay2=$((_ay1 + _MS_TERM_PY))
+    for ((_i = 0; _i < ${#_MS_MON_W[@]}; _i++)); do
+        _mw="${_MS_MON_W[_i]}"
+        _mh="${_MS_MON_H[_i]}"
+        [ "$_mw" = "$_gw" ] || continue
+        _bx1="${_MS_MON_X[_i]}"
+        _by1="${_MS_MON_Y[_i]}"
+        _bx2=$((_bx1 + _mw))
+        _by2=$((_by1 + _mh))
+        _ix1="$_ax1"; [ "$_bx1" -gt "$_ix1" ] && _ix1="$_bx1"
+        _iy1="$_ay1"; [ "$_by1" -gt "$_iy1" ] && _iy1="$_by1"
+        _ix2="$_ax2"; [ "$_bx2" -lt "$_ix2" ] && _ix2="$_bx2"
+        _iy2="$_ay2"; [ "$_by2" -lt "$_iy2" ] && _iy2="$_by2"
+        _ow=$((_ix2 - _ix1))
+        _oh=$((_iy2 - _iy1))
+        [ "$_ow" -gt 0 ] && [ "$_oh" -gt 0 ] || continue
+        [ $((_ow * 100)) -ge $((_mw * 60)) ] || continue
+        [ $((_oh * 100)) -ge $((_mh * 40)) ] || continue
+        _n=$((_n + 1))
+    done
+    [ "$_n" -gt 3 ] && _n=3
+    _MS_COVERED="$_n"
+}
+
+# A one-screen reading is applied at once. Dual and triple replace the
+# drawing only after the same count comes back twice, so a probe that
+# alternates cannot swap the menu every frame.
+_ms_commit_count() {
+    local _c="${1:-1}"
+    [[ "$_c" =~ ^[0-9]+$ ]] || _c=1
+    [ "$_c" -gt 3 ] && _c=3
+    [ "$_c" -lt 1 ] && _c=1
+    if [ "${_MS_COMMIT_N:-0}" -eq 0 ]; then
+        _MS_COMMIT_N="$_c"
+        _MS_PENDING_N="$_c"
+        _MS_STABLE="$_c"
+        return 0
+    fi
+    if [ "$_c" -le 1 ]; then
+        _MS_COMMIT_N=1
+        _MS_PENDING_N=1
+        _MS_STABLE=1
+        return 0
+    fi
+    if [ "$_c" = "${_MS_COMMIT_N}" ]; then
+        _MS_PENDING_N="$_c"
+        _MS_STABLE="$_c"
+        return 0
+    fi
+    if [ "$_c" = "${_MS_PENDING_N}" ]; then
+        _MS_COMMIT_N="$_c"
+        _MS_STABLE="$_c"
+        return 0
+    fi
+    _MS_PENDING_N="$_c"
+    _MS_STABLE="${_MS_COMMIT_N}"
+}
+
+# Rectangle that holds the equal-width row, from its left edge. Used when
+# the user asks the console to span. The origin is not always (0, 0).
+_ms_store_span_rect() {
+    local _gw="$1" _i _y _x _w _h _min_y="" _min_x="" _max_r="" _max_b="" _any=0
+    _MS_SPAN_W=0
+    for ((_i = 0; _i < ${#_MS_MON_W[@]}; _i++)); do
+        [ "${_MS_MON_W[_i]}" = "$_gw" ] || continue
+        _y="${_MS_MON_Y[_i]}"
+        if [ -z "$_min_y" ] || [ "$_y" -lt "$_min_y" ]; then _min_y="$_y"; fi
+    done
+    [ -n "$_min_y" ] || return 0
+    for ((_i = 0; _i < ${#_MS_MON_W[@]}; _i++)); do
+        [ "${_MS_MON_W[_i]}" = "$_gw" ] || continue
+        _y="${_MS_MON_Y[_i]}"
+        [ $((_y - _min_y)) -lt 80 ] || continue
+        _x="${_MS_MON_X[_i]}"
+        _w="${_MS_MON_W[_i]}"
+        _h="${_MS_MON_H[_i]}"
+        _any=1
+        if [ -z "$_min_x" ] || [ "$_x" -lt "$_min_x" ]; then _min_x="$_x"; fi
+        if [ -z "$_max_r" ] || [ $((_x + _w)) -gt "$_max_r" ]; then _max_r=$((_x + _w)); fi
+        if [ -z "$_max_b" ] || [ $((_y + _h)) -gt "$_max_b" ]; then _max_b=$((_y + _h)); fi
+    done
+    [ "$_any" -eq 1 ] || return 0
+    _MS_SPAN_X="$_min_x"
+    _MS_SPAN_Y="$_min_y"
+    _MS_SPAN_W=$((_max_r - _min_x))
+    _MS_SPAN_H=$((_max_b - _min_y))
+    local _cap=$((_gw * 3))
+    [ "$_MS_SPAN_W" -gt "$_cap" ] && _MS_SPAN_W="$_cap"
+    _MS_GROUP_H="$_MS_SPAN_H"
+}
+
+# Paint `_stable` columns for this window. `_req` is the most the layout
+# setting allows. One covered display always paints the single column.
+_ms_apply_window_coverage() {
+    local _gw="$1" _req="$2" _covered _stable _paint
+    [[ "$_gw" =~ ^[0-9]+$ ]] || return 0
+    [[ "$_req" =~ ^[0-9]+$ ]] || _req=1
+    _ms_covered_count "$_gw"
+    _paint="${_MS_COVERED:-0}"
+    [ "$_req" -ge 1 ] && [ "$_paint" -gt "$_req" ] && _paint="$_req"
+    [ "$_paint" -lt 1 ] && _paint=1
+    _ms_commit_count "$_paint"
+    _stable="${_MS_STABLE:-1}"
+    _ms_store_span_rect "$_gw"
+    if [ "$_stable" -le 1 ]; then
+        _MS_ON=0
+        _MS_N=1
+        _MS_WANT=1
+        _MS_SPANS=0
+        _MS_REASON="window is a single screen"
+        return 0
+    fi
+    _MS_WANT="$_stable"
+    _MS_WIDTHS=()
+    _MS_TOTAL_PX=0
+    _MS_X=()
+    _MS_W=()
+    local _i
+    for ((_i = 0; _i < _stable; _i++)); do
+        _MS_WIDTHS[_i]="$_gw"
+        _MS_TOTAL_PX=$((_MS_TOTAL_PX + _gw))
+    done
+    _MS_SPANS=1
+    _MS_N="$_stable"
+    _MS_ON=1
+    _MS_REASON=""
+    mp_screen_apply_terminal_columns || { _MS_ON=0; _MS_N=1; }
+    return 0
+}
+
+# ------------------------------------------------------------------------------
 # Refresh display geometry and decide whether the multi-column layout applies.
 # Results are cached for a few seconds so the per-frame menu redraw is cheap.
 # ------------------------------------------------------------------------------
 mp_screen_layout_refresh() {
-    local _force="${1:-0}" _now _stamp_file _cached="" _pw=""
+    local _force="${1:-0}" _now _stamp_file _cached="" _pw="" _have_pos=0
     _now="$(_ms_now)"
-    # The display list is reused for a few seconds, but a new terminal size
-    # must be measured again. Otherwise a window that grows after the first
-    # frame stays single-column until the cache expires.
+    # The display list is reused for a few seconds. A one-column wobble must
+    # not ask Windows for the monitor list again: that list was changing
+    # between two and three matches and the menu followed it. A real resize
+    # still remeasures the window against the monitors already known.
     local _size_key="${_TERM_COLS:-0}x${_TERM_LINES:-0}"
-    [ "$_force" -eq 0 ] && [ "${_MS_LAYOUT_TS:-0}" -gt 0 ] && [ "$((_now - _MS_LAYOUT_TS))" -lt 10 ] && [ "$_size_key" = "${_MS_LAYOUT_SIZE:-}" ] && return 0
+    if [ "$_force" -eq 0 ] && [ "${_MS_LAYOUT_TS:-0}" -gt 0 ] && [ "$((_now - _MS_LAYOUT_TS))" -lt 10 ]; then
+        if [ "$_size_key" = "${_MS_LAYOUT_SIZE:-}" ]; then
+            return 0
+        fi
+        _MS_LAYOUT_SIZE="$_size_key"
+        local _delta=$(( ${_TERM_COLS:-0} - ${_MS_LAYOUT_COLS:-0} ))
+        [ "$_delta" -lt 0 ] && _delta=$((-_delta))
+        _MS_LAYOUT_COLS="${_TERM_COLS:-0}"
+        if [ "$_delta" -ge 8 ] && [ "${#_MS_MON_W[@]}" -gt 0 ] && [ "${_MS_GROUP_W:-0}" -gt 0 ]; then
+            if mp_screen_terminal_pixels; then
+                _ms_apply_window_coverage "${_MS_GROUP_W}" "${_MS_REQ:-1}"
+                return 0
+            fi
+        fi
+        if [ "${_MS_ON:-0}" -eq 1 ]; then
+            mp_screen_apply_terminal_columns || { _MS_ON=0; _MS_N=1; }
+        fi
+        return 0
+    fi
     _MS_LAYOUT_TS="$_now"
     _MS_LAYOUT_SIZE="$_size_key"
+    _MS_LAYOUT_COLS="${_TERM_COLS:-0}"
     # A normal window is one screen wide. kscreen-doctor is only needed once
     # the console is already wide enough for two panels, or when a caller
     # forces a probe (the background span request). Doing it on every launch
@@ -2095,10 +2336,52 @@ mp_screen_layout_refresh() {
         return 0
     fi
     local -a _all=()
-    local _w=""
-    while IFS= read -r _w; do
-        [[ "$_w" =~ ^[0-9]+$ ]] && [ "$_w" -gt 0 ] && _all+=("$_w")
-    done < <(mp_screen_query_widths 2>/dev/null)
+    local _w="" _line="" _mw="" _mh="" _mx="" _my="" _pos_ok=1
+    _MS_MON_W=()
+    _MS_MON_H=()
+    _MS_MON_X=()
+    _MS_MON_Y=()
+    while IFS= read -r _line; do
+        [ -n "$_line" ] || continue
+        _mx=""
+        _my=""
+        read -r _mw _mh _mx _my <<< "$_line"
+        [[ "$_mw" =~ ^[0-9]+$ && "$_mh" =~ ^[0-9]+$ && "$_mw" -gt 0 ]] || continue
+        if [[ "$_mx" =~ ^-?[0-9]+$ && "$_my" =~ ^-?[0-9]+$ ]]; then
+            _MS_MON_W+=("$_mw")
+            _MS_MON_H+=("$_mh")
+            _MS_MON_X+=("$_mx")
+            _MS_MON_Y+=("$_my")
+        else
+            _pos_ok=0
+        fi
+    done < <(mp_screen_query_monitors 2>/dev/null)
+    if [ "${#_MS_MON_W[@]}" -gt 0 ] && [ "$_pos_ok" -eq 1 ]; then
+        _have_pos=1
+        _all=("${_MS_MON_W[@]}")
+    else
+        _MS_MON_W=()
+        _MS_MON_H=()
+        _MS_MON_X=()
+        _MS_MON_Y=()
+        # A failed Windows probe must not revive a saved multi-monitor list.
+        # That list was what kept flipping a one-window session.
+        case "${OS_TYPE:-}" in
+            windows|wsl)
+                if [ "${_MS_COMMIT_N:-0}" -ge 2 ] && [ "${_MS_ON:-0}" -eq 1 ]; then
+                    return 0
+                fi
+                _MS_ON=0
+                _MS_N=1
+                _MS_WANT=1
+                _MS_REASON="window is a single screen"
+                return 0
+                ;;
+        esac
+        while IFS= read -r _w; do
+            [[ "$_w" =~ ^[0-9]+$ ]] && [ "$_w" -gt 0 ] && _all+=("$_w")
+        done < <(mp_screen_query_widths 2>/dev/null)
+    fi
 
     # A remembered list keeps dual/triple working on terminals that cannot
     # report display geometry (a bare TTY, a remote session).
@@ -2140,16 +2423,22 @@ mp_screen_layout_refresh() {
 
     # Remember the height of the chosen group so a span request can fill the
     # desktop instead of keeping Konsole's small windowed height.
+    # Positioned monitors already carry that height, so Windows does not
+    # launch PowerShell a second time.
     _MS_GROUP_H=0
-    local _gm="" _gmw="" _gmh=""
-    while IFS= read -r _gm; do
-        _gmw="${_gm%% *}"
-        _gmh="${_gm##* }"
-        [[ "$_gmw" =~ ^[0-9]+$ && "$_gmh" =~ ^[0-9]+$ ]] || continue
-        if [ "$_gmw" = "$_gw" ] && [ "$_gmh" -gt "${_MS_GROUP_H:-0}" ]; then
-            _MS_GROUP_H="$_gmh"
-        fi
-    done < <(mp_screen_query_heights 2>/dev/null)
+    if [ "$_have_pos" -eq 1 ]; then
+        _ms_store_span_rect "$_gw"
+    else
+        local _gm="" _gmw="" _gmh=""
+        while IFS= read -r _gm; do
+            _gmw="${_gm%% *}"
+            _gmh="${_gm##* }"
+            [[ "$_gmw" =~ ^[0-9]+$ && "$_gmh" =~ ^[0-9]+$ ]] || continue
+            if [ "$_gmw" = "$_gw" ] && [ "$_gmh" -gt "${_MS_GROUP_H:-0}" ]; then
+                _MS_GROUP_H="$_gmh"
+            fi
+        done < <(mp_screen_query_heights 2>/dev/null)
+    fi
 
     # How many panels does the user want?
     local _want=0
@@ -2169,6 +2458,8 @@ mp_screen_layout_refresh() {
     # screen. Keeping the two apart lets the startup span ask for a window wide
     # enough for the panels it is about to use.
     _MS_WANT="$_want"
+    _MS_GROUP_W="$_gw"
+    _MS_REQ="$_want"
 
     local _i
     for ((_i = 0; _i < _want; _i++)); do
@@ -2180,6 +2471,8 @@ mp_screen_layout_refresh() {
         if [ "${#_all[@]}" -gt 1 ] && [ "$_gc" -le 1 ]; then
             _MS_REASON="displays differ in width (${_all[*]}); match them for dual or triple"
         fi
+        _MS_COMMIT_N=1
+        _MS_PENDING_N=1
         _MS_N=1
         _MS_ON=0
         return 0
@@ -2193,6 +2486,25 @@ mp_screen_layout_refresh() {
         _MS_PROBE_KEY="$_probe_key"
         _MS_PROBE_TS="$_now"
         mp_screen_terminal_pixels || true
+    fi
+
+    # The window's own rectangle decides the columns. Connected displays that
+    # the window does not cover stay out of the menu, and a count that
+    # alternates between two and three has to agree with itself before the
+    # drawing changes.
+    if [ "$_have_pos" -eq 1 ]; then
+        if [ "${_MS_TERM_POS:-0}" -eq 1 ]; then
+            _ms_apply_window_coverage "$_gw" "$_want"
+            return 0
+        fi
+        if [ "${_MS_COMMIT_N:-0}" -ge 2 ] && [ "${_MS_ON:-0}" -eq 1 ]; then
+            return 0
+        fi
+        _MS_ON=0
+        _MS_N=1
+        _MS_WANT=1
+        _MS_REASON="window is a single screen"
+        return 0
     fi
 
     _MS_SPANS=0
@@ -2337,9 +2649,12 @@ mp_screen_span_console() {
             # combined display rectangle. Title lookup finds the right window
             # even when the console handle is a hidden ConPTY window.
             if command -v powershell.exe >/dev/null 2>&1; then
+                local _sx="${_MS_SPAN_X:-0}" _sy="${_MS_SPAN_Y:-0}"
+                [ "${_MS_SPAN_W:-0}" -gt 0 ] && _w="${_MS_SPAN_W}"
+                [ "${_MS_SPAN_H:-0}" -gt 0 ] && _h="${_MS_SPAN_H}"
                 powershell.exe -NoProfile -ExecutionPolicy Bypass \
                     -File "$SCRIPT_DIR/scripts/windows_screen_geometry.ps1" \
-                    -Mode span -Width "$_w" -Height "$_h" \
+                    -Mode span -X "$_sx" -Y "$_sy" -Width "$_w" -Height "$_h" \
                     -Title "MP Mix Archive Manager" >/dev/null 2>&1 && return 0
             fi
             ;;
@@ -2443,6 +2758,56 @@ JSEOF
         fi
     fi
     return 1
+}
+
+_menu_jump_section() {
+    # Tab steps to the next section's first row. Shift+Tab steps to the
+    # previous section's first row. A menu with no SECTION markers stays put.
+    # Defined here, outside the menu function, so it exists as soon as the
+    # script is sourced. It still sees the menu's cur_idx, total_opts and
+    # _opts_ref, because bash looks those up in the caller.
+    local dir="$1" i="$cur_idx" hops=0 _k="" seen=0
+    [ "${total_opts:-0}" -le 0 ] && return 0
+    if [ "$dir" -lt 0 ]; then
+        local header=-1
+        while [ "$hops" -lt "$total_opts" ]; do
+            i=$(( (i - 1 + total_opts) % total_opts ))
+            hops=$((hops + 1))
+            IFS='|' read -r _k _ _ <<< "${_opts_ref[$i]}"
+            if [ "$_k" = "SECTION" ]; then
+                if [ "$seen" -eq 1 ]; then header="$i"; break; fi
+                seen=1
+            fi
+        done
+        [ "$header" -ge 0 ] || return 0
+        i="$header"
+        hops=0
+        while [ "$hops" -lt "$total_opts" ]; do
+            i=$(( (i + 1) % total_opts ))
+            hops=$((hops + 1))
+            IFS='|' read -r _k _ _ <<< "${_opts_ref[$i]}"
+            if [ "$_k" != "SECTION" ] && [ "$_k" != "SEP" ]; then
+                cur_idx="$i"
+                typed_buffer=""
+                return 0
+            fi
+        done
+        return 0
+    fi
+    while [ "$hops" -lt "$total_opts" ]; do
+        i=$(( (i + 1) % total_opts ))
+        hops=$((hops + 1))
+        IFS='|' read -r _k _ _ <<< "${_opts_ref[$i]}"
+        if [ "$_k" = "SECTION" ]; then
+            seen=1
+            continue
+        fi
+        if [ "$seen" -eq 1 ] && [ "$_k" != "SEP" ]; then
+            cur_idx="$i"
+            typed_buffer=""
+            return 0
+        fi
+    done
 }
 
 run_interactive_submenu() {
@@ -2890,13 +3255,13 @@ _ms_render_frame() {
 _apply_dynamic_rainbow_frame
 build_header_block
 _compose_menu_status() {
-local _out="$1"; local cur_key="" cur_lbl="" cur_ext=""; local line=""; IFS='|' read -r cur_key cur_lbl cur_ext <<< "${_opts_ref[$cur_idx]}"; if [ "${search_mode:-0}" -eq 1 ] || [ -n "${search_query:-}" ]; then line="  ${BOLD}${CYAN}Filter / Search:${NC} ${MENU_WHITE}${BOLD}[${search_query}█]${NC} ▏ [Option ${cur_key}: ${cur_lbl}] ▏ (Type to search, ↑/↓ Navigate, Enter: Select, Esc: Clear)\033[K"; elif [ -n "$typed_buffer" ]; then if [ -n "$menu_title" ]; then line="  ${BOLD}${CYAN}Selection:${NC}${MENU_WHITE} ${BOLD}${typed_buffer} ▏ (Press Enter to confirm, Esc to return)\033[K"; else line="  ${BOLD}${CYAN}Selection:${NC}${MENU_WHITE} ${BOLD}${typed_buffer} ▏ (Press Enter to confirm, 'q' to exit)\033[K"; fi; else if [ -n "$menu_title" ]; then line="  ${BOLD}${CYAN}Selection:${NC}${MENU_WHITE} [Option ${cur_key}: ${cur_lbl}] ▏ [↑/↓ to Navigate, [/] to Search, Enter to Select, Esc to Return]\033[K"; else line="  ${BOLD}${CYAN}Selection:${NC}${MENU_WHITE} [Option ${cur_key}: ${cur_lbl}] ▏ [↑/↓ to Navigate, [/] to Search, Enter to Select, ${_menu_exit_hint}]\033[K"; fi; fi; printf -v "$_out" '%s' "$line"
+local _out="$1"; local cur_key="" cur_lbl="" cur_ext=""; local line=""; IFS='|' read -r cur_key cur_lbl cur_ext <<< "${_opts_ref[$cur_idx]}"; if [ "${search_mode:-0}" -eq 1 ] || [ -n "${search_query:-}" ]; then line="  ${BOLD}${CYAN}Filter / Search:${NC} ${MENU_WHITE}${BOLD}[${search_query}█]${NC} ▏ [Option ${cur_key}: ${cur_lbl}] ▏ (Type to search, ↑/↓ Navigate, Enter: Select, Esc: Clear)\033[K"; elif [ -n "$typed_buffer" ]; then if [ -n "$menu_title" ]; then line="  ${BOLD}${CYAN}Selection:${NC}${MENU_WHITE} ${BOLD}${typed_buffer} ▏ (Press Enter to confirm, Esc to return)\033[K"; else line="  ${BOLD}${CYAN}Selection:${NC}${MENU_WHITE} ${BOLD}${typed_buffer} ▏ (Press Enter to confirm, 'q' to exit)\033[K"; fi; else if [ -n "$menu_title" ]; then line="  ${BOLD}${CYAN}Selection:${NC}${MENU_WHITE} [Option ${cur_key}: ${cur_lbl}] ▏ [↑/↓ move, Tab section, / search, Enter, Esc back]\033[K"; else line="  ${BOLD}${CYAN}Selection:${NC}${MENU_WHITE} [Option ${cur_key}: ${cur_lbl}] ▏ [↑/↓ move, Tab section, / search, Enter, . again, ${_menu_exit_hint}]\033[K"; fi; fi; printf -v "$_out" '%s' "$line"
 }
 _menu_line_plain() {
 local idx="$1"; local _out="$2"; local o_key="" o_label="" o_extra=""; IFS='|' read -r o_key o_label o_extra <<< "${_opts_ref[$idx]}"; local key_formatted=""; printf -v key_formatted "[%2s]" "$o_key"; local extra_display=""; printf -v "$_out" '%s' "     ${MENU_INK}${BOLD}${key_formatted}${NC}${MENU_INK} ${o_label}${extra_display}\033[K"
 }
 _menu_fast_paint_selection_impl() {
-local old_idx="$1"; [ "${_menu_fast_ok:-0}" -eq 1 ] || return 1; if [ "${_MS_ON:-0}" -eq 1 ]; then _ms_fast_paint_selection "$old_idx" && return 0; return 1; fi; [[ "${_TERM_LINES:-}" =~ ^[0-9]+$ ]] || return 1; [ "$_menu_status_row" -ge 1 ] && [ "$_menu_status_row" -lt "$_TERM_LINES" ] || return 1; [ "${_menu_item_row[$old_idx]:-0}" -ge 1 ] && [ "${_menu_item_row[$old_idx]}" -lt "$_TERM_LINES" ] || return 1; [ "${_menu_item_row[$cur_idx]:-0}" -ge 1 ] && [ "${_menu_item_row[$cur_idx]}" -lt "$_TERM_LINES" ] || return 1; [[ "${view_top:-}" =~ ^[0-9]+$ && "${view_end:-}" =~ ^[0-9]+$ ]] || return 1; [ -n "${_menu_item_row[$old_idx]:-}" ] || return 1; [ -n "${_menu_item_row[$cur_idx]:-}" ] || return 1; [ "$cur_idx" -ge "$view_top" ] && [ "$cur_idx" -le "$view_end" ] || return 1; [ "$old_idx" -ge "$view_top" ] && [ "$old_idx" -le "$view_end" ] || return 1; local plain sel status; _menu_line_plain "$old_idx" plain
+local old_idx="$1"; [ "${_menu_fast_ok:-0}" -eq 1 ] || return 1; if [ "${_MS_ON:-0}" -eq 1 ]; then _ms_fast_paint_selection "$old_idx" && return 0; return 1; fi; [[ "${_TERM_LINES:-}" =~ ^[0-9]+$ ]] || return 1; [ "$_menu_status_row" -ge 1 ] && [ "$_menu_status_row" -le "$_TERM_LINES" ] || return 1; [ "${_menu_item_row[$old_idx]:-0}" -ge 1 ] && [ "${_menu_item_row[$old_idx]}" -le "$_TERM_LINES" ] || return 1; [ "${_menu_item_row[$cur_idx]:-0}" -ge 1 ] && [ "${_menu_item_row[$cur_idx]}" -le "$_TERM_LINES" ] || return 1; [[ "${view_top:-}" =~ ^[0-9]+$ && "${view_end:-}" =~ ^[0-9]+$ ]] || return 1; [ -n "${_menu_item_row[$old_idx]:-}" ] || return 1; [ -n "${_menu_item_row[$cur_idx]:-}" ] || return 1; [ "$cur_idx" -ge "$view_top" ] && [ "$cur_idx" -le "$view_end" ] || return 1; [ "$old_idx" -ge "$view_top" ] && [ "$old_idx" -le "$view_end" ] || return 1; local plain sel status; _menu_line_plain "$old_idx" plain
 IFS='|' read -r o_key o_label o_extra <<< "${_opts_ref[$cur_idx]}"; highlight_menu_line "$o_key" "$o_label" "$o_extra" "${selectable_map[$cur_idx]:-0}" sel "$box_w"; _compose_menu_status status; printf '\033[?25l\033[?12l\033[?7l\033[0m\033[%s;1H%b\033[0m\033[%s;1H%b\033[0m\033[%s;1H%b\r\033[?25l' "${_menu_item_row[$old_idx]}" "$plain" "${_menu_item_row[$cur_idx]}" "$sel" "${_menu_status_row}" "$status"; return 0
 }
 _menu_fast_paint_selection() {
@@ -2930,6 +3295,7 @@ _menu_mouse_row_to_idx() {
     done
     return 1
 }
+
 _menu_nudge_selection() {
     # Wheel scrolling: step one selectable row up (-1) or down (+1).
     local dir="$1" hops=0
@@ -3179,22 +3545,22 @@ TICK)
             _maybe_refresh_perf_cache
         fi
         _MENU_FRAME_FRESH=0
-    fi ; local _idle_time=$(( _now_s - _LAST_NAV_TIME )); if [ "$_idle_time" -ge 10 ] && [ "${search_mode:-0}" -ne 1 ] && [ -z "${typed_buffer:-}" ]; then _IS_BREATHING=1; ((_BREATH_TICK_DIV++)); if [ "$_BREATH_TICK_DIV" -ge 2 ]; then _BREATH_TICK_DIV=0; _BREATH_STEP=$(( (_BREATH_STEP + 1) % 32 )); local cur_f="${_BREATH_FACTORS[_BREATH_STEP]}"; if [ "${_MS_ON:-0}" -eq 1 ]; then _MS_BREATH="$cur_f"; _ms_repaint_index "$cur_idx" || true; elif [ "${_menu_item_row[$cur_idx]:-0}" -ge 1 ] && [ "${_menu_item_row[$cur_idx]}" -lt "$_TERM_LINES" ]; then local o_key="" o_label="" o_extra="" sel_breath=""; IFS='|' read -r o_key o_label o_extra <<< "${_opts_ref[$cur_idx]}"; highlight_menu_line "$o_key" "$o_label" "$o_extra" "${selectable_map[$cur_idx]:-0}" sel_breath "$box_w" "$cur_f"; printf '\033[?25l\033[%s;1H%b\r\033[?25l' "${_menu_item_row[$cur_idx]}" "$sel_breath"; fi; fi; elif [ "$_IS_BREATHING" -eq 1 ]; then _IS_BREATHING=0; _BREATH_STEP=0; _BREATH_TICK_DIV=0; if [ "${_MS_ON:-0}" -eq 1 ]; then _MS_BREATH=100; _ms_repaint_index "$cur_idx" || true; elif [ "${_menu_item_row[$cur_idx]:-0}" -ge 1 ] && [ "${_menu_item_row[$cur_idx]}" -lt "$_TERM_LINES" ]; then local o_key="" o_label="" o_extra="" sel_restored=""; IFS='|' read -r o_key o_label o_extra <<< "${_opts_ref[$cur_idx]}"; highlight_menu_line "$o_key" "$o_label" "$o_extra" "${selectable_map[$cur_idx]:-0}" sel_restored "$box_w" 100; printf '\033[?25l\033[%s;1H%b\r\033[?25l' "${_menu_item_row[$cur_idx]}" "$sel_restored"; fi; fi; continue ;; CHAR:/) if [ "$search_mode" -eq 1 ]; then search_query+="/"; _find_menu_search_match "$search_query" 0 1; else search_mode=1; search_query=""; typed_buffer=""; fi; _MENU_FRAME_FRESH=0; continue ;; SPACE) if [ "$search_mode" -eq 1 ]; then search_query+=" "; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; toggle_mp_audio_player; _MENU_FRAME_FRESH=0; continue ;; CHAR:m|CHAR:M) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; _mp_key_m; _MENU_FRAME_FRESH=0; continue ;; CHAR:l|CHAR:L) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; launch_mp_audio_player_liquid_glass >/dev/null 2>&1; _MENU_FRAME_FRESH=0; continue ;; CHAR:z|CHAR:Z) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; launch_mp_liquid_visualizer >/dev/null 2>&1; _MENU_FRAME_FRESH=0; continue ;; CHAR:v|CHAR:V) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; _toggle_mp_gui_visualizer; _MENU_FRAME_FRESH=0; continue ;;
+    fi ; local _idle_time=$(( _now_s - _LAST_NAV_TIME )); if [ "$_idle_time" -ge 10 ] && [ "${search_mode:-0}" -ne 1 ] && [ -z "${typed_buffer:-}" ]; then _IS_BREATHING=1; ((_BREATH_TICK_DIV++)); if [ "$_BREATH_TICK_DIV" -ge 2 ]; then _BREATH_TICK_DIV=0; _BREATH_STEP=$(( (_BREATH_STEP + 1) % 32 )); local cur_f="${_BREATH_FACTORS[_BREATH_STEP]}"; if [ "${_MS_ON:-0}" -eq 1 ]; then _MS_BREATH="$cur_f"; _ms_repaint_index "$cur_idx" || true; elif [ "${_menu_item_row[$cur_idx]:-0}" -ge 1 ] && [ "${_menu_item_row[$cur_idx]}" -le "$_TERM_LINES" ]; then local o_key="" o_label="" o_extra="" sel_breath=""; IFS='|' read -r o_key o_label o_extra <<< "${_opts_ref[$cur_idx]}"; highlight_menu_line "$o_key" "$o_label" "$o_extra" "${selectable_map[$cur_idx]:-0}" sel_breath "$box_w" "$cur_f"; printf '\033[?25l\033[%s;1H%b\r\033[?25l' "${_menu_item_row[$cur_idx]}" "$sel_breath"; fi; fi; elif [ "$_IS_BREATHING" -eq 1 ]; then _IS_BREATHING=0; _BREATH_STEP=0; _BREATH_TICK_DIV=0; if [ "${_MS_ON:-0}" -eq 1 ]; then _MS_BREATH=100; _ms_repaint_index "$cur_idx" || true; elif [ "${_menu_item_row[$cur_idx]:-0}" -ge 1 ] && [ "${_menu_item_row[$cur_idx]}" -le "$_TERM_LINES" ]; then local o_key="" o_label="" o_extra="" sel_restored=""; IFS='|' read -r o_key o_label o_extra <<< "${_opts_ref[$cur_idx]}"; highlight_menu_line "$o_key" "$o_label" "$o_extra" "${selectable_map[$cur_idx]:-0}" sel_restored "$box_w" 100; printf '\033[?25l\033[%s;1H%b\r\033[?25l' "${_menu_item_row[$cur_idx]}" "$sel_restored"; fi; fi; continue ;; CHAR:/) if [ "$search_mode" -eq 1 ]; then search_query+="/"; _find_menu_search_match "$search_query" 0 1; else search_mode=1; search_query=""; typed_buffer=""; fi; _MENU_FRAME_FRESH=0; continue ;; SPACE) if [ "$search_mode" -eq 1 ]; then search_query+=" "; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; toggle_mp_audio_player; _MENU_FRAME_FRESH=0; continue ;; CHAR:m|CHAR:M) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; _mp_key_m; _MENU_FRAME_FRESH=0; continue ;; CHAR:l|CHAR:L) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; launch_mp_audio_player_liquid_glass >/dev/null 2>&1; _MENU_FRAME_FRESH=0; continue ;; CHAR:z|CHAR:Z) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; launch_mp_liquid_visualizer >/dev/null 2>&1; _MENU_FRAME_FRESH=0; continue ;; CHAR:v|CHAR:V) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; _toggle_mp_gui_visualizer; _MENU_FRAME_FRESH=0; continue ;;
 CHAR:A) if [ "$search_mode" -eq 1 ]; then search_query+="A"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; if [ "${_NAV_WIN_CON:-0}" -eq 1 ] && _nav_just_arrowed; then continue; fi; if ! mp_harmony_agent_installed; then cleanup_submenu_screen; clear; mp_harmony_menu_gate; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; printf '\033[?25l\033[?12l\033[?7l'; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; last_term_lines=0; continue; fi; cleanup_submenu_screen; launch_mp_harmony_from_menu; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; printf '\033[?25l\033[?12l\033[?7l'; clear; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; last_term_lines=0; continue ;;
 CHAR:g|CHAR:G) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; launch_mp_gui_from_menu; _last_menu_frame=""; _MENU_FRAME_FRESH=0; continue ;;
 CHAR:h|CHAR:H) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; toggle_hidden_mode; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; continue ;;
 CHAR:K) if [ "$search_mode" -eq 1 ]; then search_query+="K"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; mp_stop_audio_players; _CACHED_PLAYER_CHECK_TIME=0; _CACHED_PLAYER_ACTIVE_RES=1; MP_PLAYER_RUNNING=0; MP_PLAYER_STATE="stopped"; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; continue ;;
 CHAR:n|CHAR:N|CHAR:\>|CHAR:\])
-if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --next &>/dev/null &
+if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --next &>/dev/null &
 ;;
 CHAR:\<|CHAR:\[)
-if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --prev &>/dev/null &
+if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --prev &>/dev/null &
 ;;
 CHAR:+|CHAR:=)
-if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --pitch-up &>/dev/null &
-;; CHAR:-|CHAR:_) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --pitch-down &>/dev/null &
-;; CHAR:0) if [ "$search_mode" -eq 1 ]; then search_query+="0"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local has_exact_0=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "0" ]; then has_exact_0=1; break; fi; done; if [ "$has_exact_0" -eq 1 ]; then cleanup_submenu_screen; clear; REPLY="0"; return 0; fi; local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --pitch-reset &>/dev/null &
-;; UP) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx - 1 + total_opts) % total_opts )) -1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_UP) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; DOWN) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx + 1) % total_opts )) 1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_DOWN) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; HOME) cur_idx=0; while [ "$cur_idx" -lt "$total_opts" ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx++)); done; typed_buffer="" ;; END) cur_idx=$(( total_opts - 1 )); while [ "$cur_idx" -ge 0 ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx--)); done; typed_buffer=""; ;; ENTER) cleanup_submenu_screen; clear; if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; elif [ -n "$typed_buffer" ]; then REPLY="$typed_buffer"; else IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; fi; return 0 ;; ESC) if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then search_mode=0; search_query=""; _MENU_FRAME_FRESH=0; continue; fi; cleanup_submenu_screen; clear; REPLY="ESC"; return 0 ;; BACKSPACE) if [ "$search_mode" -eq 1 ]; then search_query="${search_query%?}"; if [ -n "$search_query" ]; then _find_menu_search_match "$search_query" 0 1; fi; _MENU_FRAME_FRESH=0; continue; fi; typed_buffer="${typed_buffer%?}"; ;; CHAR:*) local ch="${key_action#CHAR:}"; if [ "$search_mode" -eq 1 ]; then search_query+="$ch"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; if [ "$ch" = "c" ] || [ "$ch" = "C" ]; then local has_exact_c=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "c" ] || [ "$o_key" = "C" ]; then has_exact_c=1; break; fi; done; if [ "$has_exact_c" -eq 0 ]; then cycle_menu_theme; typed_buffer=""; last_term_lines=0; _last_menu_frame=""; _MENU_FRAME_FRESH=0; continue; fi; fi; if [ "${_NAV_WIN_CON:-0}" -eq 1 ] && [[ "$ch" == "A" || "$ch" == "B" ]] && _nav_just_arrowed; then continue; fi; if [ -z "$typed_buffer" ] && { [ "$ch" = "b" ] || [ "$ch" = "B" ]; }; then local has_exact_b=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "b" ] || [ "$o_key" = "B" ]; then has_exact_b=1; break; fi; done; if [ "$has_exact_b" -eq 0 ]; then cleanup_submenu_screen; enter_manager_bash_terminal; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _nav_mouse_enable; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background; _nav_mouse_apply; printf '\033[?25l\033[?12l\033[?7l'; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; last_term_lines=0; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "p" ] || [ "$ch" = "P" ]); then local has_exact_p=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "p" ] || [ "$o_key" = "P" ]; then has_exact_p=1; break; fi; done; if [ "$has_exact_p" -eq 0 ]; then cleanup_submenu_screen; manage_mp_audio_player; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _CLI_THEME_BG_HEX=""; _CLI_ALT_SCREEN=0; _apply_cli_theme_background; printf '\033[?25l\033[?12l\033[?7l'; clear; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "f" ] || [ "$ch" = "F" ]) && [ "${MP_PLAYER_ACTIVE:-0}" -eq 1 ]; then local has_exact_f=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "f" ] || [ "$o_key" = "F" ]; then has_exact_f=1; break; fi; done; if [ "$has_exact_f" -eq 0 ]; then local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --open-file-manager &>/dev/null &
+if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --pitch-up &>/dev/null &
+;; CHAR:-|CHAR:_) if [ "$search_mode" -eq 1 ]; then search_query+="${key_action#CHAR:}"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --pitch-down &>/dev/null &
+;; CHAR:0) if [ "$search_mode" -eq 1 ]; then search_query+="0"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; local has_exact_0=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "0" ]; then has_exact_0=1; break; fi; done; if [ "$has_exact_0" -eq 1 ]; then cleanup_submenu_screen; clear; REPLY="0"; return 0; fi; local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --pitch-reset &>/dev/null &
+;; TAB) _menu_jump_section 1; _MENU_FRAME_FRESH=0 ;; BACKTAB) _menu_jump_section -1; _MENU_FRAME_FRESH=0 ;; CHAR:.) if [ "$search_mode" -eq 1 ]; then search_query+="."; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; if [ -z "${menu_title:-}" ]; then cleanup_submenu_screen; clear; REPLY="."; return 0; fi; typed_buffer="."; _MENU_FRAME_FRESH=0; continue ;; UP) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx - 1 + total_opts) % total_opts )) -1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_UP) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx - 1 + total_opts) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; DOWN) if [ "$search_mode" -eq 1 ] && [ -n "$search_query" ]; then _find_menu_search_match "$search_query" $(( (cur_idx + 1) % total_opts )) 1; _MENU_FRAME_FRESH=0; continue; fi; local old_idx="$cur_idx"; local hops=0; while [ "$hops" -lt "$total_opts" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((hops++)); done; typed_buffer=""; if [ "$old_idx" -ne "$cur_idx" ] && _menu_fast_paint_selection "$old_idx"; then _MENU_FRAME_FRESH=1; fi; _ARROW_HOLD=1; _NAV_ARROW_AT="${EPOCHREALTIME:-0}"; ;; PAGE_DOWN) local hops=0; local target_step=$(( max_visible > 5 ? max_visible - 2 : 5 )); while [ "$hops" -lt "$target_step" ]; do cur_idx=$(( (cur_idx + 1) % total_opts )); IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; if [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ]; then ((hops++)); fi; done; typed_buffer=""; ;; HOME) cur_idx=0; while [ "$cur_idx" -lt "$total_opts" ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx++)); done; typed_buffer="" ;; END) cur_idx=$(( total_opts - 1 )); while [ "$cur_idx" -ge 0 ]; do IFS='|' read -r k_chk _ _ <<< "${_opts_ref[$cur_idx]}"; [ "$k_chk" != "SECTION" ] && [ "$k_chk" != "SEP" ] && break; ((cur_idx--)); done; typed_buffer=""; ;; ENTER) cleanup_submenu_screen; clear; if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; elif [ -n "$typed_buffer" ]; then REPLY="$typed_buffer"; else IFS='|' read -r sel_key _ _ <<< "${_opts_ref[$cur_idx]}"; REPLY="$sel_key"; fi; return 0 ;; ESC) if [ "$search_mode" -eq 1 ] || [ -n "$search_query" ]; then search_mode=0; search_query=""; _MENU_FRAME_FRESH=0; continue; fi; cleanup_submenu_screen; clear; REPLY="ESC"; return 0 ;; BACKSPACE) if [ "$search_mode" -eq 1 ]; then search_query="${search_query%?}"; if [ -n "$search_query" ]; then _find_menu_search_match "$search_query" 0 1; fi; _MENU_FRAME_FRESH=0; continue; fi; typed_buffer="${typed_buffer%?}"; ;; CHAR:*) local ch="${key_action#CHAR:}"; if [ "$search_mode" -eq 1 ]; then search_query+="$ch"; _find_menu_search_match "$search_query" 0 1; _MENU_FRAME_FRESH=0; continue; fi; if [ "$ch" = "c" ] || [ "$ch" = "C" ]; then local has_exact_c=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "c" ] || [ "$o_key" = "C" ]; then has_exact_c=1; break; fi; done; if [ "$has_exact_c" -eq 0 ]; then cycle_menu_theme; typed_buffer=""; last_term_lines=0; _last_menu_frame=""; _MENU_FRAME_FRESH=0; continue; fi; fi; if [ "${_NAV_WIN_CON:-0}" -eq 1 ] && [[ "$ch" == "A" || "$ch" == "B" ]] && _nav_just_arrowed; then continue; fi; if [ -z "$typed_buffer" ] && { [ "$ch" = "b" ] || [ "$ch" = "B" ]; }; then local has_exact_b=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "b" ] || [ "$o_key" = "B" ]; then has_exact_b=1; break; fi; done; if [ "$has_exact_b" -eq 0 ]; then cleanup_submenu_screen; enter_manager_bash_terminal; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _nav_mouse_enable; _CLI_THEME_BG_HEX=""; _apply_cli_theme_background; _nav_mouse_apply; printf '\033[?25l\033[?12l\033[?7l'; typed_buffer=""; _last_menu_frame=""; _MENU_FRAME_FRESH=0; last_term_lines=0; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "p" ] || [ "$ch" = "P" ]); then local has_exact_p=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "p" ] || [ "$o_key" = "P" ]; then has_exact_p=1; break; fi; done; if [ "$has_exact_p" -eq 0 ]; then cleanup_submenu_screen; manage_mp_audio_player; _MENU_CURSOR_LOCK=1; _start_win_cursor_hider; _CLI_THEME_BG_HEX=""; _CLI_ALT_SCREEN=0; _apply_cli_theme_background; printf '\033[?25l\033[?12l\033[?7l'; clear; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "f" ] || [ "$ch" = "F" ]) && [ "${MP_PLAYER_ACTIVE:-0}" -eq 1 ]; then local has_exact_f=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "f" ] || [ "$o_key" = "F" ]; then has_exact_f=1; break; fi; done; if [ "$has_exact_f" -eq 0 ]; then local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --open-file-manager &>/dev/null &
 continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "x" ] || [ "$ch" = "X" ]); then local has_exact_x=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "x" ] || [ "$o_key" = "X" ]; then has_exact_x=1; break; fi; done; if [ "$has_exact_x" -eq 0 ]; then launch_mp_liquid_mixer --quiet; _MENU_FRAME_FRESH=0; continue; fi; fi; if [ -z "$typed_buffer" ] && ([ "$ch" = "w" ] || [ "$ch" = "W" ]) && [ "${MP_GUI_SESSION:-0}" = "1" ]; then local has_exact_w=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "w" ] || [ "$o_key" = "W" ]; then has_exact_w=1; break; fi; done; if [ "$has_exact_w" -eq 0 ]; then mp_black_glass_open; _MENU_FRAME_FRESH=0; continue; fi; fi; typed_buffer+="$ch"; local m_idx=0; for opt_entry in "${_opts_ref[@]}"; do IFS='|' read -r o_key _ _ <<< "$opt_entry"; if [ "$o_key" = "$typed_buffer" ] || [ "${o_key,,}" = "${typed_buffer,,}" ]; then cur_idx=$m_idx; break; fi; ((m_idx++)); done; if [ "$typed_buffer" = "q" ] || [ "$typed_buffer" = "Q" ]; then cleanup_submenu_screen; clear; REPLY="$typed_buffer"; return 0; fi ;; esac; done
 }
 load_theme() {
@@ -4863,7 +5229,7 @@ return 0; elif command -v xfce4-terminal &>/dev/null; then local xfce_cmd; xfce_
 return 0; fi; fi; return 1
 }
 toggle_mp_audio_player() {
-local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --toggle --only-if-running &>/dev/null &
+local mp_py="$SCRIPT_DIR/scripts/MP_Audio_Player.py"; [ ! -f "$mp_py" ] && mp_py="$SCRIPT_DIR/MP_Audio_Player.py"; [ -f "$mp_py" ] && "${MP_PY_BIN:-python3}" "$mp_py" --toggle --only-if-running &>/dev/null &
 }
 # Drop the menu's LINES and COLUMNS before starting MP Audio Player.
 # A new window must read its own size. Those variables belong to this menu.
@@ -12545,9 +12911,17 @@ if [ "${MP_SCREEN_ALIGN_TERMINAL:-true}" = "true" ] && ! mp_tty_audio_mode_activ
         # finishes, or it would tear the menu down as the window was spanning.
         trap - EXIT INT TERM HUP
         mp_screen_layout_refresh 1
-        if [ "${_MS_WANT:-1}" -ge 2 ] && [ "${_MS_ON:-0}" -ne 1 ]; then
-            mp_screen_span_console >/dev/null 2>&1 || true
-        fi
+        # Automatic layout follows the window the user already has. Stretching
+        # a one-display window across every matching display made the menu
+        # swap between dual and triple as the resize landed. Dual and Triple
+        # in settings still span, from the left edge of that row.
+        case "${MP_SCREEN_LAYOUT:-auto}" in
+            dual|two|2|triple|three|3)
+                if [ "${_MS_ON:-0}" -ne 1 ]; then
+                    mp_screen_span_console >/dev/null 2>&1 || true
+                fi
+                ;;
+        esac
     ) >/dev/null 2>&1 &
     disown 2>/dev/null || true
 fi
@@ -12556,7 +12930,7 @@ ensure_first_run_equalizer
 ensure_first_run_sample_track
 ensure_liquid_glass_first_run_reward
 _prewarm_mix_archive_cache
-_STOP_AUDIO_ON_EXIT=1; while true; do update_mp_bridge_menu "Main Console / Workstation Menu" "true"; update_terminal_geometry 0; _set_menu_box_width box_w "${_TERM_COLS:-80}"; main_header=""; maintenance_label="Universal System Maintenance & Cleanup"; if [ "$OS_TYPE" = "windows" ] || [ "$OS_TYPE" = "wsl" ]; then maintenance_label="Windows 10/11 System Cleanup"; fi; main_opts=("SECTION|SECTION 1: Listen to Mixes & Tracks / Convert Audio / Import Mixes / Plus More|" "AI|Load MP Mix Manager AI Assistant (MP Harmony) (New)|(Shift+A • starts Ollama if needed • loads gpt-oss-pinned:latest)" "MP|MP GUI Mix Manager (New)|(Press G • Liquid Glass window • runs MP Gui)" "VR|Enter VR Mode with MP Liquid Player (BigScreen)|(Linux & Windows • Bigscreen VR through Steam • Windows centers the player)" "0|Run Any Desktop Shortcuts|(Games, Audio, Files, Tools, AI Servers — Linux/Windows/macOS)" "1|Play DJ Mixes (MP Audio Player - Mix Archive Mode)|(Built-in Player, Custom Animated EQ, FLAC/WAV/MP3)" "2|Play Tracks from MUSIC Folders using MP Audio Player|(Music Library • Local Drives & SMB Shares • Add / Remove Folders)" "3|MP Audio Player (Liquid Glass Mode)|(Liquid glass window • OpenGL [Default - All GPUs] or Vulkan • light theme reflections)" "4|Run Mix Conversion|(FLAC, MP3, WAV, or YouTube MP4)" "5|Audio Conversion, EBU R128 Mastering & CUE Sheets|(WAV, MP3, AAC, LUFS, CUE, Splitter)" "6|Retrieve Unconverted WAVs from Archive|(MOVE_NOT_CONVERTED_WAVS.sh)" "7|Search & Import Mixes from Local Drives & SMB|(search_and_import_mixes.sh / import_new_mixes.sh)" "8|Rename a Mix and Associated Assets|(FLAC, Tracklist, Spek)" "9|Find & Remove Duplicate Audio Files / Mixes|(Exact Content & Episode Match)" "10|Export / Copy Mixes to Specified Path|(Audio, Covers, Tracklists, Spek)" "11|Audio Integrity, Bit-Rot Scrub & FLAC Verification|(SHA-256, Bit-Rot Daemon, Fake FLAC)" "12|Cloud & Remote Backup Suite|(Google Drive, iCloud, Dropbox, Custom Folder)" "13|Storage Management & Multiple Mix Archives Setup|(Drive Space, Rescan, Configure Archives)" "SECTION|SECTION 2: STUDIO AUDIO, PLAYBACK, METADATA & VIDEO|" "14|Tracklist Management, Scanning & Metadata Suite|(Browse, Search, Picard, HTML Index)" "15|Audio Players & Retro Playback Suite|(cliamp, Strawberry, VLC, Audacity, Haruna, Winamp...)" "16|Configure Mix Archive Storage Locations|(Primary & Multiple Archives)" "17|Custom Mix Playlists & DJ History Suite|(.m3u, .m3u8, .xspf, DJ 3 Playlists)" "18|Digital Audio Workstations (DAWs) & Mix Dispatch|(Reaper, Logic, FL Studio, Ardour, DJ)" "19|Studio Hardware, Audio Interfaces & Master Volume Control|(PipeWire, ALSA, MIDI, Mute)" "20|Spectrogram Generation & Audio Frequency Analysis|(Single & Multiple Spek, SoX, Praat)" "21|Morning Alarm Clock & DJ Mix Playback Suite|(Steam Games, Wake-Up Mixes, Scheduler)" "22|YouTube Video Suite|(Generate 4K/1080p Videos & Shorts Promos)" "23|Visual Media, Cover Art & Companion Video Suite|(Cut/Split Video, Converters, PPM, Launchers)" "24|Record Video of DJ Mix using GPU Screen Recorder (Linux)|(New Desktop Window)" "25|Listen to Your Top 5 Tracks Right Now (Pre-Selected - Special Option)|${_CACHED_TOP_5_BADGE:-[Ready]}" "SECTION|SECTION 3: SYSTEM, NETWORK, AI & SETTINGS|" "26|Live Session, Stream & Transfer Monitors Suite|(Tracklist, DJ, Transfers, Uploads, Tasks)" "27|System & Hardware Process Monitors Suite|(btop, nvtop, top)" "28|MP Reporter Suite & Automated Reports Management|(Daily, Weekly, Monthly, Yearly, 12-Month Calendar & Email)" "29|Promotional Outreach, Syndication & Music Shopping|(Emails, RSS/Podcasts, Beatport/Bandcamp)" "30|Network Services, Congen & Internet Control|(SSH, Samba, FTP, Congen, Restart MP Web Audio Companion)" "31|Desktop Display Settings, Audio Routing & App Control|(Wayland/X11/macOS/Windows, Close Apps)" "32|${maintenance_label}|(Drive space, Windows Cleanup, Package Clean, Logs)" "33|Monitor System Processes and Bash Commands with System Info|(MP_Monitor_Bash.sh, new Terminal tab)" "34|Dynamic MOTD Banner Manager & Drive Burner|(Last 3 Mixes, Netpbm, ISO USB Burner)" "35|Manager Settings, Themes, Shell CLI & Reboot|(Themes, Migration, Reinstall/Reset, Bash CLI, Reboot)" "36|MP Mix Manager GUI|(Liquid Glass window • MP Liquid Player interface • Retro Linux Memories and built-in themes)" "SEP|SEP|"); if [ "${OS_TYPE:-}" = "linux" ]; then main_opts+=("37|Linux TTY Desktop Switcher (MP Mix Manager TTY Audio Mode)|(Text console • enables MP Mix Manager TTY Audio Mode)"); fi; main_opts+=("38|Exit Manager|(or q / exit)"); if [ -n "$CLI_INITIAL_ACTION" ]; then run_deferred_startup; choice="$CLI_INITIAL_ACTION"; CLI_INITIAL_ACTION=""; else run_interactive_submenu "" "$main_header" main_opts 0; choice="$REPLY"; fi; case $choice in AI|ai|"Load MP Mix Manager AI Assistant (MP Harmony) (New)"*) launch_mp_harmony_from_menu ;; MP|"MP GUI Mix Manager (New)"*) launch_mp_gui_from_menu ;; VR|vr|"Enter VR Mode with MP Liquid Player (BigScreen)"*|vr-mode|bigscreen|bigscreen-vr) enter_bigscreen_vr_mode ;; 1|p|P|play|Play|player|mp_player|mp-player|mpplayer|mp|"Play DJ Mixes (MP Audio Player - Mix Archive Mode)"*|"Play Mix/Audio File (MP Audio Player)"*)
+_STOP_AUDIO_ON_EXIT=1; while true; do update_mp_bridge_menu "Main Console / Workstation Menu" "true"; update_terminal_geometry 0; _set_menu_box_width box_w "${_TERM_COLS:-80}"; main_header=""; maintenance_label="System Maintenance"; if [ "$OS_TYPE" = "windows" ] || [ "$OS_TYPE" = "wsl" ]; then maintenance_label="Windows Cleanup"; fi; main_opts=("SECTION|SECTION 1: Listen, Convert, Import & More|" "AI|MP Harmony AI Assistant|(Shift+A • starts Ollama • gpt-oss-pinned)" "MP|MP GUI Mix Manager|(Press G • Liquid Glass window)" "VR|VR Mode: MP Liquid Player|(Linux & Windows • Steam • centers player)" "0|Desktop Shortcuts|(Games, audio, files, tools • Linux/Windows/macOS)" "1|Play DJ Mixes (Mix Archive)|(Player, animated EQ, FLAC/WAV/MP3)" "2|Play MUSIC Folder Tracks|(Library • local & SMB • add or remove folders)" "3|Liquid Glass Player|(OpenGL default, or Vulkan • light reflections)" "4|Mix Conversion|(FLAC, MP3, WAV, YouTube MP4)" "5|Convert, Master & CUE|(WAV, MP3, AAC, LUFS, splitter)" "6|Recover Unconverted WAVs|(from the archive)" "7|Search & Import Mixes|(Local drives & SMB shares)" "8|Rename Mix & Assets|(FLAC, tracklist, Spek)" "9|Remove Duplicate Mixes|(Exact content & episode match)" "10|Export Mixes|(Audio, covers, tracklists, Spek)" "11|Bit-Rot & FLAC Check|(SHA-256, daemon, fake FLAC)" "12|Cloud Backup|(Drive, iCloud, Dropbox, folder)" "13|Storage & Mix Archives|(Space, rescan, configure)" "SECTION|SECTION 2: Studio, Playback & Video|" "14|Tracklists & Metadata|(Browse, search, Picard, HTML)" "15|Players & Retro Playback|(VLC, Audacity, Winamp & more)" "16|Mix Archive Locations|(Primary & extra archives)" "17|Playlists & DJ History|(.m3u, .m3u8, .xspf, DJ 3)" "18|DAWs & Mix Dispatch|(Reaper, Logic, FL Studio, Ardour)" "19|Hardware, Interfaces & Volume|(PipeWire, ALSA, MIDI, mute)" "20|Spectrograms & Frequency Analysis|(Spek, SoX, Praat)" "21|Alarm Clock & Wake-Up Mixes|(Steam, scheduler)" "22|YouTube Videos|(4K/1080p videos & Shorts)" "23|Covers & Companion Video|(Cut, convert, PPM, launchers)" "24|Record a DJ Mix (Linux GPU)|(New window)" "25|Play Your Top 5 Tracks|${_CACHED_TOP_5_BADGE:-[Ready]}" "SECTION|SECTION 3: System & Settings|" "26|Session, Stream & Transfer Monitors|(Tracklist, DJ, uploads, tasks)" "27|Process Monitors|(btop, nvtop, top)" "28|Reporter & Scheduled Reports|(Daily, weekly, monthly, yearly, email)" "29|Outreach, Syndication & Shops|(Email, RSS, Beatport/Bandcamp)" "30|Network, Congen & Internet|(SSH, Samba, FTP, restart Web Companion)" "31|Display, Audio Routing & Apps|(Wayland/X11/macOS/Windows)" "32|${maintenance_label}|(Drive space, packages, logs)" "33|Processes, Bash & System Info|(New terminal tab)" "34|MOTD Banner & Drive Burner|(Last 3 mixes, ISO/USB burner)" "35|Settings, Themes & Reboot|(Migration, reinstall, Bash CLI)" "36|MP Mix Manager GUI|(Liquid Glass • player UI • themes)" "SEP|SEP|"); if [ "${OS_TYPE:-}" = "linux" ]; then main_opts+=("37|TTY Desktop Switcher|(Text console • TTY audio mode)"); fi; main_opts+=("38|Exit|(or q)"); if [ -n "$CLI_INITIAL_ACTION" ]; then run_deferred_startup; choice="$CLI_INITIAL_ACTION"; CLI_INITIAL_ACTION=""; else run_interactive_submenu "" "$main_header" main_opts 0; choice="$REPLY"; fi; if [ "$choice" = "." ] || [ "$choice" = "again" ]; then choice="${_LAST_MAIN_CHOICE:-}"; elif [ -n "$choice" ] && [ "$choice" != "38" ] && [ "$choice" != "q" ] && [ "$choice" != "Q" ] && [ "$choice" != "exit" ]; then _LAST_MAIN_CHOICE="$choice"; fi; case $choice in AI|ai|"Load MP Mix Manager AI Assistant (MP Harmony) (New)"*) launch_mp_harmony_from_menu ;; MP|"MP GUI Mix Manager (New)"*) launch_mp_gui_from_menu ;; VR|vr|"Enter VR Mode with MP Liquid Player (BigScreen)"*|vr-mode|bigscreen|bigscreen-vr) enter_bigscreen_vr_mode ;; 1|p|P|play|Play|player|mp_player|mp-player|mpplayer|mp|"Play DJ Mixes (MP Audio Player - Mix Archive Mode)"*|"Play Mix/Audio File (MP Audio Player)"*)
 manage_mp_audio_player --mix-archive-mode ;; 2|music|MUSIC|"Play Tracks from MUSIC Folders using MP Audio Player"*|"NEW Feature - Play Tracks from MUSIC Folders using MP Audio Player"*)
 manage_music_folders_menu ;; 3|liquid|liquid-glass|glass|"MP Audio Player (Liquid Glass Mode)"*) launch_liquid_glass_from_menu ;; liquid-config|glass-config|liquid-backend|glass-backend) configure_liquid_glass_backend ;; 4|convert|mix-conversion|flac-conversion|"Run Mix Conversion"*)
 manage_mix_conversion ;; 5) manage_audio_conversion ;; 6) echo -e "\n${BOLD}${YELLOW}Retrieving unconverted WAV files...${NC}\n"; run_sub_script "MOVE_NOT_CONVERTED_WAVS.sh"; press_enter; ;; 7) manage_mix_search_and_import ;; 8) rename_mix; press_enter ;; 9) find_duplicate_audio_mixes; ;; 10) export_mixes_to_path ;; 11) manage_integrity_and_verification; ;; 12|backup|cloud-backup) manage_cloud_backup_suite ;; 13) play_sound_effect "storage"; manage_storage_and_archive_config ;;
